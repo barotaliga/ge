@@ -115,6 +115,7 @@ TEST(front_link_frames_read_back_and_refuse_what_is_cut_short) {
   r.seats = 16;
   r.seated = 7;
   r.watchers = 2;
+  r.bots = 4;
   r.match = true;
   r.map = "dm6";
   uint8_t b[128];
@@ -122,7 +123,7 @@ TEST(front_link_frames_read_back_and_refuse_what_is_cut_short) {
   const size_t n = gn::front_write_report(b, sizeof b, 0x123456789abcdefull, r);
   CHECK(gn::front_read_report(b, n, key, back) && key == 0x123456789abcdefull);
   CHECK(back.slot == 3 && back.people == 5 && back.seats == 16 && back.seated == 7 &&
-        back.watchers == 2 && back.match && !back.recording && back.map == "dm6");
+        back.watchers == 2 && back.bots == 4 && back.match && !back.recording && back.map == "dm6");
   for (size_t cut = 0; cut < n - 3; cut++) CHECK(!gn::front_read_report(b, cut, key, back));
   gn::FrontPlace p{gn::loopback_v4(4000), 0xfedcba9876543210ull, 12}, q;
   CHECK(gn::front_place_read(gn::front_place_text(p), q));

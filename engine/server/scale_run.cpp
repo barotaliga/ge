@@ -316,6 +316,7 @@ void Scaler::hear(Game& g, int64_t at) {
           static_cast<double>(at - c.started_us) / 1e6, f.report.map.c_str());
     }
     c.s.people = f.report.people;
+    c.s.bots = f.report.bots;
     c.s.seats = f.report.seats;
     c.s.match = f.report.match;
     c.s.held = f.report.recording || f.report.watchers > 0;
@@ -330,7 +331,7 @@ void Scaler::hear(Game& g, int64_t at) {
     };
     since(c.s.people_us, c.s.people > 0);
     since(c.s.empty_us, c.s.people == 0);
-    since(c.s.full_us, c.s.people > 0 && (c.s.people >= c.s.seats || c.s.match));
+    since(c.s.full_us, c.s.people + c.s.bots >= c.s.seats || (c.s.people > 0 && c.s.match));
     c.played = c.played || c.s.people > 0;
   }
 }

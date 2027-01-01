@@ -48,6 +48,7 @@ struct ScaleServer {
   bool ready = false;    // it has reported
   bool closing = false;  // asked to end
   int people = 0, seats = 0;
+  int bots = 0;           // in seats people could have
   bool match = false;     // a match a newcomer cannot play in
   bool held = false;      // recorded by hand, or watched
   int64_t people_us = 0;  // since when people have been on it without a break

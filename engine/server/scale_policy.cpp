@@ -21,7 +21,7 @@ int open_of(const ScaleGameState& g) {
   // turn a player away.
   const auto rank = [](const ScaleServer& s) {
     if (scale_joinable(s)) return 2;
-    return s.people < s.seats ? 1 : 0;
+    return s.people + s.bots < s.seats ? 1 : 0;
   };
   for (const ScaleServer& s : g.servers) {
     if (!s.ready || s.closing) continue;
@@ -76,7 +76,7 @@ std::string refused(const std::vector<ScaleGameState>& games, const ScaleGameSta
 }  // namespace
 
 bool scale_joinable(const ScaleServer& s) {
-  return s.ready && !s.closing && !s.match && s.people < s.seats;
+  return s.ready && !s.closing && !s.match && s.people + s.bots < s.seats;
 }
 
 ScalePlan scale_plan(const std::vector<ScaleGameState>& games, const ScaleLimits& limits,
@@ -102,18 +102,22 @@ ScalePlan scale_plan(const std::vector<ScaleGameState>& games, const ScaleLimits
   for (size_t i = 0; i < games.size(); i++) {
     const ScaleGameState& g = games[i];
     const ScaleServer* last = nullptr;
-    int empties = 0;
+    // The empty ones a newcomer can play on: an extra ends only while another of them is there.
+    const auto ready_for_one = [](const ScaleServer& s) {
+      return scale_joinable(s) && empty_now(s);
+    };
+    const auto free = std::count_if(g.servers.begin(), g.servers.end(), ready_for_one);
     for (const ScaleServer& s : g.servers) {
       if (!s.ready || s.closing || !empty_now(s)) continue;
-      empties++;
       if (drain) {
         plan.acts.push_back({ScaleAct::Kind::close, static_cast<int>(i), s.slot});
         continue;
       }
-      const bool due = empties > 0 && now_us - s.empty_us >= limits.close_after_us;
+      const bool due =
+          free > (ready_for_one(s) ? 1 : 0) && now_us - s.empty_us >= limits.close_after_us;
       if (s.slot > 1 && (shed || due) && (last == nullptr || s.slot > last->slot)) last = &s;
     }
-    if (!drain && last != nullptr && (shed || empties > 1))
+    if (last != nullptr)
       plan.acts.push_back({ScaleAct::Kind::close, static_cast<int>(i), last->slot});
   }
   if (drain) return plan;

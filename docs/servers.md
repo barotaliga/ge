@@ -343,7 +343,9 @@ itself, for an update nobody is thrown out by (`drain 0` takes it back); `quit`.
 `scaling-state.json` beside the cfg.
 
 **For a game:** `ServerGame::scale_games` names the games one program serves (id, title, port,
-flags); without it the program's own game is the one served. `people` must leave bots out.
+flags); without it the program's own game is the one served. `people` must leave the game's own bots out;
+`joined_bots` says how many of them are bots that came over the network, which fill seats but neither
+start nor hold a server.
 
 Not there yet: IPv6 on the shared port, and asking for one server by name (a friend's game on the
 third one is joined when it is the open one, or by watching the first). `--ports` is the other way

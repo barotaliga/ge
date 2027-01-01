@@ -158,7 +158,10 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
   for (const std::string& id : scale_words(first.games)) {
     if (find(next, id) != nullptr) continue;
     if (!good_id(id)) {
-      error = path + ": scale_games: '" + id + "' is not a game's name (small letters and digits)";
+      error = path;
+      error += ": scale_games: '";
+      error += id;
+      error += "' is not a game's name (small letters and digits)";
       return false;
     }
     next.all.push_back({id, id, "", 0, 0, ""});
@@ -187,8 +190,8 @@ bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>&
       if (g.id == id && std::find(out.begin(), out.end(), &g) == out.end()) out.push_back(&g);
   for (size_t i = 0; i < out.size(); i++) {
     if (out[i]->port == 0) {
-      error = "scale_games names " + out[i]->id + ", which has no port: set scale_port_" +
-              out[i]->id;
+      error =
+          "scale_games names " + out[i]->id + ", which has no port: set scale_port_" + out[i]->id;
       return false;
     }
     for (size_t k = 0; k < i; k++) {
@@ -247,7 +250,8 @@ std::string scale_cfg_text(const ServerGame& game) {
   line("scale_max_memory", "0", kHelpMemory);
   line("scale_close_after", "300", kHelpClose);
   for (const ScaleGameSettings& g : s.all) {
-    out += "// " + g.title + ": its port, and the most servers it may have (0: only the limit "
+    out += "// " + g.title +
+           ": its port, and the most servers it may have (0: only the limit "
            "for all)\n";
     out += "scale_port_" + g.id + " " + std::to_string(g.port) + "\n";
     out += "scale_max_servers_" + g.id + " 0\n";

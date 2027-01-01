@@ -7,7 +7,8 @@
 //   frame   'g' 'e' 'F' 'L', type (8), then
 //   data    the peer (family 8, bytes 16, port 16), the datagram: to the server one that came from
 //           the peer, to the front one for it
-//   report  key (64), slot (16), people, seats, seated, watchers (16 each), flags (8), the map:
+//   report  key (64), slot (16), people, seats, seated, watchers, bots (16 each), flags (8), the
+//   map:
 //           the server to the front, once a second and when it starts (its hello)
 //   line    a console line for the server to run ("": none, the front is there)
 //
@@ -52,6 +53,7 @@ struct FrontReport {
   uint16_t seats = 0;     // how many players it takes
   uint16_t seated = 0;    // the seats taken, bots among them
   uint16_t watchers = 0;  // the TV's viewers
+  uint16_t bots = 0;      // bots that joined over the network, in seats people could have
   bool match = false;     // a match is on that a newcomer cannot play in
   bool recording = false;
   std::string map;
@@ -83,11 +85,11 @@ bool front_place_read(std::string_view text, FrontPlace& p);
 struct FrontLink {
   FrontPlace place;
   Transport link;
-  int64_t now_us = 0;    // the caller's clock, set by front_link_update
-  int64_t heard_us = 0;  // when the front was last heard
-  int64_t said_us = -1;  // when the last report went
-  FrontReport said;      // that report
-  uint64_t players = 0;  // the datagrams that came from peers
+  int64_t now_us = 0;              // the caller's clock, set by front_link_update
+  int64_t heard_us = 0;            // when the front was last heard
+  int64_t said_us = -1;            // when the last report went
+  FrontReport said;                // that report
+  uint64_t players = 0;            // the datagrams that came from peers
   std::vector<std::string> lines;  // console lines the front sent, for the caller to run
   uint8_t frame[kFrontFrame];
 };

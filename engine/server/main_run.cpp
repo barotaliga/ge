@@ -451,8 +451,9 @@ void ServerRun::add_commands() {
                   [&](console::Console& cn, const console::Args&) {
                     if (c.offline) return;
                     if (front != nullptr) {
-                      cn.print("net_restart: this server shares its port; change the port in "
-                               "scaling.cfg");
+                      cn.print(
+                          "net_restart: this server shares its port; change the port in "
+                          "scaling.cfg");
                       return;
                     }
                     for (const char* name : {"net_ip", "net_port", "net_ip6", "net_ipv6"}) {

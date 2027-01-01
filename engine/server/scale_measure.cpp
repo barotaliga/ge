@@ -42,8 +42,7 @@ constexpr double kMb = 1024.0 * 1024.0;
 #if defined(_WIN32)
 
 bool process_use(long pid, ProcessUse& out) {
-  HANDLE p =
-      OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+  HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
   if (p == nullptr) return false;
   FILETIME made, ended, kernel, user;
   PROCESS_MEMORY_COUNTERS_EX m{};

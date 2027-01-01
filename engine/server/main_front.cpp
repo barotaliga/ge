@@ -38,8 +38,7 @@ void ServerRun::front_settings() {
   const int slot = front->place.slot;
   if (slot == 1) return;
   const auto set = [this](const char* name, const std::string& value) {
-    if (con.cvars().find(name) != nullptr)
-      con.cvars().set(name, value, console::Source::code);
+    if (con.cvars().find(name) != nullptr) con.cvars().set(name, value, console::Source::code);
   };
   const std::string number = std::to_string(slot);
   set("sv_hostname", c.hostname + " #" + number);
@@ -67,8 +66,12 @@ void ServerRun::front_frame() {
     return static_cast<uint16_t>(std::clamp<int64_t>(of, 0, 0xffff));
   };
   if (s.state != nullptr) {
-    r.people = count(game.people != nullptr ? game.people(s.state)
-                                            : gn::node_connected_count(s.node));
+    r.people =
+        count(game.people != nullptr ? game.people(s.state) : gn::node_connected_count(s.node));
+    r.bots = game.people != nullptr && game.joined_bots != nullptr
+                 ? std::min(count(game.joined_bots(s.state)), r.people)
+                 : uint16_t{0};
+    r.people = static_cast<uint16_t>(r.people - r.bots);
     r.seated = count(game.seated != nullptr ? game.seated(s.state) : 0);
     r.map = server_map(s);
   }

@@ -17,8 +17,8 @@
 // --seed --password --visibility --motd --admin; where the settings are read: --root --keep --base
 // --mod --cfg --explain; and how the process runs: --for --status --realtime --offline --log
 // --replay
-// --record --commands --ports --scale --manual --help (`--manual=PATH`: every setting, command and flag
-// written for the reference manual, console/manual.hpp, then quit).
+// --record --commands --ports --scale --manual --help (`--manual=PATH`: every setting, command and
+// flag written for the reference manual, console/manual.hpp, then quit).
 //
 // MANY SERVERS IN ONE PROCESS (`--ports=27500,27501`, or `27500-27503`): a server on each port,
 // every one with its own console, settings, sockets and match, from the same flags and server.cfg,

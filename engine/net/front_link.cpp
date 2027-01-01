@@ -16,7 +16,7 @@ namespace ge::net {
 namespace {
 
 constexpr uint8_t kMagic[4] = {'g', 'e', 'F', 'L'};
-constexpr size_t kReportFixed = 5 + 8 + 2 * 5 + 1;
+constexpr size_t kReportFixed = 5 + 8 + 2 * 6 + 1;
 constexpr int64_t kReportEveryUs = 1'000'000;
 
 void put(uint8_t* at, uint64_t v, int bytes) {
@@ -95,9 +95,10 @@ size_t front_write_report(uint8_t* out, size_t capacity, uint64_t key, const Fro
   put(out + 17, r.seats, 2);
   put(out + 19, r.seated, 2);
   put(out + 21, r.watchers, 2);
-  out[23] = static_cast<uint8_t>((r.match ? 1 : 0) | (r.recording ? 2 : 0));
+  put(out + 23, r.bots, 2);
+  out[25] = static_cast<uint8_t>((r.match ? 1 : 0) | (r.recording ? 2 : 0));
   const size_t n = std::min({r.map.size(), capacity - kReportFixed, size_t{64}});
-  std::memcpy(out + kReportFixed, r.map.data(), n);
+  std::copy_n(r.map.begin(), n, out + kReportFixed);
   return kReportFixed + n;
 }
 
@@ -109,8 +110,9 @@ bool front_read_report(const uint8_t* frame, size_t size, uint64_t& key, FrontRe
   r.seats = static_cast<uint16_t>(take(frame + 17, 2));
   r.seated = static_cast<uint16_t>(take(frame + 19, 2));
   r.watchers = static_cast<uint16_t>(take(frame + 21, 2));
-  r.match = (frame[23] & 1) != 0;
-  r.recording = (frame[23] & 2) != 0;
+  r.bots = static_cast<uint16_t>(take(frame + 23, 2));
+  r.match = (frame[25] & 1) != 0;
+  r.recording = (frame[25] & 2) != 0;
   r.map.assign(reinterpret_cast<const char*>(frame) + kReportFixed, size - kReportFixed);
   return true;
 }
@@ -145,8 +147,8 @@ DatagramPipe front_link_pipe(FrontLink& l) { return {pipe_send, pipe_receive, &l
 bool front_link_update(FrontLink& l, const FrontReport& r, int64_t now_us) {
   if (l.said_us < 0) l.heard_us = now_us;
   l.now_us = now_us;
-  const bool news =
-      r.people != l.said.people || r.match != l.said.match || r.seats != l.said.seats;
+  const bool news = r.people != l.said.people || r.bots != l.said.bots || r.match != l.said.match ||
+                    r.seats != l.said.seats;
   if (l.said_us < 0 || news || now_us - l.said_us >= kReportEveryUs) {
     l.said_us = now_us;
     l.said = r;

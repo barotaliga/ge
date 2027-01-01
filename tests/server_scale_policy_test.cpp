@@ -120,6 +120,21 @@ TEST(scale_an_extra_ends_after_a_while_with_nobody_on_it) {
   CHECK(plan({game({up(1, 0)})}, 10 * late).empty());  // the home stays
 }
 
+TEST(scale_bots_fill_seats_and_hold_nothing) {
+  const ScaleLimits l;
+  ScaleServer home = up(1, 0), extra = up(2, 0);
+  home.bots = 8;
+  home.full_us = kS;
+  CHECK(plan({game({home})}, 99 * kS) == "+qw2");  // a person would find it full
+  const int64_t late = kS + l.close_after_us;
+  CHECK(plan({game({home, extra})}, late).empty());  // the only one with room stays
+  extra.bots = 3;
+  CHECK(plan({game({up(1, 0), extra})}, late) == "-qw2");
+  ScaleServer some = up(1, 0);
+  some.bots = 3;
+  CHECK(plan({game({some})}, 99 * kS).empty());
+}
+
 TEST(scale_limits_refuse_with_their_reason_and_end_only_empties) {
   ScalePlan p;
   ScaleLimits l;

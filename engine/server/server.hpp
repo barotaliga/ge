@@ -308,8 +308,8 @@ struct GameWord {
 };
 
 // One of the games a program serves when it starts servers as they are needed (`--scale`,
-// scale_config.hpp): its id in scaling.cfg, its name for a person, the port it always answers on and
-// the words that make the program serve it ("+set fs_basegame q2"), split by spaces. None: the
+// scale_config.hpp): its id in scaling.cfg, its name for a person, the port it always answers on
+// and the words that make the program serve it ("+set fs_basegame q2"), split by spaces. None: the
 // program serves its one game, under its base folder's name on its default port.
 struct ScaleEntry {
   const char* id;
@@ -352,8 +352,8 @@ struct ServerGame {
   int command_name_count = 0;
   const GameMeta* metas = nullptr;  // the game's meta-cvars' levels (GameMeta), `meta_count`
   int meta_count = 0;
-  const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
   int scale_count = 0;
+  const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
 
   // The game on `config`'s map with its bots; null with `error` (what and the next action).
   void* (*create)(const ServerConfig& config, std::string& error) = nullptr;
@@ -366,6 +366,10 @@ struct ServerGame {
   // The people in the game (players and spectators, never a bot). Null: the core cannot tell, and
   // the match never rests for want of them.
   int (*people)(const void* game) = nullptr;
+  // The bots among `people`: those that joined over the network as a person does and say what they
+  // are. They neither start nor hold a server of `--scale`; nothing else leaves them out. Null:
+  // none.
+  int (*joined_bots)(const void* game) = nullptr;
   // ONLY BOTS LEFT (`sv_bots_rest`, `server_bots_alone`): told when the match starts and stops
   // resting. While it rests the core runs no `frame` of the game; a game of its own protocol keeps
   // its `net_frame` (it takes the next person's connection there) and stops its own match. May be
