@@ -195,6 +195,87 @@ TEST(a_setting_is_found_by_what_it_does) {
   CHECK_MSG(said("0 settings"), g_out);
 }
 
+TEST(what_the_game_looked_for_in_vain_is_listed) {
+  fresh();
+  CHECK(run({"config", "list"}) == 0);
+  const size_t vain = g_out.find("but not there");
+  CHECK_MSG(vain != std::string::npos && g_out.find("default.cfg", vain) != std::string::npos,
+            g_out);
+}
+
+TEST(a_command_is_no_unknown_word) {
+  fresh();
+  CHECK(run({"settings", "trace", "writemanual", "fov"}) == 0);
+  CHECK_MSG(said("writemanual is a command") && said("no config runs it") && said("fov: "), g_out);
+  write("duel.cfg", "fov 100\nr_bloom 0\nhelp\n");
+  CHECK(run({"config", "try", "duel"}) == 0);
+  CHECK_MSG(said("Commands it runs:\n  help  (duel.cfg line 3)"), g_out);
+  CHECK(run({"settings", "trace", "help", "--with=duel"}) == 0);
+  CHECK_MSG(said("duel.cfg line 3") && !said("no config runs it"), g_out);
+}
+
+TEST(what_is_so_already_is_not_asked_in_vain) {
+  fresh();
+  write("config.cfg", "r_bloom 0\nr_bloom_size 5\n");
+  write("duel.cfg", "r_bloom_size 5.0\n");
+  CHECK(run({"config", "try", "duel"}) == 0);
+  CHECK_MSG(said("nothing would change") && !said("without effect"), g_out);
+}
+
+TEST(a_config_that_saves_is_tried_without_a_write) {
+  fresh();
+  write("duel.cfg", "fov 120\ncfg_save\ncfg_save other\ncfg_reset\n");
+  CHECK(run({"config", "try", "duel"}) == 0);
+  CHECK(config() == kConfig);
+  CHECK(!fs::exists(g_root / "settings/other.cfg"));
+}
+
+TEST(a_new_config_is_undone) {
+  fresh();
+  CHECK(run({"settings", "set", "fov", "120", "--file=duel"}) == 0);
+  CHECK(run({"config", "backups"}) == 0);
+  CHECK_MSG(said("duel.cfg  (not there yet)"), g_out);
+  const std::string id = g_out.substr(0, g_out.find(' '));
+  CHECK_MSG(run({"config", "restore", id}) == 0, g_out);
+  CHECK_MSG(said("is gone again") && !fs::exists(g_root / "settings/duel.cfg"), g_out);
+  // ... and that is undone too.
+  CHECK(run({"config", "backups"}) == 0);
+  CHECK(run({"config", "restore", g_out.substr(0, g_out.find(' '))}) == 0);
+  CHECK(slurp(g_root / "settings/duel.cfg") == "fov \"120\"\n");
+}
+
+TEST(a_name_with_a_dot_finds_its_config) {
+  fresh();
+  write("config.id1.cfg", "fov 95\n");
+  CHECK(run({"settings", "set", "fov", "96", "--file=config.id1"}) == 0);
+  CHECK(slurp(g_root / "settings/config.id1.cfg") == "fov \"96\"\n");
+  CHECK(!fs::exists(g_root / "settings/config.id1"));
+  CHECK_MSG(run({"config", "try", "config.id1"}) == 0 && said("\"96\""), g_out);
+  CHECK(run({"config", "bind", "f6", "+zoom", "--file=duel.v2"}) == 0);
+  CHECK(fs::exists(g_root / "settings/duel.v2.cfg"));
+}
+
+TEST(a_key_is_bound_for_one_game) {
+  fresh();
+  CHECK(run({"config", "bind", "f6", "+zoom", "--one-game"}) == 2);
+  gc::Spec s = toy();
+  s.add_game_layer = [](const gc::Ctx&, Console& c) { c.cvars().set_scope("q1"); };
+  const auto as_q1 = [&](const std::vector<std::string>& args) {
+    return gc::run(s, args, g_out, ".");
+  };
+  CHECK(as_q1({"config", "bind", "f6", "+zoom", "--one-game"}) == 0);
+  CHECK_MSG(said("for q1 only") && said("config.q1.cfg"), g_out);
+  CHECK(as_q1({"config", "alias", "zoom", "fov 30", "--one-game", "--file=duel"}) == 0);
+  CHECK(slurp(g_root / "settings/duel.q1.cfg") == "alias zoom \"fov 30\"\n");
+  CHECK(config() == kConfig);
+  CHECK(as_q1({"config", "bind", "f6"}) == 0);
+  CHECK_MSG(said("+zoom"), g_out);
+  CHECK(as_q1({"settings", "set", "fov", "95", "--file=duel"}) == 0);
+  CHECK_MSG(said("every game that loads this config"), g_out);
+  CHECK(as_q1({"settings", "set", "fov", "95", "--one-game"}) == 0);
+  CHECK_MSG(said("fov for q1 only") && said("q1:fov \"95\""), g_out);
+}
+
 TEST(the_game_writes_its_own_configs) {
   fresh();
   CHECK(run({"config", "save", "duel"}) == 1);  // no program to ask
@@ -222,7 +303,7 @@ TEST(the_answer_is_the_games_own) {
                             "grep '^cfg_report' \"$2\" | cut -d'\"' -f2 | while read -r f; do cp \""
                          << (g_root / "report.json").string()
                          << "\" \"$f\"; done\n"
-                            "grep -q '^cfg_save \"duel\"' \"$2\" && echo 'fov 77' > \""
+                            "grep -q '^cfg_save \"duel.cfg\"' \"$2\" && echo 'fov 77' > \""
                          << (g_root / "settings/duel.cfg").string() << "\"\ncp \""
                          << (g_root / "catalog.txt").string() << "\" \""
                          << (g_root / "settings" / kCatalogFile).string() << "\"\n";
@@ -238,6 +319,10 @@ TEST(the_answer_is_the_games_own) {
   // A setting only the game knows, before the game was ever started.
   CHECK(ask({"settings", "search", "picture"}) == 0);
   CHECK_MSG(g_out.starts_with("r_quality"), g_out);
+  // ... and a command, by its name, kept for the next search.
+  CHECK(ask({"settings", "search", "writemanual"}) == 0);
+  CHECK_MSG(g_out.starts_with("writemanual  (command)") && said("1 command"), g_out);
+  CHECK(fs::exists(g_root / "state/commands-toy.json"));
   CHECK_MSG(ask({"settings", "trace", "fov"}) == 0, g_out);
   CHECK_MSG(said("77") && !said("worked out"), g_out);
   CHECK_MSG(ask({"config", "save", "duel"}) == 0, g_out);
