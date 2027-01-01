@@ -34,6 +34,7 @@ constexpr std::array kOurs{
     RuleLock{.name = "r_teleports_view", .value = "0"},
     RuleLock{.name = "r_mirrors", .value = "2"},
     RuleLock{.name = "r_water_clear", .value = "2"},
+    RuleLock{.name = "r_water_under", .value = "0"},
     RuleLock{.name = "r_shadows_live", .value = "0"},
     RuleLock{.name = "r_raytrace", .value = "0"},
     RuleLock{.name = "r_fx_lights", .min = 0, .max = 1},

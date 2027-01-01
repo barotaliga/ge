@@ -102,10 +102,11 @@ void size_bsp_views(BspViews& views, uint32_t width, uint32_t height);
 // frame's own uniforms as filled for this frame. An eye in the air under a body's underside asks
 // for the mirror at its floor, `below`, and the view up from its top. `alone` (here and in the
 // probe and the kept faces below): the level alone, with none of the moment's lights on it
-// (Options::mirror_level).
+// (Options::mirror_level). `window` off: no view up, under a surface closed from below
+// (render/water_views.hpp's `wants_view_up`).
 void prepare_bsp_views(gpu::Device& device, BspViews& views, const render::FrameUniforms& main,
                        int body, double level, bool below, const float box[4],
-                       double up_level = -1e300, bool alone = false);
+                       double up_level = -1e300, bool alone = false, bool window = true);
 // "bsp.views": the map into the views prepared of every set (an empty row when none is).
 void encode_bsp_views(const BspDraw& draw, std::span<const BspViews> sets,
                       const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
