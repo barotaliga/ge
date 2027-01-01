@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_args_test.cpp
 #include "shooters_edge/client/window/args.hpp"
 
+#include "capture/phone.hpp"
 #include "play/session_flags.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 
@@ -29,14 +30,20 @@ std::string expand_home(const std::string& p) {
   return home == nullptr ? p : std::string(home) + p.substr(1);
 }
 
-// A size as `WxH` (`1920x1080`) or a name: 480p, 720p, 1080p, 1440p, 4k (2160p). False for
+// A size as `WxH` (`1920x1080`) or a name: 480p, 720p, 1080p, 1440p, 4k (2160p), upright (a phone's
+// 1080x1920). False for
 // anything else, or a side under 16 or over 8192.
 bool size_named(std::string_view v, int& w, int& h) {
   static constexpr struct {
     const char* name;
     int w, h;
-  } kNamed[] = {{"480p", 854, 480},    {"720p", 1280, 720},   {"1080p", 1920, 1080},
-                {"1440p", 2560, 1440}, {"2160p", 3840, 2160}, {"4k", 3840, 2160}};
+  } kNamed[] = {{"480p", 854, 480},
+                {"720p", 1280, 720},
+                {"1080p", 1920, 1080},
+                {"1440p", 2560, 1440},
+                {"2160p", 3840, 2160},
+                {"4k", 3840, 2160},
+                {"upright", ge::capture::kPhoneWidth, ge::capture::kPhoneHeight}};
   for (const auto& n : kNamed) {
     if (v == n.name) {
       w = n.w;
@@ -198,7 +205,7 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
   } else if (name == "size" || name == "resolution") {
     if (!size_named(value, a.width, a.height)) {
       why = "the size in " + std::string(arg) +
-            " is not WxH (16 to 8192 a side) or 480p, 720p, 1080p, 1440p, 2160p, 4k.";
+            " is not WxH (16 to 8192 a side) or 480p, 720p, 1080p, 1440p, 2160p, 4k, upright.";
       return Took::refused;
     }
     a.size_given = true;

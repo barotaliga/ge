@@ -49,6 +49,7 @@ struct VideoAsk {
   double length_s = 0;          // how long the video will be (0: not known)
   int track = -1;               // the player followed; -1: the program's choice
   bool temporary = false;       // `demo` was written for this alone, and goes with it
+  bool upright = false;         // 1080x1920, for a phone (demo_upright.hpp)
 };
 
 // Where the game stands: the program, and what its command line opens the same game with.
@@ -94,6 +95,9 @@ std::vector<std::string> program_args(const VideoPlace& place, const std::vector
                                       long beside);
 // The command line that makes `ask` for the window that is process `beside`.
 std::vector<std::string> video_args(const VideoAsk& ask, const VideoPlace& place, long beside);
+// What a player is told of a saved video before he puts it up: the sites that do not take one so
+// long (an upright one), and the command that makes a WebM one every phone plays.
+std::vector<std::string> upload_notes(const std::string& file, double length_s, bool upright);
 // This process, as `video_args` takes it.
 long this_process();
 
