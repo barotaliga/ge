@@ -203,6 +203,25 @@ TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
   CHECK(take(1.2).last_frame == 7 && now[0].mix == 0);
 }
 
+TEST(a_trace_knows_what_has_feet) {
+  cl::DemoState s = level();
+  s.models.insert(s.models.end(), {"progs/ogre.mdl", "progs/missile.mdl"});
+  s.entities.resize(3);
+  for (int k : {1, 2}) {
+    s.entities[static_cast<size_t>(k)].present = true;
+    s.entities[static_cast<size_t>(k)].model = k + 1;
+  }
+  cl::ThingsTrace trace;
+  std::vector<gm::Drawn> now;
+  trace.take(s, s, 1, -1, cast().cast, {}, {}, now);
+  CHECK(now.size() == 2 && !now[0].carried && now[1].carried);
+}
+
+TEST(a_figure_is_looked_at_in_the_face) {
+  constexpr cl::FilmFace kFaces[] = {{"dog", 1}, {"fish", -4}};
+  CHECK(cl::film_eyes(kFaces, "fish", 25) == -4 && cl::film_eyes(kFaces, "ogre", 25) == 25);
+}
+
 TEST(a_page_has_a_room_in_every_family_with_nobody_in_it) {
   for (const ge::bsp::Family family :
        {ge::bsp::Family::v29, ge::bsp::Family::v38, ge::bsp::Family::v46}) {

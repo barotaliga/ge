@@ -78,6 +78,12 @@ int film_clip(const std::vector<FilmClip>& clips, float frame, std::string_view 
   return -1;
 }
 
+float film_eyes(std::span<const FilmFace> faces, std::string_view figure, float other) {
+  for (const FilmFace& f : faces)
+    if (f.figure == figure) return f.eyes;
+  return other;
+}
+
 ge::movie::Figure film_figure(const FilmFigure& f, const std::vector<FilmClip>& clips) {
   ge::movie::Figure g;
   g.name = f.name;

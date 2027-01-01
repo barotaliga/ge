@@ -97,6 +97,9 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
     // The number is used again for another thing once this one is gone: the model is in the name.
     thing("#" + std::to_string(k) + " " + std::filesystem::path(model).stem().string(), model, e,
           as_read, kEntitySnapUnits);
+    // A rocket, a grenade or a thing that lies there has no feet to walk with.
+    out.back().carried = std::none_of(cast.figures.begin(), cast.figures.end(),
+                                      [&](const FilmFigure& f) { return f.model == model; });
   }
   if (cast.tell != nullptr) {
     std::vector<FilmPart> parts;

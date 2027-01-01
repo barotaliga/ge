@@ -32,6 +32,11 @@ std::string stem(std::string_view model) {
   return std::string(file.substr(0, file.rfind('.')));
 }
 
+constexpr FilmFace kFaces[] = {
+    {"soldier", 20},  {"dog", 1},      {"knight", 19}, {"ogre", 30},     {"zombie", 22},
+    {"wizard", 26},   {"fish", -4},    {"demon", -4},  {"shambler", 50}, {"shalrath", 32},
+    {"enforcer", 28}, {"tarbaby", -8}, {"hknight", 31}};
+
 }  // namespace
 
 void q1_film_cast(FilmCast& cast) {
@@ -53,7 +58,7 @@ void q1_film_cast(FilmCast& cast) {
                             .walk_frame = k.walk_frames.first,
                             .run_frame = k.run_frames.first,
                             .attack_frame = attack,
-                            .eyes = k.maxs[2] * 0.62f});
+                            .eyes = film_eyes(kFaces, stem(k.model), k.maxs[2] * 0.62f)});
   }
   const DemoEffect blast = effect(DemoEffectKind::explosion, 3);
   const auto pellets = [](int n) { return effect(DemoEffectKind::gunshot, 2, n); };
