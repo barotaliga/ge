@@ -9,8 +9,9 @@
 //   (`Module.geLocked`, which the page sets, hub/watch.cpp); `for_store` a plain file as it goes in
 //   there.
 //
-// A visit the hub has forgotten is opened again on its own; the new one's keys open what the
-// browser kept on the old.
+// A visit is opened with a ticket, good once, which the page asks its own address for
+// (hub/lock.hpp). A visit the hub has forgotten is opened again on its own; the new one's keys open
+// what the browser kept on the old.
 //
 // ge:summary The page's keys: a visit opened, files unlocked in memory, kept locked in the browser
 // ge:keywords web unlock visit keys key-ring key-ask ask_keys for_store browser_store ge-locked
@@ -35,7 +36,7 @@ class KeyAsk {
   int job() const { return job_; }
 
  private:
-  void ask();
+  void ask(int wait_s = 0);
   net::Key secret_{}, open_{};  // of a visit being opened
   std::string of_, why_, on_;   // `on_`: the visit asked on
   int job_ = -1, tries_ = 0;
