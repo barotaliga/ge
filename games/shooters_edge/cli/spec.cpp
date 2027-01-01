@@ -11,6 +11,7 @@
 
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/cli/bots_train.hpp"
+#include "shooters_edge/cli/demo_finder.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/cli/hotspots.hpp"
 
@@ -56,6 +57,7 @@
 #include "shooters_edge/client/demos/demo_archive.hpp"
 #include "shooters_edge/client/demos/demo_convert.hpp"
 #include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_library.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_radar.hpp"
@@ -196,6 +198,7 @@ std::vector<std::string> game_words(const gc::Ctx& ctx) {
 std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a) {
   std::vector<fs::path> out;
   const fs::path game = fs::path(a.basedir) / a.game;
+  const profiles::GameProfile& played = profiles::game_or_home(base_game(ctx).game);
   std::vector<fs::path> dirs = {game, game / "demos"};
   if (const fs::path own = base_game(ctx).own_files(a.profile, a.basedir, a.game); own != game)
     dirs.insert(dirs.end(), {own, own / "demos"});
@@ -203,7 +206,7 @@ std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a) {
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(dir, ec)) {
       const std::string ext = e.path().extension().string();
-      for (std::string_view known : profiles::kQ1Demos)
+      for (std::string_view known : played.demo_extensions)
         if (ext == known) out.push_back(e.path());
     }
   }
@@ -311,6 +314,9 @@ struct Registered {
   shooters_edge::view::ViewSettings view;
   shooters_edge::menu::GameMenu menu;
   ge::capture::ScreenshotSettings shots;
+  ge::replay::LibrarySettings demos;  // what DEMOS keeps, as `demos find` reads it
+  ge::replay::NetRecordings demo_sites;
+  std::string demo_names;
 };
 
 void add_cvars(ge::console::Console& con) {
@@ -323,6 +329,7 @@ void add_cvars(ge::console::Console& con) {
   shooters_edge::hud::add_cvars(con, r->hud);
   r->menu.add_cvars(con);
   ge::capture::add_screenshot_cvars(con.cvars(), r->shots);
+  cl::add_demo_settings(con, r->demos, r->demo_sites, r->demo_names);
   con.keep(r);
 }
 
@@ -714,8 +721,7 @@ gc::Spec make() {
          "libraries and the mounted volumes)"}}});
   s.commands.push_back({"demos", "", "the recordings in the game folder: name, size, file",
                         "demos --json", "shooters_edge", cmd_demos});
-  s.commands.push_back({"demos play", "<name>", "watch a recording in the window",
-                        "demos play final", "shooters_edge", cmd_demos_play});
+  add_demo_finder(s);
   s.commands.push_back(
       {"demos pack", "<name>",
        "a recording packed as a replay file (.ged) beside it, checked to come back",
@@ -816,7 +822,9 @@ gc::Spec make() {
       "game's servers and the classic ones already on the internet alike; a classic server's "
       "address is usually `host:27500`. The player's name is the setting `name`, the colours "
       "`topcolor` and `bottomcolor`; `cl_speedjump 1` asks a server for the easy jump. "
-      "`demos` lists recordings and `demos play <name>` watches one; `demos pack <name>` writes "
+      "`demos find 9 vs dr` searches the player's demos and his sources on the net and `demos play "
+      "1` fetches and watches the first; `demos` lists the game folder's; `demos pack <name>` "
+      "writes "
       "the replay file (.ged), about half the size of a packed recording; `demos convert <name> "
       "<file>` "
       "writes it in another format (`demo1.dem` to `demo1.mvd`). `demos merge <series> "

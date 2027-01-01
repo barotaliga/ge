@@ -19,6 +19,7 @@
 #include "shooters_edge/games/q1/client/q1_cvars.hpp"
 #include "shooters_edge/games/q1/client/q1_demo.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_sites.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/games/q1/client/q1_film.hpp"
 #include "shooters_edge/games/q1/client/q1_metadata.hpp"
@@ -86,6 +87,7 @@ const ClientModule q1_client_module{
         "client recording (a time and a record type 0..2) or a multiview recording (a "
         "milliseconds byte, a record type and the server data)",
     .archive = &q1_dzip_archive,
+    .demo_sites = &q1_demo_sites,
     .packings = kPackings,
     .demo_record = &qw_demo_record,
     .caption_glyphs = &q1_caption_glyphs,
