@@ -315,6 +315,24 @@ std::string local_host(std::string_view host) {
   return {};
 }
 
+void name_own_machine(Answer& page, std::string_view host) {
+  if (page.type != "text/html") return;
+  host = host.substr(0, host.find(':'));
+  const bool plain = std::all_of(host.begin(), host.end(), [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
+           c == '-';
+  });
+  if (host.empty() || !plain || host == "localhost" || host.substr(0, 4) == "127.") return;
+  constexpr std::string_view kOwn = "127.0.0.1:";
+  for (const std::string_view before : {"://join/", "://spectate/", "<code>", "--join=https://"}) {
+    const std::string from = std::string(before) + std::string(kOwn);
+    const std::string to = std::string(before) + std::string(host) + ":";
+    for (size_t at = page.body.find(from); at != std::string::npos;
+         at = page.body.find(from, at + to.size()))
+      page.body.replace(at, from.size(), to);
+  }
+}
+
 std::string http_error(int code, std::string_view what, std::string_view next) {
   Answer a;
   a.code = code;
@@ -482,6 +500,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         send(c, http_response(st, req.method == "HEAD"));
       } else if (Answer own; s.own && s.own(req.target, now_us, own)) {
         s.stats.answered++;
+        name_own_machine(own, req.host);
         dress_page(own, p, spec, s.stills, req.target);
         show_busy(own, shown_jobs());
         send(c, http_response(own, req.method == "HEAD"));
@@ -506,6 +525,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
             a.ticket = s.lock->ticket(
                 std::string_view(a.body).substr(from + web::kDrawsFrom.size(), 64), s.unix_s);
         }
+        name_own_machine(a, req.host);
         dress_page(a, p, spec, s.stills, req.target);
         show_busy(a, shown_jobs());
         if (a.events && a.code == 200 && open_streams(s) >= kMaxEventStreams) {

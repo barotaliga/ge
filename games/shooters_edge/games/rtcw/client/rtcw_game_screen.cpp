@@ -474,6 +474,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
       return end.x == b.x && end.y == b.y && end.z == b.z;
     };
     match.now.side_menu = match_pages.pages.sides_up();
+    match.now.muted = ds.muted | muted;
     if (match.see(*view, ds, clear, in.time, lag != nullptr, binds_) && console_ != nullptr)
       console_->execute("cmd score");
     rtcw_own_hands().match_setup = match_pages.pages.pick.setup();

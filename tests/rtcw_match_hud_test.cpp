@@ -224,6 +224,35 @@ TEST(the_board_stands_while_asked_for_and_fades) {
   for (const std::string_view name : {"Anna", "Bo", "48"}) CHECK_MSG(d.says(name), "missing");
 }
 
+TEST(a_muted_player_is_marked_on_the_board_and_not_read) {
+  Match t;
+  t.begin();
+  t.tick({"scores 2 5 7 1 12 40 3 0 0 2 0 0 3 48 2 0 0 0 1", "chat \"Anna^7: over here\"",
+          "chat \"Bo^7: behind you\"", "tchat \"[lof](Bo^7) (The Gate): medic\"",
+          "chat \"[Bo^7]: psst\"", "chat \"Bo^7: joined\" 1"});
+  Watch play(std::move(t.file));
+  play.demo.state.muted = 1U << 1;
+  const cl::RtcwDemoView view = play.next();
+  const cl::DemoState& s = play.demo.state;
+  const auto said = [&](std::string_view words) {
+    return std::ranges::any_of(s.prints, [&](const cl::DemoPrint& p) {
+      return p.level == 3 && p.text.find(words) != std::string::npos;
+    });
+  };
+  CHECK(said("over here") && said("joined"));  // the server's own line names him
+  CHECK(!said("behind you") && !said("medic") && !said("psst"));
+  Drawn d(view);
+  CHECK(!d.over("behind you"));
+  const auto signs = [&] {
+    d.ops.clear();
+    hud::rtcw_match_board(d.in, 1, d.ops);
+    return std::ranges::count(d.ops, hud::RtcwHudOp::Kind::muted, &hud::RtcwHudOp::kind);
+  };
+  CHECK(signs() == 0);
+  d.now.muted = 1U << 1;
+  CHECK(signs() == 1);
+}
+
 TEST(a_death_under_the_board_names_the_killer) {
   Match t;
   t.begin();

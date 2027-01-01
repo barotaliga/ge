@@ -44,7 +44,10 @@ void rtcw_own_fight_state(RtcwOwnFight& f, const gc::RtcwPlayerState& ps, gc::Rt
   const int32_t turn = std::exchange(f.blow_turn, ps.damage_event);
   if (same && turn != ps.damage_event && ps.damage_count != 0) blow_told(f, ps);
   const int32_t harm = std::exchange(f.harm, ps.persistant[kKeptHarm]);
-  if (match && same && ps.persistant[kKeptHarm] > harm) ++f.hits;
+  if (same && ps.persistant[kKeptHarm] > harm) {
+    ++f.told;
+    if (match) ++f.hits;
+  }
   f.weapon = rtcw_play_weapon(release, ps.weapon);
   f.rounds = ps.ammo_clip[match ? gc::rtcw_mp_weapon(gc::kRtcwMpWeaponMauser).clip_of
                                 : gc::rtcw_sp_clip_slot(gc::kRtcwWeaponMauser)];

@@ -41,7 +41,7 @@ namespace ge::console {
 class Console;
 struct Args;
 
-inline constexpr size_t kTraceSets = 32, kTraceReads = 256;
+inline constexpr size_t kTraceSets = 32, kTraceReads = 256, kTraceRan = 512;
 
 // Where a command came from: a file and its line, or "" and 0 for typed or code-sent text.
 struct Origin {
@@ -81,9 +81,21 @@ struct TraceSet {
   int times = 1;
 };
 
+// A command a config ran that is no line of a config's own kind (a setting, a key, an alias,
+// another config): a game's `enemycolor red`.
+struct TraceRan {
+  std::string name;  // the command's own, lower case
+  std::string text;  // as run
+  Origin from;
+};
+
 class Trace {
  public:
   void read(TraceRead r);
+  // `line` is about to run the command `name`: kept when a config's line says it. Past kTraceRan no
+  // more are, so an index of `commands_run()` stays the same command.
+  void ran(const std::string& name, const Args& line);
+  const std::vector<TraceRan>& commands_run() const { return ran_; }
   // A set told by the registry (`Cvars::set_trace`) while `game`'s scope was loaded, run by `line`
   // (null: none did), which `via` (an alias, or the file itself) queued.
   void set(const Cvars::SetNote& n, const std::string& game, const Args* line,
@@ -105,6 +117,7 @@ class Trace {
   void keep(const std::string& name, TraceSet s);
   std::deque<TraceRead> reads_;
   int dropped_reads_ = 0;
+  std::vector<TraceRan> ran_;
   std::map<std::string, Of, std::less<>> of_;
 };
 

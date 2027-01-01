@@ -284,9 +284,12 @@ TEST(a_blade_reaches_a_little_way_and_not_through_plate) {
   t.shoot(0, gc::kRtcwWeaponKnife, 0);
   CHECK(t.told(sv::kRtcwSpEventBladeHit) == 1);
   CHECK(t.health(1) <= 95 && t.health(1) >= 91);
+  // What it cost him is kept with the player, and nothing where the plate turned it.
+  CHECK(t.ps(0).persistant[sv::kRtcwKeptHits] == 100 - t.health(1));
+  const int32_t kept = t.ps(0).persistant[sv::kRtcwKeptHits];
   t.stand(1, 60, C::kHeinrich);
   t.shoot(0, gc::kRtcwWeaponKnife, 0);
-  CHECK(t.health(1) == 100);
+  CHECK(t.health(1) == 100 && t.ps(0).persistant[sv::kRtcwKeptHits] == kept);
   t.stand(1, 100, C::kSoldier);
   t.shoot(0, gc::kRtcwWeaponKnife, 0);
   CHECK(t.health(1) == 100);

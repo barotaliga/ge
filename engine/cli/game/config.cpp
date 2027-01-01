@@ -13,6 +13,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -109,6 +110,34 @@ std::string problem_text(const con::ReportProblem& p) {
          "\n";
 }
 
+std::string ran_json(const con::ReportRan& x) {
+  return json_obj({{"name", json_str(x.name)},
+                   {"text", json_str(x.text)},
+                   {"file", json_str(x.file)},
+                   {"line", json_num(x.line)}});
+}
+std::string ran_place(const con::ReportRan& x) {
+  return x.file + (x.line > 0 ? " line " + std::to_string(x.line) : "");
+}
+
+// A command asked of `settings trace`: what it does, and the lines that ran it.
+std::string command_json(const con::ReportCommand& c, const con::Report& r) {
+  std::vector<std::string> ran;
+  for (const con::ReportRan& x : r.ran)
+    if (x.name == c.name) ran.push_back(ran_json(x));
+  return json_obj({{"name", json_str(c.name)},
+                   {"help", json_str(c.help)},
+                   {"values", json_str(c.values)},
+                   {"names", json_strs(c.names)},
+                   {"ran", json_arr(ran)}});
+}
+std::string command_text(const con::ReportCommand& c, const con::Report& r) {
+  std::string out = c.name + " is a command, not a setting: " + c.help + "\n", ran;
+  for (const con::ReportRan& x : r.ran)
+    if (x.name == c.name) ran += "  " + x.text + "  (" + ran_place(x) + ")\n";
+  return out + (ran.empty() ? "  no config runs it\n" : ran);
+}
+
 // Lines under a heading, or nothing at all.
 std::string under(const std::string& heading, const std::string& lines) {
   return lines.empty() ? "" : heading + "\n" + lines;
@@ -150,11 +179,19 @@ std::vector<Unused> unused_of(const Asked& a) {
   for (size_t k = a.now.reads.size(); k < a.then.reads.size(); ++k)
     files.insert(a.then.reads[k].name);
   std::vector<Unused> out;
+  const auto same = [](const con::ReportSetting& s, const std::string& x, const std::string& y) {
+    return x == y || (s.kind != "text" && !x.empty() && !y.empty() &&
+                      std::strtod(x.c_str(), nullptr) == std::strtod(y.c_str(), nullptr));
+  };
   for (const con::ReportSetting& s : a.then.settings) {
     const con::ReportSet* last = nullptr;
     for (const con::ReportSet& x : s.sets)
       if (files.contains(x.file)) last = &x;
     if (last == nullptr) continue;
+    // What it asks for is so already, with or without it.
+    const con::ReportSetting* had = a.now.find(s.name);
+    if (had != nullptr && same(s, had->value, last->value) && same(s, s.value, last->value))
+      continue;
     std::string why;
     if (!last->refused.empty())
       why = last->refused;
@@ -245,6 +282,20 @@ int cmd_config_list(Ctx& ctx) {
     absent.push_back(f.string());
     absent_text += "  " + f.string() + "\n";
   }
+  // What the game itself looked for in vain: a path, or a name where it knows none.
+  for (const con::ReportRead& r : a.now.reads) {
+    if (r.found) continue;
+    const std::string what = r.path.empty() ? r.name : fs::path(r.path).string();
+    const bool known =
+        std::any_of(a.now.reads.begin(), a.now.reads.end(),
+                    [&](const con::ReportRead& x) { return x.found && x.name == r.name; }) ||
+        std::any_of(absent.begin(), absent.end(), [&](const std::string& x) {
+          return x == what || fs::path(x).filename() == fs::path(r.name).filename();
+        });
+    if (known) continue;
+    absent.push_back(what);
+    absent_text += "  " + what + (r.from.empty() ? "" : "  (asked for by " + r.from + ")") + "\n";
+  }
   for (const fs::path& dir : config_folders(ctx)) {
     std::vector<fs::path> here;
     for (const auto& e : fs::directory_iterator(dir, ec))
@@ -331,13 +382,16 @@ int cmd_config_try(Ctx& ctx) {
   if (ctx.words.size() != 1)
     return refuse(ctx, 2, "config try takes one config", cli(ctx) + " config try duel");
   const std::string& name = ctx.words[0];
+  Player p;
+  if (!load_player(ctx, p, false)) return 1;
   Asked a;
-  if (const int rc = ask_game(ctx, {"cfg_load " + quoted(name)}, false, a); rc != 0) return rc;
+  const std::string load = "cfg_load " + quoted(name_to_load(ctx, p, name));
+  if (const int rc = ask_game(ctx, {load}, false, a); rc != 0) return rc;
   if (!loaded(a))
     return refuse(ctx, 1, "no config is called '" + name + "'",
                   cli(ctx) + " config list" + side_flag(ctx) + " names them");
-  std::vector<std::string> settings, unused, binds, aliases, problems;
-  std::string s_text, u_text, b_text, a_text, p_text;
+  std::vector<std::string> settings, unused, binds, aliases, problems, commands;
+  std::string s_text, u_text, b_text, a_text, p_text, c_text;
   std::map<std::string, const con::ReportSetting*> before;
   for (const con::ReportSetting& s : a.now.settings) before[s.name] = &s;
   for (const con::ReportSetting& s : a.then.settings) {
@@ -372,24 +426,32 @@ int cmd_config_try(Ctx& ctx) {
     problems.push_back(problem_json(a.then.problems[k]));
     p_text += problem_text(a.then.problems[k]);
   }
+  for (size_t k = a.now.ran.size(); k < a.then.ran.size(); ++k) {
+    commands.push_back(ran_json(a.then.ran[k]));
+    c_text += "  " + a.then.ran[k].text + "  (" + ran_place(a.then.ran[k]) + ")\n";
+  }
   return answer(
       ctx,
       json_obj({{"settings", json_arr(settings)},
                 {"asked_but_not_used", json_arr(unused)},
                 {"binds", json_arr(binds)},
                 {"aliases", json_arr(aliases)},
+                {"commands", json_arr(commands)},
                 {"problems", json_arr(problems)},
                 {"from_game", json_bool(a.from_game)},
                 {"note", json_str(a.note)}}),
       under("Settings that would change:", s_text) +
           under("Asked for, but without effect:", u_text) +
           under("Keys that would change:", b_text) + under("Aliases that would change:", a_text) +
+          under("Commands it runs:", c_text) +
           under("Lines " + std::string(side_reader(ctx)) + " could not use:", p_text) +
           (a.note.empty() ? "" : "(" + a.note + ")\n"),
-      settings.empty() && binds.empty() && aliases.empty()
+      settings.empty() && binds.empty() && aliases.empty() && commands.empty()
           ? "nothing would change"
           : counted(settings.size(), "setting") + ", " + counted(binds.size(), "key") + " and " +
-                counted(aliases.size(), "alias") + " would change; nothing was saved",
+                counted(aliases.size(), "alias") + " would change" +
+                (commands.empty() ? "" : ", " + counted(commands.size(), "command") + " run") +
+                "; nothing was saved",
       ctx.side == Side::client ? cli(ctx) + " config use " + name + " makes it the player's config"
                                : "");
 }
@@ -400,17 +462,26 @@ int cmd_settings_trace(Ctx& ctx) {
                   cli(ctx) + " settings trace fov");
   std::vector<std::string> lines;
   const std::string with = ctx.flag("with");
-  if (!with.empty()) lines.push_back("cfg_load " + quoted(with));
+  if (!with.empty()) {
+    Player p;
+    if (!load_player(ctx, p, false)) return 1;
+    lines.push_back("cfg_load " + quoted(name_to_load(ctx, p, with)));
+  }
   Asked a;
   if (const int rc = ask_game(ctx, lines, false, a); rc != 0) return rc;
   if (!with.empty() && !loaded(a))
     return refuse(ctx, 1, "no config is called '" + with + "'",
                   cli(ctx) + " config list" + side_flag(ctx) + " names them");
   const con::Report& r = with.empty() ? a.now : a.then;
-  std::vector<std::string> rows;
+  std::vector<std::string> rows, commands;
   std::string text;
   for (const std::string& name : ctx.words) {
     const con::ReportSetting* s = r.find(name);
+    if (const con::ReportCommand* c = s == nullptr ? r.find_command(name) : nullptr; c != nullptr) {
+      commands.push_back(command_json(*c, r));
+      text += command_text(*c, r);
+      continue;
+    }
     if (s == nullptr)
       return refuse(ctx, 1, "no setting is called '" + name + "'",
                     cli(ctx) + " settings search " + name + " --side=all");
@@ -425,6 +496,7 @@ int cmd_settings_trace(Ctx& ctx) {
   return answer(
       ctx,
       json_obj({{"settings", json_arr(rows)},
+                {"commands", json_arr(commands)},
                 {"read", json_arr(reads)},
                 {"from_game", json_bool(a.from_game)},
                 {"note", json_str(a.note)}}),
@@ -455,14 +527,17 @@ int cmd_settings_search(Ctx& ctx) {
       (on_side(s, ctx.side) ? hits : aside).push_back(h);
   }
   // Those with every word first; the rest only when none has.
-  std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) {
-    return std::pair(a.missing, a.sum) < std::pair(b.missing, b.sum);
+  const auto is_command = [](const Hit& h) { return h.s->kind == kCommandKind; };
+  std::stable_sort(hits.begin(), hits.end(), [&](const Hit& a, const Hit& b) {
+    return std::tuple(a.missing, a.sum, is_command(a)) <
+           std::tuple(b.missing, b.sum, is_command(b));
   });
   const auto lacks = [](const Hit& h) { return h.missing != 0; };
   const bool all_words = !hits.empty() && hits[0].missing == 0;
   if (all_words) std::erase_if(hits, lacks);
   std::erase_if(aside, lacks);
   const size_t found = hits.size();
+  const auto commands = static_cast<size_t>(std::count_if(hits.begin(), hits.end(), is_command));
   const size_t most = static_cast<size_t>(std::max(1, std::atoi(ctx.flag("most", "25").c_str())));
   if (hits.size() > most) hits.resize(most);
   std::vector<std::string> rows;
@@ -474,8 +549,9 @@ int cmd_settings_search(Ctx& ctx) {
   std::string words;
   for (const std::string& w : ctx.words) words += " " + w;
   std::string next = found == 0 ? "try one other word for it, or " + cli(ctx) + " settings list"
-                     : hits[0].s->kind == "flag"
-                         ? "give it where the program is started"
+                     : hits[0].s->kind == "flag" ? "give it where the program is started"
+                     : is_command(hits[0])
+                         ? "type it in the console, bind it to a key or put it in a config"
                          : cli(ctx) + " settings trace " + hits[0].s->name + side_flag(ctx) +
                                " shows its value and what set it";
   if (ctx.side == Side::all && found != 0)
@@ -489,7 +565,8 @@ int cmd_settings_search(Ctx& ctx) {
                 {"on_other_sides", json_num(static_cast<long long>(aside.size()))},
                 {"note", json_str(note)}}),
       text + (note.empty() ? "" : "(" + note + ")\n"),
-      counted(found, "setting") +
+      (commands == found && found != 0 ? "" : counted(found - commands, "setting")) +
+          (commands == 0 ? "" : (commands == found ? "" : " and ") + counted(commands, "command")) +
           (found > hits.size() ? ", the nearest " + std::to_string(hits.size()) + " shown" : "") +
           (all_words || found == 0 ? "" : " with some of the words") +
           (aside.empty() ? ""
