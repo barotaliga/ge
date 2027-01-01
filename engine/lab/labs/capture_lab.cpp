@@ -210,15 +210,25 @@ Take take(double fps, int64_t steps, const fs::path& dir, bool ffmpeg, const std
                 !ad.open(t.error))) {
     return t;
   }
+  std::vector<int64_t> times;  // the pictures': they come in this order, maybe a call late
+  const auto picture = [&](std::span<const uint8_t> data, bool& got) {
+    std::vector<uint8_t> yuv;
+    int w = 0, h = 0;
+    got = false;
+    if (!vd.decode(data, yuv, w, h, got, t.error)) return false;
+    got = got && t.pictures.size() < times.size();
+    // The middle pixel's luma: the flash fills the picture.
+    if (got)
+      t.pictures.emplace_back(times[t.pictures.size()],
+                              yuv[static_cast<size_t>(w) * (h / 2) + w / 2] > 128);
+    return true;
+  };
+  bool got = false;
   for (const Block& b : blocks) {
     const std::span<const uint8_t> data(bytes.data() + b.offset, b.size);
     if (coded && b.track == 1) {
-      std::vector<uint8_t> yuv;
-      int w = 0, h = 0;
-      bool got = false;
-      if (!vd.decode(data, yuv, w, h, got, t.error)) return t;
-      // The middle pixel's luma: the flash fills the picture.
-      if (got) t.pictures.emplace_back(b.ms, yuv[static_cast<size_t>(w) * (h / 2) + w / 2] > 128);
+      times.push_back(b.ms);
+      if (!picture(data, got)) return t;
     } else if (coded) {
       if (!ad.decode(data, stereo, t.error)) return t;
     } else if (b.track == 1) {
@@ -232,6 +242,9 @@ Take take(double fps, int64_t steps, const fs::path& dir, bool ffmpeg, const std
       }
     }
   }
+  do {
+    if (coded && !picture({}, got)) return t;
+  } while (coded && got);
   if (coded) {
     // The decoded sound with the encoder's delay dropped, as a player drops it.
     for (size_t i = skip; 2 * i + 1 < stereo.size(); i++) t.left.push_back(stereo[2 * i]);

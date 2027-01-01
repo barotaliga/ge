@@ -130,14 +130,20 @@ void round_trip(const char* word, gc::VideoCodec want, const char* record) {
   CHECK_MSG(dec.open(enc.matroska_codec(), priv, kW, kH, error), error.c_str());
   double worst = 0;
   int decoded = 0;
-  for (int k = 0; k < kFrames; k++) {
+  bool any = true;
+  for (int k = 0; k < kFrames || any; k++) {  // past the last packet: what the decoder still holds
     std::vector<uint8_t> got;
     int w = 0, h = 0;
-    bool any = false;
-    CHECK_MSG(dec.decode(packets[k].data, got, w, h, any, error), error.c_str());
+    const std::span<const uint8_t> data =
+        k < kFrames ? std::span<const uint8_t>(packets[k].data) : std::span<const uint8_t>();
+    const bool ok = dec.decode(data, got, w, h, any, error);
+    CHECK_MSG(ok, error.c_str());
+    if (!ok) break;
     if (!any) continue;
     CHECK(w == kW && h == kH);
-    worst = std::max(worst, luma_error(in[static_cast<size_t>(k)], got, kW, kH));
+    CHECK(decoded < kFrames);
+    if (decoded >= kFrames) break;
+    worst = std::max(worst, luma_error(in[static_cast<size_t>(decoded)], got, kW, kH));
     decoded++;
   }
   std::fprintf(stderr, "%s by %s: %d pictures decoded, worst mean luma error %.2f\n", record,
@@ -277,19 +283,31 @@ TEST(the_sync_fixture_as_an_h264_mp4_decodes_every_picture_with_each_click_on_it
   CHECK(ad.open(error));
   std::vector<std::pair<int64_t, bool>> pictures;
   std::vector<float> sound;
+  std::vector<int64_t> times;  // the video track's: the pictures come in its order, maybe late
+  const auto picture = [&](std::span<const uint8_t> data) {
+    std::vector<uint8_t> yuv;
+    int w = 0, h = 0;
+    bool got = false;
+    CHECK_MSG(vd.decode(data, yuv, w, h, got, error), error.c_str());
+    got = got && pictures.size() < times.size();
+    if (got)
+      pictures.emplace_back(times[pictures.size()],
+                            yuv[static_cast<size_t>(w) * (h / 2) + w / 2] > 128);
+    return got;
+  };
   for (const gc::Mp4Sample& s : f->samples) {
     const std::span<const uint8_t> data(bytes.data() + s.offset, s.size);
     if (s.track == 1) {
-      std::vector<uint8_t> yuv;
-      int w = 0, h = 0;
-      bool got = false;
-      CHECK_MSG(vd.decode(data, yuv, w, h, got, error), error.c_str());
-      if (got) pictures.emplace_back(s.ms, yuv[static_cast<size_t>(w) * (h / 2) + w / 2] > 128);
+      times.push_back(s.ms);
+      picture(data);
     } else {
       CHECK(ad.decode(data, sound, error));
     }
   }
-  CHECK(pictures.size() == 151);
+  while (picture({})) {
+  }
+  CHECK(times.size() == 151);
+  CHECK(pictures.size() == times.size());
   int clicks = 0;
   size_t from = static_cast<size_t>(skip);
   for (int64_t step = 1; step <= kSteps; step++) {
