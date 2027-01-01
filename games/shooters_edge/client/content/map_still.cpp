@@ -1,6 +1,6 @@
 // Where a map's still is taken from (map_still.hpp).
 //
-// ge:summary still_views: the map's intermission spot and its spawns as cameras; how much of a still is lit
+// ge:summary still_views: a map's spots and spawns as cameras; how much of a still is lit
 // ge:keywords still_view still_views still_lit intermission camera-target mangle spawn eye
 // ge:skill shooter
 // ge:test tests/shooters_edge_hub_cards_test.cpp
