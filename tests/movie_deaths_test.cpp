@@ -38,7 +38,7 @@ bool near(double a, double b, double by = 0.01) { return std::fabs(a - b) < by; 
 TEST(thrown_limp_away_from_who_did_it) {
   mv::Plan p;
   std::string says;
-  CHECK_MSG(planned("  wait 1\n  k dies limp from r force 500 up 30\n", p, says), says);
+  CHECK_MSG(planned("  wait 1\n  k dies ragdoll from r force 500 up 30\n", p, says), says);
   CHECK(says.empty());
   CHECK(!mv::moment_at(p, 0.9).actors[1].dead);
   const mv::ActorMoment k = mv::moment_at(p, 1.25).actors[1];

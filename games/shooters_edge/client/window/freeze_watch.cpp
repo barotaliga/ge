@@ -35,7 +35,8 @@ void FreezeWatch::acquired(double ms, bool got) {
 
 std::string FreezeWatch::frame(const FreezeFacts& facts) {
   const Spent spent = std::exchange(now_, Spent{});
-  const bool judged = facts.in_level && settled_ >= kSettled && lines_ < kMostLines;
+  const bool judged =
+      facts.in_level && !facts.screen_changing && settled_ >= kSettled && lines_ < kMostLines;
   const bool focus_moved = facts.focused != focused_, mouse_moved = facts.mouse_held != mouse_held_;
   settled_ = facts.in_level ? std::min(settled_ + 1, kSettled) : 0;
   focused_ = facts.focused, mouse_held_ = facts.mouse_held;

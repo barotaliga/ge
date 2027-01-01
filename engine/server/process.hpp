@@ -13,6 +13,7 @@
 // ge:test tests/gamecli_cli_test.cpp tests/server_process_test.cpp
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -25,8 +26,10 @@ bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd
                     const std::string& log, long& pid, std::string& error, bool idle = false);
 // `argv` run to its end (argv[0] found on the PATH when it names no folder), its output and errors
 // appended to `log`; true with its exit code in `code`, false with `error` when it did not start.
+// Run in `cwd` ("": the caller's); `started` is told its process id as soon as it runs.
 bool run_wait(const std::vector<std::string>& argv, const std::string& log, int& code,
-              std::string& error);
+              std::string& error, const std::string& cwd = "",
+              const std::function<void(long)>& started = {});
 // Whether process `pid` still runs (a child of this process that ended is reaped). `code`: when it
 // has ended just now, its exit code (128 and the signal's number for one a signal ended); -1 when
 // the system no longer knows it.
