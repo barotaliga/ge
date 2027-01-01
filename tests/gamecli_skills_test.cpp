@@ -53,7 +53,7 @@ std::string read(const fs::path& p) {
 
 bool has(const std::string& s, const std::string& part) { return s.find(part) != s.npos; }
 
-constexpr const char* kNames[] = {"my-game", "movie", "move-scripts"};
+constexpr const char* kNames[] = {"my-game", "movie", "player-config", "move-scripts"};
 
 }  // namespace
 
@@ -105,7 +105,7 @@ TEST(a_players_own_skill_stays_until_forced) {
   CHECK(read(film) == ours);
 
   CHECK(run({"films", path}, out, root) == 2);
-  CHECK_MSG(has(out, "my-game, movie, move-scripts"), out);
+  CHECK_MSG(has(out, "my-game, movie, player-config, move-scripts"), out);
   CHECK(run({"--path=" + (root / "nowhere").string()}, out, root) == 1);
   CHECK(run({"--path", root.string()}, out, root) == 2);
   CHECK(run({"--global", path}, out, root) == 2);

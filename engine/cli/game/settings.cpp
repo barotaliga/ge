@@ -27,6 +27,7 @@
 #include <sstream>
 
 #include "cli/game/commands.hpp"
+#include "cli/game/player_config.hpp"
 #include "console/catalog.hpp"
 #include "console/cfg.hpp"
 #include "console/cfg_edit.hpp"
@@ -49,66 +50,6 @@ using core::json_obj;
 using core::json_str;
 
 namespace {
-
-bool read_text(const fs::path& p, std::string& out) {
-  std::ifstream f(p, std::ios::binary);
-  if (!f) return false;
-  std::ostringstream s;
-  s << f.rdbuf();
-  out = s.str();
-  return true;
-}
-
-// The player's settings as the game would read them: the catalog's cvars, then the configs.
-struct Player {
-  std::unique_ptr<con::Console> console = std::make_unique<con::Console>(false);
-  std::vector<con::CatalogEntry> catalog;
-  bool have_catalog = false;
-  fs::path dir;
-  bool have_config = false;
-  // The configs the game reads, in its order, the last to set a setting winning: those only
-  // read (`Places::first`), the series' one (when there is one), config.cfg, the game's own.
-  struct File {
-    fs::path path;
-    std::string text;
-    bool there = false;
-  };
-  std::vector<File> files;
-  size_t written = 0;  // the first of `files` a change may go to
-};
-
-bool load_player(Ctx& ctx, Player& p, bool run_config = true) {
-  if (!need_places(ctx)) return false;
-  p.dir = ctx.places.settings;
-  p.console->set_sink([](std::string_view) {});
-  if (ctx.spec.add_cvars != nullptr) ctx.spec.add_cvars(*p.console);
-  std::string text, error;
-  if (read_text(p.dir / con::kCatalogFile, text)) {
-    if (!con::read_catalog(text, p.catalog, error)) {
-      refuse(ctx, 1, (p.dir / con::kCatalogFile).string() + ": " + error,
-             "start " + std::string(ctx.spec.title) + " once and quit it");
-      return false;
-    }
-    con::add_catalog(p.console->cvars(), p.catalog);
-    p.have_catalog = true;
-  }
-  if (ctx.spec.add_game_layer != nullptr) ctx.spec.add_game_layer(ctx, *p.console);
-  p.console->set_search_path({p.dir});
-  for (const std::string& f : ctx.places.first) p.files.push_back({f, {}});
-  p.written = p.files.size();
-  if (!ctx.places.series.empty()) p.files.push_back({ctx.places.series, {}});
-  p.files.push_back({p.dir / con::kConfigFile, {}});
-  if (!ctx.places.own.empty()) p.files.push_back({ctx.places.own, {}});
-  for (Player::File& f : p.files) {
-    f.there = read_text(f.path, f.text);
-    if (f.path == p.dir / con::kConfigFile) p.have_config = f.there;
-    if (!f.there || !run_config) continue;
-    p.console->append(f.text, con::Source::local, con::Origin{f.path.string(), 1});
-    for (int n = 0; n < con::kMaxFrames && p.console->pending(); ++n) p.console->run();
-  }
-  p.console->run();
-  return true;
-}
 
 const char* tier_of(uint32_t flags) {
   if ((flags & con::kReadOnly) != 0) return "read-only";
@@ -164,19 +105,6 @@ bool autoexec_sets(const fs::path& dir, const std::string& name) {
     if (a == name || ((a == "set" || a == "seta") && b == name)) return true;
   }
   return false;
-}
-
-std::string no_catalog_note(const Ctx& ctx) {
-  return "no catalog in this settings folder, so names and ranges are not checked; start " +
-         std::string(ctx.spec.title) + " once and quit it to write one";
-}
-
-// The cvar `name` sets: its own, or the one another name for it reaches; null for none, and for a
-// spelling that sets several at once.
-con::Cvar* named(Player& p, const std::string& name) {
-  if (con::Cvar* v = p.console->cvars().find(name); v != nullptr) return v;
-  const con::Synonym* syn = p.console->cvars().synonym(name);
-  return syn != nullptr && syn->parts.empty() ? syn->target : nullptr;
 }
 
 // What `name` reads as, in its own values when it is another name for a setting.
@@ -262,6 +190,18 @@ int save_player(Ctx& ctx, Player& p, const std::string& name, const std::string&
   size_t at = per_game && !ctx.places.own.empty() ? p.files.size() - 1 : p.written;
   for (size_t k = at; k < p.files.size(); ++k)
     if (con::cfg_sets(c, p.files[k].text, line)) at = k;
+  // `--file`: that config instead, whatever the others say.
+  const bool one_file = ctx.has("file");
+  if (one_file) {
+    Player::File f;
+    f.path = config_to_write(ctx, p, ctx.flag("file"));
+    if (f.path.empty())
+      return refuse(ctx, 2, "--file=" + ctx.flag("file") + " leads out of the configs' folder",
+                    "name a config (--file=duel), or give its whole path");
+    f.there = read_text(f.path, f.text);
+    p.files = {std::move(f)};
+    at = 0;
+  }
   // The value as the line's name takes it: the setting's own, but for a name no code registered.
   const con::Cvar* v = named(p, name);
   const std::optional<std::string> value = v != nullptr ? v->value : value_by(p, name);
@@ -272,33 +212,43 @@ int save_player(Ctx& ctx, Player& p, const std::string& name, const std::string&
     if (still) text = con::cfg_with(c, p.files[at].text, line, value);
   }
   const std::string file = p.files[at].path.string();
-  std::error_code ec;
-  fs::create_directories(p.files[at].path.parent_path(), ec);
-  if (text != p.files[at].text && !core::replace_file(p.files[at].path, text))
-    return refuse(ctx, 1, file + " cannot be written",
-                  "check the folder's permissions, or pass --settings=<dir>");
+  std::string backup;
+  if (text != p.files[at].text)
+    if (const int rc =
+            write_config(ctx, p.files[at].path, text,
+                         "type `" + name + " " + value.value_or("") + "` in its console", backup);
+        rc != 0)
+      return rc;
   const std::string after = value_by(p, name);
-  std::string next = autoexec_sets(p.dir, name)
-                         ? "autoexec.cfg sets " + name + " too and wins at the start: edit it there"
-                         : "";
+  std::string next = !one_file && autoexec_sets(p.dir, name)
+                         ? "autoexec.cfg sets " + name +
+                               " too and wins at the start: change it there (--file=autoexec)"
+                         : std::string(ctx.spec.cli) + " settings trace " + name +
+                               " shows what the game ends up with";
   std::string note = p.have_catalog ? "" : no_catalog_note(ctx);
   if (!p.have_catalog && v != nullptr && (v->flags & con::kCreated) != 0) {
     const std::string near = p.console->suggest(name);
     if (!near.empty() && near != name)
       note = "'" + name + "' is no setting the CLI knows (the nearest is '" + near + "'); " + note;
   }
-  return answer(ctx,
-                json_obj({{"name", json_str(name)},
-                          {"before", json_str(before)},
-                          {"value", json_str(after)},
-                          {"file", json_str(file)},
-                          {"checked", json_bool(p.have_catalog)},
-                          {"note", json_str(note)}}),
-                name + ": \"" + before + "\" -> \"" + after + "\" in " + file +
-                    (note.empty() ? "" : "\n" + note),
-                "the game reads it at its next start (while it runs, type `" + name + " " + after +
-                    "` in its console)",
-                next);
+  const std::string said = !one_file ? name + ": \"" + before + "\" -> \"" + after + "\" in " + file
+                           : reset   ? name + " taken out of " + file
+                                     : name + " \"" + after + "\" in " + file;
+  return answer(
+      ctx,
+      json_obj({{"name", json_str(name)},
+                {"before", one_file ? "null" : json_str(before)},
+                {"value", json_str(after)},
+                {"file", json_str(file)},
+                {"backup", json_str(backup)},
+                {"checked", json_bool(p.have_catalog)},
+                {"note", json_str(note)}}),
+      said + (note.empty() ? "" : "\n" + note),
+      (one_file ? "the game reads it when it runs this config"
+                : "the game reads it at its next start") +
+          std::string(reset ? ""
+                            : " (while it runs, type `" + name + " " + after + "` in its console)"),
+      next);
 }
 
 }  // namespace

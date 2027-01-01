@@ -18,7 +18,7 @@
 //
 // ge:summary install-skills: the player's agent skills written into a folder or the home folder
 // ge:keywords gamecli install-skills agent-skills player-skills global path skill movie
-// ge:keywords move-scripts cmd_install_skills agents-folder claude-folder
+// ge:keywords move-scripts player-config cmd_install_skills agents-folder claude-folder
 // ge:skill agent-interface
 // ge:test tests/gamecli_skills_test.cpp
 #include <algorithm>
@@ -37,6 +37,8 @@
 
 extern const unsigned char kMoveScriptsSkill[];
 extern const std::size_t kMoveScriptsSkill_size;
+extern const unsigned char kPlayerConfigSkill[];
+extern const std::size_t kPlayerConfigSkill_size;
 
 namespace ge::gamecli {
 
@@ -54,14 +56,18 @@ struct Guide {
   std::string (*text)();
 };
 
-std::string move_scripts() {
-  std::string text(reinterpret_cast<const char*>(kMoveScriptsSkill), kMoveScriptsSkill_size);
+std::string embedded(const unsigned char* bytes, std::size_t size) {
+  std::string text(reinterpret_cast<const char*>(bytes), size);
   std::erase(text, '\r');  // a checkout on Windows
   return text;
 }
+std::string move_scripts() { return embedded(kMoveScriptsSkill, kMoveScriptsSkill_size); }
+std::string player_config() { return embedded(kPlayerConfigSkill, kPlayerConfigSkill_size); }
 
 constexpr Guide kGuides[] = {
     {"movie", "make a film in the game, staged or cut from recorded matches", movie::film_guide},
+    {"player-config", "set up your settings, keys and configs, and find out why one is as it is",
+     player_config},
     {"move-scripts", "have your player do a move from a text file", move_scripts},
 };
 

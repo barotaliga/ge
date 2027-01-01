@@ -4,6 +4,7 @@
 // (the game's folders and files) and account.cpp (a player's account at a master's account
 // service), script.cpp (the console language's guide and live lists), toolkit.cpp (the toolkit's
 // groups, engine/cli/toolkit, which ge runs too).
+// config.cpp and config_change.cpp (the player's configs looked at and changed).
 // skills.cpp (the skills a player's agent gets).
 // gamecli.cpp's table names them; nothing else calls them.
 // masters.cpp keeps the masters every program shares.
@@ -53,6 +54,18 @@ int cmd_settings_import(Ctx& ctx);
 int cmd_server_check(Ctx& ctx);
 int cmd_server_format(Ctx& ctx);
 int cmd_server_set(Ctx& ctx);
+
+int cmd_settings_search(Ctx& ctx);  // config.cpp
+int cmd_settings_trace(Ctx& ctx);
+int cmd_config_list(Ctx& ctx);
+int cmd_config_show(Ctx& ctx);
+int cmd_config_try(Ctx& ctx);
+int cmd_config_save(Ctx& ctx);  // config_change.cpp
+int cmd_config_use(Ctx& ctx);
+int cmd_config_bind(Ctx& ctx);
+int cmd_config_alias(Ctx& ctx);
+int cmd_config_backups(Ctx& ctx);
+int cmd_config_restore(Ctx& ctx);
 
 int cmd_servers(Ctx& ctx);
 // masters.cpp: the shared servers folder (net/shared_servers.hpp), `--shared-servers` or the

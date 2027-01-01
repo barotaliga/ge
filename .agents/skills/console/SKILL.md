@@ -64,7 +64,8 @@ player's files, binds or archived cvars is.
 `cfg_trace` and `cfg_trace <name>` (`trace.hpp`, docs/console.md § Which config set it) answer it
 in the running program: use them before reading configs by hand. A new way for a value to move
 that is no `Cvars::set` (a direct `store`) must tell the trace (`Cvars::traced`), or the answer
-says the game moved it.
+says the game moved it. A game's mode that overrides a setting says so with `set_idle_note`. From outside the
+program: a game's CLI, `settings trace <name>` and `config try <config>` (docs/gamecli.md § The player's configs).
 
 ## Checking a cfg
 
