@@ -116,6 +116,22 @@ std::string which_game(const Spec& spec) {
     text.append(g.flag).append(" ").append(g.value).append("`, `").append(spec.cli);
     text.append(" --").append(g.flag).append("=").append(g.value).append("`\n");
   }
+  text.append("\n## A run of your own\n\nTo check or picture something without the player: `");
+  text.append(spec.window)
+      .append(" -hidden -config <a scratch file> -logfile <a log>`, the game named ");
+  text.append(
+      "as above, then the topic's words. `-config` matters: without it what you `+set` is saved ");
+  text.append(
+      "as the player's own. A scratch file knows of no installed game: when the log says `no ");
+  text.append(
+      "install of ... is set (<setting>)`, add `+set <setting> \"<folder>\"`, the `install` that "
+      "`");
+  text.append(spec.cli).append(
+      " path <game>` prints. It may wait for ever when something is missing: read the ");
+  text.append(
+      "log after ten seconds. An exit code of 0 does not say it worked; the log does, and a log or "
+      "a ");
+  text.append("report of the run before may still lie there, so delete them first.\n");
   return text + "\n";
 }
 
