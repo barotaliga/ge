@@ -158,13 +158,13 @@ void turn_away(Sleeper& s, const Joiner& j, std::vector<SleepOut>& out) {
 void read_join(const Sleeper& s, Joiner& j) {
   const uint32_t n = number_for(s, j.peer);
   const std::string text = std::to_string(n);
-  if (find_number(j.words, text) == std::string_view::npos) {
-    std::string plain;
-    if (s.talk->recode == nullptr || !s.talk->recode(false, j.words, plain) ||
-        find_number(plain, text) == std::string_view::npos)
-      return;
+  // A game that has its own way with a join gets every one, also when our number shows as it is.
+  if (std::string plain; s.talk->recode != nullptr && s.talk->recode(false, j.words, plain) &&
+                         find_number(plain, text) != std::string_view::npos) {
     j.words = std::move(plain);
     j.packed = true;
+  } else if (find_number(j.words, text) == std::string_view::npos) {
+    return;
   }
   j.number = n;
 }

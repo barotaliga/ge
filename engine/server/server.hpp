@@ -323,8 +323,9 @@ struct SleepTalk {
   std::string_view join{};  // how a join begins ("": only the engine's own protocol joins)
   // A player turned away: the datagram before and after the sentence he reads.
   std::string_view refuse_head{}, refuse_tail{};
-  // A join whose number cannot be read as it comes, because it is packed: undone (`pack` false)
-  // and done again. Null: none is. One that came plain is never given to it.
+  // A game with its own way with a join, because it is packed or the server has to know the number
+  // his game was given: made readable (`pack` false; false when it is none of those) and, its
+  // number now the server's, made what goes to the server. Null: a join goes as it came.
   bool (*recode)(bool pack, const std::string& in, std::string& out) = nullptr;
   uint32_t protocol = 0;  // the engine's own session protocol, when the servers speak it (0: not)
 };
@@ -393,9 +394,9 @@ struct ServerGame {
   int scale_count = 0;
   // The hub `--scale` runs beside them, a page of every server and recording: its program and its
   // words (ScaleEntry::tv), `{port}` its web port, `{servers}` every port served and its TVs',
-  // `{cfg}` the hub.cfg beside scaling.cfg, and `{careful}` 2 when there is none: what it sends of
-  // the games' files is then only what is free to send. Null: none.
-  const char* scale_hub = nullptr;  // "sehub --http={port} --servers={servers} --cfg={cfg} ..."
+  // `{cfg}` the hub.cfg beside scaling.cfg, and `{careful}` 0 when there is none: it then
+  // sends none of the games' files, and a visitor uses his own (hub_download). Null: none.
+  const char* scale_hub = nullptr;  // "sehub --http={port} --server={servers} --cfg={cfg} ..."
   const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
 
   // The game on `config`'s map with its bots; null with `error` (what and the next action).

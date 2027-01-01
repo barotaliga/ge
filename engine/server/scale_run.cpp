@@ -482,7 +482,7 @@ void Scaler::run_hub(int64_t at) {
     words = beside_words(set.hub, {{"port", std::to_string(set.hub_port)},
                                    {"servers", servers},
                                    {"cfg", has ? own.string() : ""},
-                                   {"careful", has ? "" : "2"}});
+                                   {"careful", has ? "" : "0"}});
     for (std::string& w : scale_words(set.hub_args)) words.push_back(std::move(w));
   }
   hub.name = "hub";

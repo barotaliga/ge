@@ -249,6 +249,28 @@ TEST(sleep_a_join_that_came_plain_goes_plain) {
         std::vector<std::string>{gn::to_string(w.ann_at) + " " + plain.substr(12)});
 }
 
+// A server that must know the number his game was given finds it in a join that came plain too.
+bool recode_noting(bool pack, const std::string& in, std::string& out) {
+  out = pack ? in + " noted" : in;
+  return true;
+}
+
+TEST(sleep_a_plain_join_goes_through_the_games_own_way_with_it) {
+  World w;
+  w.learn();
+  SleepTalk talk = kTalk;
+  talk.recode = recode_noting;
+  w.front->sleep.talk = &talk;
+  w.told(OOB "connect number=" + std::to_string(w.number()));
+  w.start(5);
+  for (int i = 0; i < 3; i++) w.step(i > 0);
+  std::string read;
+  recode(false, OOB "connect number=5 noted", read);
+  CHECK(w.server->joined ==
+        std::vector<std::string>{gn::to_string(w.ann_at) + " " + read.substr(12)});
+  w.front->sleep.talk = &kTalk;
+}
+
 TEST(sleep_a_player_is_told_when_no_server_can_start) {
   World w;
   w.learn();

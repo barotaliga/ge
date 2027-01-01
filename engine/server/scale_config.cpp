@@ -355,7 +355,7 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
                     ". In a scope stand only scale_port, scale_max_servers, scale_args, "
                     "scale_keep_warm, scale_tv_ports, scale_tv_web_ports, scale_tv_args, "
                     "scale_forward_port and scale_proxy_port");
-    if (why = wrong_beside(g); !why.empty()) return refuse(path + ": " + why);
+    if (why = wrong_beside(g); !why.empty()) return refuse(why.insert(0, path + ": "));
   }
   std::vector<const ScaleGameSettings*> served;
   if (!scale_served(next, served, error)) {
