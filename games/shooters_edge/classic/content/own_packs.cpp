@@ -15,9 +15,13 @@
 #include <system_error>
 #include <utility>
 
+#include "audio/flac.hpp"
+#include "audio/wav.hpp"
 #include "core/read_file.hpp"
+#include "shooters_edge/classic/content/asset_kinds.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
 #include "shooters_edge/classic/content/put_file.hpp"
+#include "shooters_edge/classic/content/soundtrack.hpp"
 #include "vfs/zip.hpp"
 
 namespace ge::classic::content {
@@ -103,7 +107,7 @@ namespace {
 std::string place_of_file(std::string_view key) {
   for (const std::string_view folder :
        {"sound/", "models/", "progs/", "maps/", "music/", "env/", "players/", "sprites/",
-        "scripts/", "locs/", "lits/", "textures/", "gfx/"}) {
+        "scripts/", "locs/", "lits/", "video/", "textures/", "gfx/"}) {
     size_t at = key.find(folder);
     while (at != std::string_view::npos && at > 0 && key[at - 1] != '/')
       at = key.find(folder, at + 1);
@@ -113,6 +117,8 @@ std::string place_of_file(std::string_view key) {
   const std::string file(file_of(key));
   if (one_of(ending, {".bsp", ".lit", ".ent", ".aas"})) return "maps/" + file;
   if (ending == ".loc") return "locs/" + file;
+  if (ending == ".shader" || ending == ".arena") return "scripts/" + file;
+  if (ending == ".cin" || ending == ".roq") return "video/" + file;
   if (one_of(ending, {".mdl", ".spr"})) return "progs/" + file;
   return {};
 }
@@ -159,8 +165,9 @@ bool open_source(const PackAsk& ask, vfs::SearchPath* out, std::string* error) {
              "and name that folder";
     return false;
   }
-  if (one_of(ending, {".png", ".tga", ".jpg", ".jpeg", ".wav", ".loc", ".lit", ".ent", ".mdl",
-                      ".md2", ".md3", ".spr"}))
+  if (one_of(ending, {".png", ".tga",  ".jpg",    ".jpeg", ".wav", ".ogg", ".flac", ".loc", ".lit",
+                      ".ent", ".mdl",  ".md2",    ".md3",  ".mdc", ".spr", ".sp2",  ".iqm", ".bsp",
+                      ".aas", ".skin", ".shader", ".cin",  ".roq", ".lmp", ".pcx",  ".wal"}))
     return vfs::add_file(out, at.has_parent_path() ? at.parent_path().string() : ".",
                          at.filename().string(), "pack", error);
   return vfs::add_archive_file(out, ask.source, "pack", error);
@@ -222,9 +229,35 @@ bool stands_for(const SearchPath& files, const KnownPictures& known, std::string
 std::string not_read(std::string_view ending) {
   if (one_of(ending, {".dds", ".psd", ".xcf", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".ktx"}))
     return "the games read .png, .tga and .jpg pictures, not " + std::string(ending);
-  if (one_of(ending, {".ogg", ".mp3", ".flac"})) return "sounds are .wav files";
+  if (one_of(ending, {".mp3", ".opus", ".m4a", ".wma"}))
+    return "sounds and music are .wav, .ogg or .flac files, not " + std::string(ending);
   if (is_program(ending)) return "it is a program, and none is ever put in a game";
   return "no kind of file the games read from a pack";
+}
+
+// A sound or a track as the games keep it; false with the reason.
+bool turned(PackTurn turn, std::string_view from, std::vector<uint8_t>* bytes, std::string* why) {
+  MusicSource kind;
+  Samples s;
+  if (!music_source_of(from, &kind) || !decode_music(*bytes, kind, &s, why)) return false;
+  if (turn == PackTurn::flac) {
+    *bytes = audio::flac_encode(s.data, s.channels, s.rate, s.bits);
+    return true;
+  }
+  std::vector<float> samples(s.data.size());
+  const float full = float(int64_t(1) << (s.bits - 1));
+  for (size_t i = 0; i < samples.size(); ++i) samples[i] = float(s.data[i]) / full;
+  *bytes = audio::wav_bytes(samples, s.channels, s.rate);
+  return true;
+}
+
+// "music/track02.flac" for a track of a game whose music was its disc's; "" for anything else.
+std::string track_place(const Profile& content, std::string_view name) {
+  if (soundtrack_of(content.id) == nullptr) return {};
+  const std::string file(file_of(name));
+  if (!file.starts_with("track") && name.find("music/") == std::string_view::npos) return {};
+  const int n = track_numbers(std::span(&file, 1))[0];
+  return n > 1 ? "music/" + track_file(n) : std::string();
 }
 
 // One folder's or archive's files turned over, in name order.
@@ -312,12 +345,32 @@ class Checker {
       e.to = place_of(known_, content_, unwrapped);
       if (ending == ".jpeg") e.to.replace(e.to.size() - 5, 5, ".jpg");
       e.picture = !beside_the_packs(e.to);
-    } else if (one_of(ending, {".wav", ".mdl", ".md2",  ".md3", ".mdc",    ".mds", ".spr",
-                               ".sp2", ".iqm", ".skin", ".cfg", ".shader", ".lit", ".bsp",
-                               ".ent", ".loc", ".aas",  ".lmp", ".pcx",    ".wal", ".anm"})) {
-      e.to = place_of_file(name);
-      if (e.to.empty() && ask_.as.empty())
-        return leave(l, "nothing says where it goes: its folder is missing");
+    } else if (one_of(ending,
+                      {".wav",  ".mdl", ".md2",    ".md3", ".mdc",  ".mds", ".spr", ".sp2",  ".iqm",
+                       ".skin", ".cfg", ".shader", ".lit", ".bsp",  ".ent", ".loc", ".aas",  ".lmp",
+                       ".pcx",  ".wal", ".anm",    ".ogg", ".flac", ".cin", ".roq", ".arena"})) {
+      std::string as = name;
+      if (one_of(ending, {".wav", ".ogg", ".flac"})) {
+        e.to = track_place(content_, name);
+        e.music = !e.to.empty();
+        if (e.music && ending != ".flac") e.turn = PackTurn::flac;
+        if (!e.music && ending != ".wav") {
+          e.turn = PackTurn::wav;
+          as = std::string(stem_of(name)) + ".wav";
+        }
+      }
+      if (!e.music) e.to = place_of_file(as);
+      if (e.to.empty() && ask_.as.empty()) {
+        // No folder says it: the one place a file of that name has in the game.
+        const std::vector<std::string> named = places_named(files_, file_of(as));
+        if (named.size() != 1) {
+          std::string why = "nothing says where it goes: its folder is missing";
+          for (size_t i = 0; i < named.size() && i < 3; ++i)
+            why += (i == 0 ? ", and the game has more than one of that name: " : ", ") + named[i];
+          return leave(l, why);
+        }
+        e.to = named[0];
+      }
     } else if (std::ranges::any_of(out_->source.sources, [&](const vfs::Source& s) {
                  return own_key(s.path).ends_with(name);
                })) {
@@ -336,7 +389,31 @@ class Checker {
       if (std::max(e.width, e.height) > kWidestPicture)
         return leave(l, "it is wider or taller than 16384");
     }
+    if (e.turn != PackTurn::as_it_is && !turned(e.turn, name, &bytes, &why))
+      return leave(l, "it does not play: " + why);
+    if (!e.music && ask_.as.empty() && !fits(l, e.to, bytes)) return;
     out_->take.push_back(std::move(e));
+  }
+
+  // Read as the game will read it at `to`; false when it was left out.
+  bool fits(const vfs::Listed& l, const std::string& to, Bytes bytes) {
+    std::vector<std::string> mind;
+    std::string why = unfit(files_, to, bytes, &mind);
+    if (!why.empty()) {
+      leave(l, std::move(why));
+      return false;
+    }
+    for (std::string& m : mind) {
+      // A picture the pack brings itself.
+      const auto brought = [&](const vfs::Listed& other) {
+        const std::string_view stem = stem_of(other.name);
+        return !stem.empty() && m.starts_with("its picture ") &&
+               m.find(std::string(file_of(stem)) + ".") != std::string::npos;
+      };
+      if (!std::ranges::any_of(vfs::list(out_->source), brought))
+        out_->minds.push_back({std::string(l.name), std::move(m)});
+    }
+    return true;
   }
 
   // The picture asked for as the letters goes in their place; any other set is named.
@@ -400,10 +477,29 @@ class Checker {
       return false;
     }
     PackEntry& e = out_->take[0];
-    const std::string ending(ending_of(e.to.empty() ? e.from : e.to));
-    e.to = ending_of(to) == ending ? to : to + ending;
+    const std::string track = track_place(content_, to);
+    const bool heard = one_of(ending_of(e.from), {".wav", ".ogg", ".flac"});
+    if (heard) {
+      e.music = !track.empty() && to.starts_with("music/");
+      const std::string_view kept = e.music ? ".flac" : ".wav";
+      e.turn = ending_of(e.from) == kept ? PackTurn::as_it_is
+               : e.music                 ? PackTurn::flac
+                                         : PackTurn::wav;
+      const bool ended = one_of(ending_of(to), {".wav", ".ogg", ".flac"});
+      e.to = e.music ? track : std::string(ended ? stem_of(to) : to) + ".wav";
+    } else {
+      const std::string ending(ending_of(e.to.empty() ? e.from : e.to));
+      e.to = ending_of(to) == ending ? to : to + ending;
+    }
     e.picture = is_picture(e.to) && !beside_the_packs(e.to);
-    return true;
+    std::vector<uint8_t> bytes;
+    if (e.picture || e.music) return true;
+    if (!vfs::read(out_->source, e.file, &bytes, error) ||
+        (e.turn != PackTurn::as_it_is && !turned(e.turn, e.from, &bytes, error)))
+      return false;
+    if (fits({e.from, e.file}, e.to, bytes)) return true;
+    *error = out_->left.back().why;
+    return false;
   }
 
   // Two files for one place, what the game knows, and the sum.
@@ -419,8 +515,8 @@ class Checker {
       if (const std::string map = map_of(files_, e.to); !map.empty()) ++out_->maps[map];
       e.known = e.picture && e.to.find("levelshots/") == std::string::npos
                     ? stands_for(files_, known_, e.to)
-                : e.picture || beside_the_packs(e.to) || e.to.starts_with("maps/") ||
-                        e.to.starts_with("locs/")
+                : e.picture || e.music || beside_the_packs(e.to) || e.to.starts_with("maps/") ||
+                        e.to.starts_with("locs/") || new_figure(e.to)
                     ? true
                     : vfs::find(files_.vfs, e.to) != nullptr;
       out_->known += e.known ? 1 : 0;
@@ -428,6 +524,11 @@ class Checker {
       take.push_back(std::move(e));
     }
     out_->take = std::move(take);
+  }
+
+  // A figure's or a skin's own folder: a new one is no mistake, the menu lists it.
+  static bool new_figure(std::string_view to) {
+    return to.starts_with("players/") || to.starts_with("models/players/");
   }
 
   const SearchPath& files_;
@@ -520,11 +621,13 @@ bool write_part(const PackCheck& check, bool pictures, const fs::path& to, uint6
   };
   ZipWriter zip(part);
   for (const PackEntry& e : check.take) {
-    if (e.picture != pictures) continue;
+    if (e.picture != pictures || e.music) continue;
     std::vector<uint8_t> bytes;
     std::string why;
     if (!vfs::read(check.source, e.file, &bytes, &why))
       return failed(e.from + " does not read: " + why);
+    if (e.turn != PackTurn::as_it_is && !turned(e.turn, e.from, &bytes, &why))
+      return failed(e.from + " does not play: " + why);
     zip.add(e.to, bytes);
   }
   if (!zip.finish()) return failed(to.string() + " could not be written: is the disk full?");
@@ -552,6 +655,12 @@ bool write_list(const fs::path& keeps, const std::vector<AddedPack>& packs, std:
 // nothing else it names is ever touched.
 std::string pictures_path(const std::string& name) { return "textures/" + name + ".pk3"; }
 std::string files_path(const std::string& name) { return "zz-" + name + ".pk3"; }
+// ... and a disc's tracks, which are played from files of their own.
+bool track_path_of(const std::string& path) {
+  int n = 0;
+  return std::sscanf(path.c_str(), "music/track%2d.flac", &n) == 1 && n > 1 &&
+         path == "music/" + track_file(n);
+}
 
 }  // namespace
 
@@ -596,7 +705,8 @@ std::vector<AddedPack> added_packs(const fs::path& keeps) {
     if (out.empty() || next == std::string::npos) continue;
     AddedPack::File f{line.substr(next + 1), 0};
     std::from_chars(line.data() + 1, line.data() + next, f.size);
-    if (f.path == pictures_path(out.back().name) || f.path == files_path(out.back().name))
+    if (f.path == pictures_path(out.back().name) || f.path == files_path(out.back().name) ||
+        track_path_of(f.path))
       out.back().files.push_back(std::move(f));
   }
   return out;
@@ -621,11 +731,28 @@ bool install_pack(const PackCheck& check, const fs::path& keeps, const std::stri
   };
   for (const bool pictures : {true, false}) {
     if (std::none_of(check.take.begin(), check.take.end(),
-                     [&](const PackEntry& e) { return e.picture == pictures; }))
+                     [&](const PackEntry& e) { return e.picture == pictures && !e.music; }))
       continue;
     AddedPack::File f{pictures ? pictures_path(name) : files_path(name), 0};
     if (!write_part(check, pictures, keeps / f.path, &f.size, error)) return undo();
     out->files.push_back(std::move(f));
+  }
+  for (const PackEntry& e : check.take) {
+    if (!e.music) continue;
+    if (fs::exists(keeps / e.to, ec)) {
+      *error = (keeps / e.to).string() + " is there already";
+      return undo();
+    }
+    std::vector<uint8_t> bytes;
+    if (!vfs::read(check.source, e.file, &bytes, error) ||
+        (e.turn != PackTurn::as_it_is && !turned(e.turn, e.from, &bytes, error)))
+      return undo();
+    fs::create_directories((keeps / e.to).parent_path(), ec);
+    if (const std::error_code wrong = put_file(keeps / e.to, bytes); wrong) {
+      *error = (keeps / e.to).string() + " could not be written: " + wrong.message();
+      return undo();
+    }
+    out->files.push_back({e.to, uint64_t(bytes.size())});
   }
   packs.push_back(*out);
   return write_list(keeps, packs, error) || undo();
@@ -655,7 +782,8 @@ bool remove_pack(const fs::path& keeps, const std::string& name, std::vector<std
   }
   packs.erase(it);
   std::error_code ec;
-  if (const fs::path dir = keeps / "textures"; fs::is_empty(dir, ec) && !ec) fs::remove(dir, ec);
+  for (const char* folder : {"textures", "music"})
+    if (const fs::path dir = keeps / folder; fs::is_empty(dir, ec) && !ec) fs::remove(dir, ec);
   if (packs.empty()) {
     fs::remove(keeps / kList, ec);
     return true;

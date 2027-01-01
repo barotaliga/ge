@@ -90,10 +90,12 @@ const BarPicture* picture(Q2Bar& bar, const std::string& path) {
       const uint32_t mine = ge::classic::content::own_art(
           *bar.files, std::span(places, name == "pics/conchars" ? 2 : 1), img.width, img.height,
           "the pack's own " + name, 8, &big);
-      if (const uint32_t k = mine > 0 ? mine
-                                      : ge::classic::cached_picture(
-                                            bar.cache, name, static_cast<uint32_t>(img.width),
-                                            static_cast<uint32_t>(img.height), &big);
+      const bool replaced = ge::classic::content::stands_for_game_file(*bar.files, path);
+      if (const uint32_t k = mine > 0   ? mine
+                             : replaced ? 0
+                                        : ge::classic::cached_picture(
+                                              bar.cache, name, static_cast<uint32_t>(img.width),
+                                              static_cast<uint32_t>(img.height), &big);
           mine > 0 || k > 1) {
         out.image.width = big.width;
         out.image.height = big.height;

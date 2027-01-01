@@ -1,6 +1,7 @@
 // The player CLI's files commands (files.hpp).
 //
-// ge:summary secli files, files which, check, add and remove: what they say as text and JSON
+// ge:summary secli files, files list, which, check, add and remove: what they say as text and JSON
+// ge:keywords files-list asset-kinds names-of-a-kind
 // ge:keywords secli files which-file-wins check_pack install_pack remove_pack texture-pack charset
 // ge:skill shooter agent-interface
 // ge:test tests/shooters_edge_cli_files_test.cpp
@@ -16,6 +17,7 @@
 
 #include "core/json_write.hpp"
 #include "core/read_file.hpp"
+#include "shooters_edge/classic/content/asset_kinds.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/known_pictures.hpp"
@@ -308,11 +310,14 @@ std::string holder_text(const Holder& h) {
   return h.name + " (" + size_text(h) + ") " + (h.kind == "loose" ? "at " : "in ") + h.at;
 }
 
-// The game's names with `word` in them.
+// The game's names with `word` in them: its pictures, then its sounds, models and other files.
 std::vector<std::string> names_like(const Opened& o, const std::string& word) {
   std::vector<std::string> out;
   for (const auto& [name, size] : o.known)
     if (name.find(word) != std::string::npos) out.push_back(name);
+  for (const vfs::Listed& l : vfs::list(o.files.vfs))
+    if (l.name.find(word) != std::string_view::npos && !o.known.contains(stem_of(l.name)))
+      out.emplace_back(l.name);
   return out;
 }
 
@@ -334,11 +339,23 @@ int which_file(gc::Ctx& ctx, const Opened& o, const std::string& name) {
     rows.push_back(holder_json(h));
     text += (h.wins ? "Used: " : "Behind it: ") + holder_text(h) + "\n";
   }
+  const content::FileKind* kind = content::kind_of(*o.game, name);
+  std::vector<std::string> painted;
+  if (std::vector<uint8_t> bytes;
+      vfs::read(o.files.vfs, *vfs::find(o.files.vfs, name), &bytes, nullptr))
+    painted = content::pictures_of(o.files, name, bytes);
+  if (!painted.empty()) text += "Painted with: " + joined(painted, 40) + "\n";
+  if (kind != nullptr) {
+    text += "Yours must be: " + std::string(kind->form) + "\n";
+    if (!kind->mind.empty()) text += "Mind: " + std::string(kind->mind) + "\n";
+  }
   // Loose, it would lose to the packs in some games; `files add` puts it where it wins.
   const std::string yours = "secli files add " + o.word + " <your file> --as=" + in_quotes(name);
   return gc::answer(ctx,
                     json_obj({{"name", json_str(name)},
                               {"known", json_bool(true)},
+                              {"kind", json_str(kind == nullptr ? "" : kind->word)},
+                              {"painted_with", strings(painted)},
                               {"files", json_arr(rows)},
                               {"put_yours_with", json_str(yours)}}),
                     text + "To put yours before it: " + yours + "\n",
@@ -358,9 +375,10 @@ int cmd_which(gc::Ctx& ctx) {
   const std::string ending = dot == std::string::npos ? "" : asked.substr(dot);
   if (stem_of(asked) == asked && vfs::find(o.files.vfs, asked) != nullptr)
     return which_file(ctx, o, asked);
-  if (stem_of(asked) == asked && (ending == ".wav" || ending == ".mdl" || ending == ".md2" ||
-                                  ending == ".md3" || ending == ".bsp" || ending == ".cfg"))
-    return which_file(ctx, o, asked);
+  // A model or a sound by its file's name alone: the one place the game has of that name.
+  if (stem_of(asked) == asked && !ending.empty())
+    if (const auto named = content::places_named(o.files, asked); named.size() == 1)
+      return which_file(ctx, o, named[0]);
   o.known = content::known_pictures(o.files, *o.game);
   std::string stem = stem_of(asked);
   if (stem == "charset" || stem == "letters" || stem == "font" || stem == "conchars")
@@ -373,7 +391,9 @@ int cmd_which(gc::Ctx& ctx) {
   const bool there = known(stem) || !w.own.empty();
   if (!there && w.player.empty()) {
     const std::vector<std::string> like = names_like(o, stem_of(asked));
-    std::string why = std::string(o.game->what) + " has no picture named " + ctx.words[0];
+    if (like.size() == 1 && vfs::find(o.files.vfs, like[0]) != nullptr)
+      return which_file(ctx, o, like[0]);
+    std::string why = std::string(o.game->what) + " has nothing named " + ctx.words[0];
     for (size_t i = 0; i < like.size() && i < 12; ++i)
       why += (i == 0 ? "; it has " : ", ") + like[i];
     if (like.size() > 12) why += " and " + std::to_string(like.size() - 12) + " more";
@@ -518,6 +538,83 @@ int cmd_files(gc::Ctx& ctx) {
 
 // PACKS.
 
+// WHAT THERE IS TO REPLACE, kind by kind, and the names of one kind.
+int cmd_list(gc::Ctx& ctx) {
+  constexpr const char* kUsage = "secli files list quake sounds";
+  Opened o;
+  int exit = 0;
+  if (!open_named(ctx, kUsage, &o, &exit)) return exit;
+  if (ctx.words.size() > 2)
+    return gc::refuse(ctx, 2, "say a kind, and a part of a name if you like", kUsage);
+  const std::string me = "secli files list " + o.word;
+  const auto row = [&](const content::FileKind& k, size_t count) {
+    return std::vector<std::pair<std::string, std::string>>{
+        {"kind", json_str(k.word)},
+        {"what", json_str(k.what)},
+        {"folders", json_str(k.starts)},
+        {"endings", json_str(k.pictures ? ".png .tga .jpg" : k.endings)},
+        {"form", json_str(k.form)},
+        {"mind", json_str(k.mind)},
+        {"count", number(count)}};
+  };
+  if (ctx.words.empty()) {
+    std::vector<std::string> kinds;
+    std::string text;
+    for (const content::FileKind& k : content::asset_kinds(*o.game)) {
+      const std::vector<std::string> names = content::files_of(o.files, *o.game, k);
+      auto fields = row(k, names.size());
+      fields.emplace_back("one", json_str(names.empty() ? "" : names[names.size() / 2]));
+      kinds.push_back(json_obj(fields));
+      text += std::string(k.word) + ": " + std::string(k.what) + "\n  " +
+              (names.empty() ? "in " + std::string(k.starts) + ", none in the game's own files"
+                             : std::to_string(names.size()) + ", as " + names[names.size() / 2]) +
+              "\n";
+      if (!k.form.empty()) text += "  yours: " + std::string(k.form) + "\n";
+      if (!k.mind.empty()) text += "  mind: " + std::string(k.mind) + "\n";
+    }
+    return gc::answer(ctx, json_obj({{"game", json_str(o.game->id)}, {"kinds", json_arr(kinds)}}),
+                      text, std::string(o.game->what) + " loads these kinds of files",
+                      me + " sounds");
+  }
+  const content::FileKind* k = content::find_kind(*o.game, content::own_key(ctx.words[0]));
+  if (k == nullptr) {
+    std::string words;
+    for (const content::FileKind& one : content::asset_kinds(*o.game))
+      words += (words.empty() ? "" : ", ") + std::string(one.word);
+    return gc::refuse(ctx, 2, "there is no kind " + ctx.words[0] + "; there are " + words, me);
+  }
+  std::vector<std::string> names = content::files_of(o.files, *o.game, *k);
+  // Two games' tracks are in no pack, and no name of one says what it is: the maps do.
+  std::map<std::string, std::vector<std::string>> played;
+  if (k->word == "music") played = content::music_of_maps(o.files, *o.game);
+  for (const auto& [track, maps] : played)
+    if (std::ranges::find(names, track) == names.end()) names.push_back(track);
+  std::ranges::sort(names);
+  const size_t all = names.size();
+  const std::string part = ctx.words.size() == 2 ? content::own_key(ctx.words[1]) : "";
+  const auto maps_of = [&](const std::string& n) {
+    return played.contains(n) ? played.at(n) : std::vector<std::string>{};
+  };
+  // A part of a name, or for music the map it is heard on.
+  std::erase_if(names, [&](const std::string& n) {
+    return n.find(part) == std::string::npos && std::ranges::count(maps_of(n), part) == 0;
+  });
+  auto fields = row(*k, all);
+  fields.emplace_back("names", strings(names));
+  std::vector<std::string> rows;
+  std::string text;
+  for (const std::string& n : names) {
+    const std::vector<std::string> maps = maps_of(n);
+    text += n + (maps.empty() ? "" : ": " + joined(maps, 40)) + "\n";
+    if (!maps.empty()) rows.push_back(json_obj({{"name", json_str(n)}, {"maps", strings(maps)}}));
+  }
+  if (!rows.empty()) fields.emplace_back("played_on", json_arr(rows));
+  return gc::answer(
+      ctx, json_obj(fields), text,
+      std::to_string(names.size()) + " " + std::string(k->word) + ": " + std::string(k->what),
+      names.empty() ? me : "secli files which " + o.word + " " + in_quotes(names[0]));
+}
+
 struct Looked {
   Opened o;
   content::PackAsk ask;
@@ -569,6 +666,7 @@ std::vector<std::pair<std::string, std::string>> check_json(const Looked& l) {
           {"bytes", number(l.check.bytes)},
           {"take", json_arr(take)},
           {"left_out", left_json(l.check.left, "why")},
+          {"will_look_wrong", left_json(l.check.minds, "why")},
           {"same_place", left_json(l.check.clashes, "place")},
           {"charsets", strings(l.check.charsets)},
           {"settings_files", strings(l.check.configs)},
@@ -613,6 +711,8 @@ std::string check_text(const Looked& l) {
        unknown.size(), [&](size_t i) { return entry(unknown[i]); });
   some("Two for one place, the second left out (--from=<folder> chooses):", c.clashes.size(),
        [&](size_t i) { return c.clashes[i].from + " -> " + c.clashes[i].why; });
+  some("Put in, but it will not look or sound right:", c.minds.size(),
+       [&](size_t i) { return c.minds[i].from + ": " + c.minds[i].why; });
   some("Left out:", c.left.size(), [&](size_t i) { return c.left[i].from + ": " + c.left[i].why; });
   some("Look like sets of letters (--charset=<name> uses one):", c.charsets.size(),
        [&](size_t i) { return c.charsets[i]; });
@@ -761,16 +861,22 @@ std::vector<gc::Command> files_commands() {
        "where a game's files come from, the source that wins first; the player's texture packs, "
        "packs turned off, and what files add put in",
        "files quake", "shooters_edge", cmd_files},
+      {"files list", "<game> [kind] [part of a name]",
+       "every kind of file a game loads (walls, skins, models, weapons in the hand, sounds, music, "
+       "status bar, menus, skies, sprites, maps, films), what the player's own must be, and the "
+       "names of one kind",
+       "files list quake sounds rocket", "shooters_edge", cmd_list},
       {"files which", "<game> <name>",
-       "which file a texture, a picture, the charset or a sound comes from, what it hides, and "
-       "where the player's own would go",
+       "which file a texture, a picture, the charset, a model or a sound comes from, what it "
+       "hides, and where the player's own would go",
        "files which quake city4_2", "shooters_edge", cmd_which},
       {"files check", "<game> <pack|folder|picture>",
        "a downloaded pack looked through: where each file would go, which fit the game, what is "
        "left out and why; nothing is written",
        "files check quake textures.zip", "shooters_edge", cmd_check},
       {"files add", "<game> <pack|folder|picture>",
-       "a pack of textures, letters, skins, skies or sounds put in a game; says what it would do "
+       "a pack or a file of textures, letters, skins, models, sounds, music, skies or maps put in "
+       "a game; says what it would do "
        "until --yes, and never changes a file of the game's own",
        "files add quake textures.zip --yes", "shooters_edge", cmd_add},
       {"files remove", "<game> <name>", "a pack that files add put in, taken out again",
@@ -793,8 +899,10 @@ std::vector<gc::CommandFlags> files_command_flags() {
 }
 
 const char* files_notes() {
-  return " `files <game>` lists where a game's files come from, `files which <game> <name>` says "
-         "which file a picture or a sound comes from, and `files check`, `files add` and `files "
+  return " `files <game>` lists where a game's files come from, `files list <game>` every kind of "
+         "file it loads and their names, `files which <game> <name>` says "
+         "which file a picture, a model or a sound comes from, and `files check`, `files add` and "
+         "`files "
          "remove` look through a downloaded pack, put it in and take it out.";
 }
 

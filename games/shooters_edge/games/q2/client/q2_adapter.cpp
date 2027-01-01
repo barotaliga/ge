@@ -142,7 +142,8 @@ ClassicPictures pictures_at(const SearchPath& files, bool enhance,
       *up = {big.width, big.height, std::move(big.rgba)};
       return mine;
     }
-    const uint32_t k = out.cache.empty()
+    const std::string file = "pics/" + std::string(name) + ".pcx";
+    const uint32_t k = out.cache.empty() || ge::classic::content::stands_for_game_file(files, file)
                            ? 0
                            : ge::classic::cached_picture(out.cache, "pics/" + std::string(name),
                                                          static_cast<uint32_t>(img.width),

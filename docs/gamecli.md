@@ -145,6 +145,7 @@ comes out again ([`own-textures.md`](own-textures.md) is the player's page).
 
 ```sh
 secli files quake                             # the folders and packs in the order they win, and what was added
+secli files list quake sounds rocket          # every kind of file a game loads, or the names of one kind
 secli files which quake city4_2 --map=dm3     # the file drawn, those behind it, where the player's own may lie
 secli files check quake pack.zip              # what would go where, and how much of it this game has
 secli files add quake pack.zip --yes          # put in; without --yes the plan
@@ -161,7 +162,8 @@ secli files remove quake pack                 # out again
 - `known` is counted against the maps, models and pictures the player has, so a wall of a map he lacks counts as
   not known.
 
-The code: `cli/files.cpp` over `classic/content/own_packs.hpp` and `known_pictures.hpp`.
+The code: `cli/files.cpp` over `classic/content/own_packs.hpp`, `known_pictures.hpp` and
+`asset_kinds.hpp` (the table of kinds a new game adds its rows to).
 
 ## Settings
 

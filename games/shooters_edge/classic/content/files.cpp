@@ -418,20 +418,29 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
       std::string base(form);
       base.replace(base.find('@'), 1, n);
       base.append(sfx);
-      for (const char* ext : {".tga", ".png", ".jpg", ".pcx"}) {
-        std::vector<uint8_t> store;
-        std::string at = base;
-        at.append(ext);
-        const std::span<const uint8_t> bytes = find_file(path, at, store);
-        if (bytes.empty()) continue;
-        out->bytes[i].assign(bytes.begin(), bytes.end());
-        out->paths[i] = at;
-        std::vector<uint8_t> beside;
-        const std::span<const uint8_t> flat = find_file(path, base + ".pcx", beside);
-        out->flat[i].assign(flat.begin(), flat.end());
-        found = true;
-        break;
+      // The one that lies highest wins, whatever its ending: a player's .png over the packs' .tga.
+      const ge::vfs::FileRef* won = nullptr;
+      std::string at;
+      for (const char* ext : {".png", ".tga", ".jpg", ".pcx"}) {
+        const ge::vfs::FileRef* ref = ge::vfs::find(path.vfs, base + ext);
+        if (ref == nullptr || (won != nullptr && ref->source <= won->source)) continue;
+        won = ref;
+        at = base + ext;
       }
+      std::vector<uint8_t> store;
+      const std::span<const uint8_t> bytes =
+          won == nullptr ? std::span<const uint8_t>{} : find_file(path, at, store);
+      if (bytes.empty()) continue;
+      out->bytes[i].assign(bytes.begin(), bytes.end());
+      out->paths[i] = at;
+      // Its fellow in the game's colours, unless that is the one it stands in for.
+      if (const auto* flat = ge::vfs::find(path.vfs, base + ".pcx");
+          flat != nullptr && flat->source >= won->source) {
+        std::vector<uint8_t> beside;
+        const std::span<const uint8_t> own = find_file(path, base + ".pcx", beside);
+        out->flat[i].assign(own.begin(), own.end());
+      }
+      found = true;
       if (found) break;
     }
     if (!found) {
@@ -646,6 +655,43 @@ std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPat
     if (folder.empty() || s.game == folder) add_numbered(s, out);
   }
   return out;
+}
+
+namespace {
+
+// An archive a game came with: in a game's base folder or a mission pack's, its name ending in
+// "pak" and a number.
+bool game_pack(const ge::vfs::Source& s) {
+  if (s.kind == ge::vfs::SourceKind::directory) return false;
+  const auto folded = [](std::string t) {
+    for (char& c : t) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    return t;
+  };
+  std::string stem = folded(fs::path(s.path).stem().string());
+  const size_t digits = stem.find_last_not_of("0123456789") + 1;
+  if (digits == stem.size()) return false;
+  stem.resize(digits);
+  if (!stem.ends_with("pak")) return false;
+  const std::string folder = folded(fs::path(s.game).filename().string());
+  return std::ranges::any_of(ge::classic::content::kProfiles, [&](const Profile& p) {
+    return folder == folded(std::string(p.base_dir)) || find_pack(p, folder) != nullptr;
+  });
+}
+
+}  // namespace
+
+bool stands_for_game_file(const SearchPath& path, std::string_view name) {
+  const ge::vfs::FileRef* won = ge::vfs::find(path.vfs, name);
+  if (won == nullptr || game_pack(path.vfs.sources[won->source])) return false;
+  std::optional<ge::vfs::FileRef> theirs = *won;
+  while (theirs && !game_pack(path.vfs.sources[theirs->source]))
+    theirs = ge::vfs::find_below(path.vfs, name, theirs->source);
+  if (!theirs) return false;
+  if (theirs->size != won->size) return true;
+  std::vector<uint8_t> a, b;
+  std::string error;
+  return !ge::vfs::read(path.vfs, *won, &a, &error) ||
+         !ge::vfs::read(path.vfs, *theirs, &b, &error) || a != b;
 }
 
 bool plays_mission_pack(const SearchPath& path, const Profile& game) {

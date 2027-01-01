@@ -47,6 +47,10 @@ struct Player {
     root = fs::canonical(root);
     Bytes wad, pak, map(200);
     map[0] = 29;
+    const std::string things = R"({"classname" "worldspawn" "sounds" "6"})";
+    map[4] = 128;
+    map[8] = uint8_t(things.size());
+    map.insert(map.begin() + 128, things.begin(), things.end());
     std::string error;
     CHECK(ge::vfs::write_wad({{"CONCHARS", 'D', Bytes(size_t{128} * 128)}}, &wad, &error));
     CHECK(ge::vfs::write_pak({{"gfx.wad", wad},
@@ -81,7 +85,13 @@ TEST(a_pack_is_checked_added_named_and_removed) {
   CHECK(p.run({"files", "which", "quake", "charset"}) == 0);
   CHECK(p.says("is the game's own") || p.says("the game's own"));
   CHECK(p.run({"files", "which", "quake", "sound/a.wav"}) == 0 && p.says("Used: sound/a.wav"));
-  CHECK(p.run({"files", "which", "quake", "nowall"}) == 1 && p.says("has no picture named nowall"));
+  CHECK(p.run({"files", "which", "quake", "nowall"}) == 1 && p.says("has nothing named nowall"));
+  CHECK(p.run({"files", "which", "quake", "a.wa"}) == 0 && p.says("Yours must be: .wav"));
+  CHECK(p.run({"files", "list", "quake"}) == 0 && p.says("sounds: every sound"));
+  CHECK(p.run({"files", "list", "quake", "sounds"}) == 0 && p.says("sound/a.wav"));
+  CHECK(p.run({"files", "list", "quake", "music", "start"}) == 0);
+  CHECK(p.says("music/track06.flac: start"));
+  CHECK(p.run({"files", "list", "quake", "hats"}) == 2 && p.says("there is no kind hats"));
   CHECK(p.run({"files"}) == 2 && p.says("which game"));
 
   CHECK(p.run({"files", "check", "quake", set, "--json"}) == 0);

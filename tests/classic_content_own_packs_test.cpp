@@ -17,6 +17,8 @@
 #include <vector>
 
 #include "assets/tga.hpp"
+#include "audio/flac.hpp"
+#include "audio/wav.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/known_pictures.hpp"
@@ -40,6 +42,9 @@ using Files = std::vector<std::pair<std::string, Bytes>>;
 Bytes text(const std::string& s) { return {s.begin(), s.end()}; }
 Bytes picture(int w, int h, uint8_t v = 9) {
   return ge::assets::encode_tga({w, h, Bytes(size_t(w) * size_t(h) * 4, v)}, true);
+}
+Bytes wav(size_t samples) {
+  return ge::audio::wav_bytes(std::vector<float>(samples, 0.5f), 1, 11025);
 }
 void put32(Bytes& b, uint32_t v) {
   for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i)));
@@ -96,7 +101,7 @@ struct Quake {
     CHECK(ge::vfs::write_pak({{"gfx.wad", wad},
                               {"gfx/conback.lmp", sized(320, 200)},
                               {"maps/dm3.bsp", map_with("*lava1")},
-                              {"sound/items/a.wav", text("RIFF")}},
+                              {"sound/items/a.wav", wav(3)}},
                              &pak, &error));
     write(keeps / "pak0.pak", pak);
     open();
@@ -150,7 +155,7 @@ TEST(a_pack_is_looked_through_and_only_the_games_kinds_are_taken) {
                                                       {"My HUD/hud.cfg", text("quit")},
                                                       {"My HUD/run.exe", text("MZ")},
                                                       {"../../out.tga", picture(8, 8)},
-                                                      {"My HUD/sound/items/a.wav", text("RIFF")}});
+                                                      {"My HUD/sound/items/a.wav", wav(4)}});
   const ct::PackCheck c = q.check(at);
   CHECK_MSG(q.ok, q.why);
   CHECK(c.take.size() == 4 && c.known == 3);
@@ -213,7 +218,7 @@ TEST(a_players_wall_is_solid_whatever_its_alpha) {
 TEST(a_pack_is_put_in_read_by_the_game_and_taken_out) {
   Quake q("ge_own_packs_install");
   const fs::path at = zip(q.root / "dl" / "p.zip", {{"#lava1.tga", picture(128, 128, 77)},
-                                                    {"sound/items/a.wav", text("RIFFnew")},
+                                                    {"sound/items/a.wav", wav(5)},
                                                     {"env/skyrt.tga", picture(8, 8)}});
   const ct::PackCheck c = q.check(at);
   CHECK_MSG(q.ok, q.why);
@@ -225,7 +230,7 @@ TEST(a_pack_is_put_in_read_by_the_game_and_taken_out) {
   const auto got = ct::own_picture(q.files, ct::own_places(q.files, "dm3", "*lava1"), "none");
   CHECK(got && got->image.width == 128 && got->image.rgba[0] == 77);
   Bytes store;
-  CHECK(ct::find_file(q.files, "sound/items/a.wav", store).size() == 7);
+  CHECK(ct::find_file(q.files, "sound/items/a.wav", store).size() == wav(5).size());
   CHECK(!ct::find_file(q.files, "env/skyrt.tga", store).empty());
   CHECK(ct::where_own(q.files, "textures/#lava1.tga").kind == ct::OwnKind::packed);
   // Never over what is there.
@@ -242,6 +247,35 @@ TEST(a_pack_is_put_in_read_by_the_game_and_taken_out) {
   CHECK(kept.size() == 1 && !fs::exists(q.keeps / "textures/p.pk3"));
   CHECK(fs::exists(q.keeps / "zz-p.pk3") && fs::exists(q.keeps / "textures/mine.pk3"));
   CHECK(ct::added_packs(q.keeps).empty() && fs::exists(q.keeps / "pak0.pak"));
+}
+
+// Sounds kept in other formats become the games' .wav, a disc's track goes where music is asked
+// for, and a file with no folder goes to the one place its name has in the game.
+TEST(sounds_and_tracks_are_made_what_the_games_play) {
+  Quake q("ge_own_packs_sounds");
+  const std::vector<int32_t> wave(size_t{2} * 400, 1000);
+  const Bytes flac = ge::audio::flac_encode(wave, 2, 22050, 16);
+  const fs::path at = zip(q.root / "dl" / "s.zip", {{"a.flac", flac},
+                                                    {"b.wav", wav(9)},
+                                                    {"sound/items/bad.wav", text("RIFF")},
+                                                    {"music/Track02.flac", flac},
+                                                    {"music/track03.wav", wav(900)}});
+  const ct::PackCheck c = q.check(at);
+  CHECK_MSG(q.ok, q.why);
+  CHECK(place(c, "a.flac") == "sound/items/a.wav");
+  CHECK(place(c, "music/track02.flac") == "music/track02.flac");
+  CHECK(place(c, "music/track03.wav") == "music/track03.flac");
+  CHECK(c.take.size() == 3 && c.left.size() == 2);  // no place for b, and a sound that is none
+  ct::AddedPack put;
+  CHECK_MSG(ct::install_pack(c, q.keeps, "s", "s.zip", &put, &q.why), q.why);
+  q.open();
+  Bytes store;
+  CHECK(ct::find_file(q.files, "sound/items/a.wav", store).size() == 44 + 1600);
+  CHECK(fs::file_size(q.keeps / "music/track02.flac") == flac.size());
+  CHECK(fs::exists(q.keeps / "music/track03.flac"));
+  std::vector<std::string> kept;
+  CHECK(ct::remove_pack(q.keeps, "s", &kept, &q.why) && kept.empty());
+  CHECK(!fs::exists(q.keeps / "music") && !fs::exists(q.keeps / "zz-s.pk3"));
 }
 
 TEST(a_changed_list_names_no_file_but_a_packs_own) {

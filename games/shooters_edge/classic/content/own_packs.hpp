@@ -51,6 +51,9 @@ struct PackAsk {
   std::string as;        // one file: the place it goes, its ending optional
 };
 
+// What a file is made into as it is put in: the games' sounds are .wav, their kept music .flac.
+enum class PackTurn : uint8_t { as_it_is, wav, flac };
+
 struct PackEntry {
   std::string from;  // its name in the source
   std::string to;    // its place in the game's files
@@ -58,6 +61,8 @@ struct PackEntry {
   bool picture = false;  // goes in a texture pack
   bool known = false;    // stands for something the game has, or is a kind that stands alone
   int width = 0, height = 0;
+  PackTurn turn = PackTurn::as_it_is;
+  bool music = false;  // a disc's track: a loose file in music/, where the player is asked for it
 };
 struct LeftOut {
   std::string from, why;
@@ -69,6 +74,7 @@ struct PackCheck {
   std::vector<LeftOut> left;
   std::vector<std::string> read_first;  // what the maker wrote: a readme, a licence
   std::vector<std::string> configs;     // settings files, never installed
+  std::vector<LeftOut> minds;           // taken, and what will look or sound wrong all the same
   std::vector<LeftOut> clashes;       // two of its files for one place: the one left out, the place
   std::vector<std::string> charsets;  // pictures that look like letters under other names
   std::map<std::string, size_t> maps;  // how many are for one map of the game's alone

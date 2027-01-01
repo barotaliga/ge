@@ -558,6 +558,13 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     k.path = name;
     const ge::classic::Replacement* rep = ge::classic::replacement_of(name);
     if (rep != nullptr) k.effect = rep->effect;
+    // A player's or a mod's own flare or bubble is drawn as it is, and his flames with their
+    // painted fire (the engine's stand in for the packs' own).
+    if ((k.effect == "flare" || k.effect == "bubbles") &&
+        ge::classic::content::stands_for_game_file(files, name)) {
+      rep = nullptr;
+      k.effect = {};
+    }
     if (own_item_kind(load.own_items, name, morphs, item_pictures, k)) continue;
     auto fresh = std::make_shared<OpenedModel>();  // kept by the memo once read
     OpenedModel& read_now = *fresh;
@@ -681,7 +688,6 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         CacheSkins c;
         c.first = k.first;
         const std::string& file = skin_of[i].empty() ? name : skin_of[i];
-        c.cache = load.caches->of_file(file);
         if (!model.skins.empty()) {
           c.skins = model.skins.size();
           c.stem = ge::classic::model_name(file);
@@ -691,6 +697,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           c.picture = model.skin_paths[0];
           c.width = morphs[k.first].skin.width, c.height = morphs[k.first].skin.height;
         }
+        if (c.skins > 0) c.cache = load.caches->of_file(c.picture.empty() ? file : c.picture);
         if (c.skins > 0 && !c.cache.empty()) cache_skins.push_back(std::move(c));
       }
       if (k.player || k.figure) {  // your own body in your eyes (v_body): without what it holds
@@ -708,8 +715,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           if (opened.own_colours) own_pictures(morphs, k.unarmed, opened.skins);
         }
       }
-      if (rep != nullptr &&
-          !rep->keep_glowing) {  // the engine's fire burns in its painted flame's place
+      if (rep != nullptr && !rep->keep_glowing &&
+          !ge::classic::flames_replaced(
+              files)) {  // the engine's fire burns in its painted flame's place
         const mo::Model bare = ge::classic::drop_glowing(model);
         k.bare = uint32_t(morphs.size());
         for (size_t s = 0; s < std::max<size_t>(1, bare.skins.size()); s++)

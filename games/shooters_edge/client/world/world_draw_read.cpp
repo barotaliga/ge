@@ -59,6 +59,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
@@ -351,11 +352,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       any ? caches.of_game(map_from != nullptr ? *map_from : content) : std::filesystem::path{};
   // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
   // its bounce under the live lights), on a thread of its own: taken once the map is read. Nobody
-  // sees it under the living light, so it is not read there.
+  // sees it under the living light, so it is not read there. A player's map in the packs' place has
+  // its own light.
   const bool modern = look::look_of(picture) != look::Look::classic;
   const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
   std::future<CachedLight> rebake;
-  if (picture.ce.rebake && !cache.empty() && !living_wanted(look::look_of(picture), picture))
+  if (picture.ce.rebake && !cache.empty() && !living_wanted(look::look_of(picture), picture) &&
+      !ge::classic::content::stands_for_game_file(files, "maps/" + map.name + ".bsp"))
     rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
   part(5, 0.05f);
@@ -503,7 +506,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   read.patch_error = std::clamp(picture.q3fx.subdivisions, 1.0f, 64.0f);
   // Its teleporters' fields drawn as the modern look's shimmering field (r_teleports).
   read.portal_fields = picture.ce.teleports && look::look_of(picture) != look::Look::classic;
-  read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic;
+  // A player's own flames burn as he made them.
+  read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic &&
+                     !ge::classic::flames_replaced(files);
   // A sky by its material, whatever the map marked.
   if (by_materials)
     read.sky_of = [&book = materials_book(*r->materials)](std::string_view name) {

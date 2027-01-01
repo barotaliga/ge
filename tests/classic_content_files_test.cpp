@@ -211,6 +211,7 @@ TEST(a_sky_boxs_six_pictures_are_found_each_by_its_own_path_and_format) {
   // both as a tga and a pcx, the tga first.
   write_pack(root / base / "pak0.pak", {{"env/duskrt.tga", bytes_of("rt")},
                                         {"env/duskbk.tga", bytes_of("bk")},
+                                        {"env/duskbk.pcx", bytes_of("bk pcx")},
                                         {"env/dusklf.pcx", bytes_of("lf")}});
   write(root / base / "gfx" / "env" / "duskft.png", bytes_of("ft"));
   write(root / base / "env" / "dusk_up.jpg", bytes_of("up"));
@@ -229,6 +230,14 @@ TEST(a_sky_boxs_six_pictures_are_found_each_by_its_own_path_and_format) {
   // The .pcx beside a picture is its fellow in the game's colours; most have none.
   CHECK(std::string(found.flat[5].begin(), found.flat[5].end()) == "dn pcx");
   CHECK(found.flat[0].empty() && found.flat[3].empty());
+  // A player's picture stands over the pack's whatever its ending, and over its fellow.
+  write(root / base / "env" / "duskbk.png", bytes_of("mine"));
+  cl::SearchPath over;
+  CHECK_MSG(cl::open_game_dir(root.string(), base, over, error), error);
+  CHECK(std::string(found.flat[1].begin(), found.flat[1].end()) == "bk pcx");
+  found = {};
+  CHECK(cl::sky_box_files(over, "dusk", &found, &missing) && found.flat[1].empty());
+  CHECK(found.paths[1] == "env/duskbk.png" && found.paths[5] == "env/duskdn.tga");
   // One missing refuses the box and names it; a name with a dot or a slash finds nothing.
   fs::remove(root / base / "env" / "dusk_up.jpg");
   cl::SearchPath again;
@@ -622,5 +631,28 @@ TEST(a_held_folder_listing_finds_what_the_disk_walk_finds) {
     CHECK(cc::on_disk_any_case(root, "maps/late.bsp").empty());
   }
   CHECK(!cc::on_disk_any_case(root, "maps/late.bsp").empty());
+  ge::test::clear_dir(root);
+}
+
+// What is made from the packs (the enhanced copies) is not of a file put in their place.
+TEST(a_file_in_a_game_files_place_is_told_from_the_packs_own) {
+  namespace cc = ge::classic::content;
+  const fs::path root = make_tree();
+  const std::string base(cc::q1_profile().base_dir);
+  write(root / base / "maps" / "a.bsp", bytes_of("mine"));
+  write(root / base / "maps" / "start.bsp", bytes_of("S"));  // the packs' own, unpacked
+  write(root / base / "sound" / "new.wav", bytes_of("mine"));
+  write_pack(root / "mod" / "pak1.pak", {{"sound/x.wav", bytes_of("LATER")}});
+  cc::SearchPath sp;
+  std::string error;
+  CHECK_MSG(cc::open_game_dir(root.string(), base, sp, error), error);
+  CHECK(cc::stands_for_game_file(sp, "maps/a.bsp"));
+  CHECK(!cc::stands_for_game_file(sp, "maps/start.bsp"));
+  CHECK(!cc::stands_for_game_file(sp, "sound/new.wav"));  // in no file's place
+  CHECK(!cc::stands_for_game_file(sp, "sound/x.wav"));    // a later pack of the game's own
+  CHECK(!cc::stands_for_game_file(sp, "sound/none.wav"));
+  cc::SearchPath mod;
+  CHECK_MSG(cc::open_game_dir(root.string(), "mod", mod, error), error);
+  CHECK(cc::stands_for_game_file(mod, "sound/x.wav"));
   ge::test::clear_dir(root);
 }

@@ -527,6 +527,8 @@ fs::path GameCaches::of_file(std::string_view name) {
   if (at == nullptr && name.ends_with(".tga"))
     at = vfs::find(files_.vfs, std::string(name.substr(0, name.size() - 4)) + ".jpg");
   if (at == nullptr) return of_played();
+  // A player's or a mod's file in the packs' place: the cache holds the packs'.
+  if (classic::content::stands_for_game_file(files_, name)) return {};
   const std::string& folder = files_.vfs.sources[at->source].game;
   for (const classic::content::Profile& p : classic::content::kProfiles) {
     if (p.id == played_.id) continue;

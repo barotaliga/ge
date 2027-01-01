@@ -225,7 +225,10 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
       *img = {own.width, own.height, std::move(own.rgba)};
       return k;
     }
-    if (dir.empty()) return uint32_t{0};
+    // A picture of the player's or a mod's in the game's own form is drawn as it is.
+    if (dir.empty() || ge::classic::content::stands_for_game_file(
+                           files, base == name ? "gfx.wad" : "gfx/" + base + ".lmp"))
+      return uint32_t{0};
     ge::assets::Image big;
     const uint32_t k = ge::classic::cached_picture(dir, name, static_cast<uint32_t>(w),
                                                    static_cast<uint32_t>(h), &big);

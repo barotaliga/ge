@@ -67,7 +67,7 @@ written `#`.
 | Letters | `textures/charsets/conchars` | `pics/conchars` | `gfx/2d/bigchars` |
 | Status bar | `textures/wad/num_0`, `sbar`, `face1`, `inv_rlaunch` | `pics/num_0`, `pics/i_health`, `pics/w_rlauncher` | `gfx/2d/numbers/zero_32b`, `icons/iconw_rocket` |
 | Console back | `gfx/conback` | `pics/conback` | `gfx/misc/console01` |
-| Menu | `gfx/qplaque`, `gfx/ttl_main` | `pics/m_banner_main` | `menu/art/fight_0` |
+| Menu | `gfx/qplaque`, `gfx/ttl_main` | `pics/m_main_game` | `menu/art/fight_0` |
 | A model's skin | `textures/models/player_0` or `progs/player.mdl_0` | `players/male/grunt`, `models/monsters/soldier/skin` | `models/players/sarge/blue` |
 | Crosshair | `crosshairs/<name>`, then `crosshair_image <name>` in the console | the same | the same |
 | A sky | `env/<name>rt` and `lf ft bk up dn`, then `r_skyname <name>` | `env/<name>rt` ... | in the map's own shader |
@@ -79,18 +79,41 @@ Beside any wall or skin, under its name and an ending: `_norm` its bumps (green 
 glows (on black). Each is optional; bumps and shine left out are made from the picture. Two textures can share a picture: a text file
 `city4_1.link` that holds `city4_2.png`.
 
-## Other files
+## Everything else
 
-| What | Where | Form |
-| --- | --- | --- |
-| A sound | `sound/` and the game's name for it: `sound/weapons/sgun1.wav` | `.wav`, 8 or 16 bit |
-| A model | `progs/player.mdl`, `models/weapons/v_rail/tris.md2`, `models/weapons2/railgun/railgun.md3` | the game's own kind |
-| A map | `maps/<name>.bsp`, or `maps/<name>.pak` with all its files | `secli map pack` makes one |
-| Coloured light (Quake) | `maps/lits/<map>.lit` | `.lit` |
-| Place names (Quake) | `locs/<map>.loc` | text |
-| Music | `music/track02.flac` ... | `.flac`; `secli import <folder or disc>` makes them from `.ogg`, `.wav` or a disc |
+`secli files list <game> <kind>` gives the names. A folder in the table is inside the game's folder.
+
+| What | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| The weapon in the hand | `progs/v_rock2.mdl` | `models/weapons/v_rocket/tris.md2` | `models/weapons2/rocketl/rocketl.md3`, `_hand`, `_barrel`, `_flash` |
+| A weapon on the floor | `progs/g_rock2.mdl` | `models/weapons/g_rocket/tris.md2` | the same one as in the hand |
+| An item | `progs/armor.mdl` (its skins: green, yellow, red) | `models/items/armor/body/tris.md2` | `models/powerups/armor/armor_red.md3` |
+| Ammunition, health | a small map: `maps/b_rock0.bsp`, `maps/b_bh25.bsp` | `models/items/ammo/rockets/medium/tris.md2` | `models/powerups/ammo/rocketam.md3` |
+| A missile | `progs/missile.mdl` | `models/objects/rocket/tris.md2` | `models/ammo/rocket/rocket.md3` |
+| A monster | `progs/ogre.mdl` | `models/monsters/gunner/tris.md2` | |
+| A player figure | `progs/player.mdl` | `players/male/tris.md2`, `weapon.md2`, `<skin>.pcx`, `<skin>_i.pcx` | `models/players/sarge/` `head.md3`, `upper.md3`, `lower.md3`, `animation.cfg`, `.skin` files |
+| A flat picture in the world | `progs/s_explod.spr` | `sprites/s_explod.sp2`, which names its pictures | a picture a shader names |
+| A sound | `sound/weapons/sgun1.wav` | `sound/weapons/shotgf1b.wav` | `sound/weapons/rocket/rocklf1a.wav` |
+| A player's voice | `sound/player/` | `players/male/death1.wav` | `sound/player/sarge/death1.wav` |
+| Music | `music/track02.flac` to `track11` | `music/track02.flac` to `track11` | `music/sonic1.wav` |
+| A map | `maps/dm3.bsp` | `maps/base1.bsp` | `maps/q3dm17.bsp` with `.aas` for bots |
+| A map's list of things | `maps/<map>.ent` | `maps/<map>.ent` | |
+| Coloured light | `maps/lits/<map>.lit` | in the map | in the map |
+| Names of places | `locs/<map>.loc` | | |
+| A film | | `video/ntro.cin` | `video/intro.roq` |
+| How a surface is drawn | | | `scripts/*.shader` |
+
+- A **sound** is a `.wav` of 8, 16, 24 or 32 bits, any rate, one or two channels. One that goes round (a lift, a lamp, water) needs
+  a loop mark (a cue) in the file.
+- A **model** keeps the game's kind, frames and, in Quake III, tags. A skin inside a Quake `.mdl` is replaced by a picture:
+  `progs/player.mdl_0`.
+- **Music** lies in files of its own, never in a pack: `add` does that. A disc or an old install's tracks all at once:
+  `secli import <folder or disc>`.
+- **A map** may be a `.pak` of itself and its files beside it, `maps/<name>.pak`: `secli map pack` makes one.
 
 ## Make one yourself
+
+To start from the game's own, take a copy out: `secli pak extract <pak> <name>`; `which` names the pak it is in.
 
 1. `secli files which <game> <name>` for the real name and the size of the game's own.
 2. Draw it at 2, 4 or 8 times that size, the same shape. Letters keep their 16 by 16 grid.

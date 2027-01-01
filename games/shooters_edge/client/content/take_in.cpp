@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "core/output.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/import.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
@@ -215,13 +216,22 @@ void add_take_in_commands(ge::console::Console& con, std::string* ask, const std
                           const bool* remap) {
   if (music != nullptr)  // its cvar and `cd` are the window's own, bound before the game's
     music->track_of = [basedir, game, remap](int track) {
+      // The player's own (`files add`) before every other, kept beside his other files; then the
+      // tracks that lie in the game's own folder.
+      const auto in = [&](std::string_view folder) {
+        const std::string at = (std::filesystem::path(*basedir) / folder).string();
+        std::string own = content::track_path(content::kept_path(at), track);
+        return own.empty() ? content::track_path(at, track) : own;
+      };
       // A mission pack's own tracks (taken off its disc) first, by the numbers its levels give.
       if (game != nullptr && !game->empty() && game->find('/') == std::string::npos) {
-        const std::string own = content::track_path(*basedir + "/" + *game, track);
+        const std::string own = in(*game);
         if (!own.empty()) return own;
       }
       if (game != nullptr && remap != nullptr && *remap)
         track = content::q2_remap_track(*game, track);
+      for (const content::Profile& p : content::kProfiles)
+        if (const std::string own = in(p.base_dir); !own.empty()) return own;
       return content::track_path(*basedir, track);
     };
   if (music != nullptr)  // a track named: `ogg play <name>`, a server's music by text

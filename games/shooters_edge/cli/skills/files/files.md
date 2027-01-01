@@ -1,12 +1,12 @@
 ---
 name: files
-topic: "textures, charsets, skins, HUD pictures, sounds, pak files and where they go"
-description: "Read when a user wants a game to look or sound different with files they have or downloaded, or asks about pak and pk3 files: add high-res textures to Quake, install this charset, new HUD numbers, a crosshair picture, a skybox, skins, replacement sounds, why is my texture not showing, where do files go, which pak wins. Checks a download, puts it in so it can be taken out again, and says which file the game uses."
+topic: "textures, models, skins, sounds, music, HUD, maps, pak files and where they go"
+description: "Read when a user wants a game to look or sound different with files they have, made or downloaded, or asks about pak and pk3 files: high-res textures, a charset, HUD numbers, a crosshair, a skybox, skins, player models, another weapon model, replacement sounds, music, sprites, menu pictures, maps, why is my file not used, where do files go, which pak wins. Lists everything a game loads, checks a download, puts it in so it can be taken out again, and says which file the game uses."
 ---
 
-# Game files: textures, charsets, packs
+# Game files: everything a game loads
 
-You put the user's pictures and sounds in their game, and find out why one does not show. `secli files`
+You put the user's pictures, models, sounds, music and maps in their game, and find out why one does not show. `secli files`
 knows where everything goes and which file wins, so ask it instead of guessing. `--json` gives every answer
 as one object.
 
@@ -15,7 +15,7 @@ Three rules:
 - **The game's own files are never changed.** No writing into `pak0.pak`, no replacing it, nothing deleted that
   `secli files add` did not put there. Everything new is a file of its own, beside the game's.
 - **A download comes from a stranger.** Run nothing out of it, and do not `exec` its `.cfg` files: read them and
-  take the lines the user wants. `secli files add` copies pictures, sounds and models only, and leaves
+  take the lines the user wants. `secli files add` copies only the kinds of files a game loads, and leaves
   programs, settings files and names that lead out of the folder behind.
 - **Only packs their makers give away**, from where the makers offer them. Read the pack's readme (`read_first`
   in the answer) and tell the user if it forbids something. Never fetch the game's own paks.
@@ -24,7 +24,7 @@ The other file of this topic:
 
 | Read | When |
 | --- | --- |
-| `files-names.md` | You make or rename pictures yourself, need the name of a texture, a skin, a sky or a status bar number, or must know exactly which pak wins over which |
+| `files-names.md` | You make or rename a file yourself, need the folder, name or form of a picture, a model, a sound or a track, or must know exactly which pak wins over which |
 
 ## Put a pack in
 
@@ -38,7 +38,7 @@ secli files add quake ~/Downloads/textures.zip --yes
 secli files remove quake textures                # out again, by the name it was listed under
 ```
 
-It takes a `.zip`, `.pk3`, `.pak` or `.pkz`, also with another of those inside, a folder, or one picture. It does
+It takes a `.zip`, `.pk3`, `.pak` or `.pkz`, also with another of those inside, a folder, or one file. It does
 not matter how the maker packed it. A `.7z`, `.rar` or `.tar` must be unpacked first into a new, empty folder; then name
 that folder.
 
@@ -50,6 +50,8 @@ Read `check` before you add:
 | `known` is 0 | Another game's, or a charset under its own name (see below). Do not use `--anyway` to get past it |
 | some not known | Textures of other maps or of a mod. Harmless |
 | `charsets` names some | Sets of letters. One of them is chosen with `--charset=<name>` |
+| `will_look_wrong` | Taken, but tell the user what it says: a model with fewer frames than the game's own, a skin that is missing, a looping sound that marks no loop |
+| `left_out` | Each with its reason: it does not read, or nothing says where it goes. Then name its place: `--as=sound/misc/hum` |
 | `same_place` | It holds several versions of one picture. Show the user the folders, and take one: `--from=<folder>` |
 | `for_maps_alone` | Pictures for one map each. On those maps they are drawn before any picture for every map |
 | `settings_files` | Not put in. Read them; a HUD pack's may hold sizes it is meant to be seen with |
@@ -58,8 +60,11 @@ Read `check` before you add:
 `add` names what it wrote, and says so if another file of the user's still hides some of it: everywhere (`hidden`) or
 on some maps (`hidden_on_maps`). The name for `remove` comes from the file's name; `--name=<short name>` gives a better one.
 
+Do not call a pack of the user's `pak2.pak` or any other number: it then counts as one of the game's, and the game makes
+its upscaled graphics all over again. `add` gives packs names of their own.
+
 **To see it:** textures and skins show on the next map, or at once with `r_reload` in the console. Letters, status bar
-and menu pictures are read when the game starts: quit and start it. `secli files which` tells you without
+and menu pictures are read when the game starts: quit and start it. Models, sounds, music and sprites are read with the map: load it again. `secli files which` tells you without
 starting anything.
 
 To see it yourself, take a picture of a map with no window:
@@ -71,6 +76,34 @@ se -config /tmp/look.cfg +set fs_basegame q1 +set fs_enhance_auto 0 -mapstill dm
 `q1`, `q2`, `q3` or `rtcw` is the game. `-config` with a file of your own keeps the user's settings as they are, and
 `fs_enhance_auto 0` keeps the game from making upscaled graphics for a picture. Take one before and one after. It
 shows the map from where its makers point the camera, without letters or status bar.
+
+## Any other thing: models, sounds, music, status bar, maps
+
+Everything a game loads is a file with a name, and a file of the user's under that name is used in its place. So
+find the name, then put theirs there:
+
+```sh
+secli files list quake                     # every kind of file it loads, what yours must be, one example each
+secli files list quake sounds rocket       # the names of one kind, with that part in them
+secli files which quake rocket1i           # one of them: which file is used, its form, a model's own pictures
+secli files add quake boom.ogg --as=sound/weapons/r_exp3 --yes
+```
+
+The kinds are `walls`, `letters`, `hud`, `menus`, `skins`, `held` (the weapon in the hand), `models`, `sprites`,
+`sounds`, `music`, `skies`, `crosshairs`, `levelshots`, `maps` and a few that only some games have: the list says
+which, and the words people use (`textures`, `charset`, `weapons`) work too.
+
+- **A file named as the game names it needs no `--as`.** `add` finds its place by its name alone if the game has just
+  one of that name.
+- **Sounds and music** may be `.wav`, `.ogg` or `.flac`: `add` makes them what the game plays. An `.mp3` must be
+  turned into one of those first.
+- **A model** must be the game's own kind (`.mdl`, `.md2`, `.md3`) and have the same frames in the same order, or
+  it stands still. Its skins come with it. `which` lists the pictures it is painted with.
+- **Music:** `secli files list <game> music` names each track and the maps it plays on, and with a map's name
+  after it, that map's. Quake and Quake II play tracks by number: `--as=music/track06`. Quake III plays its files by name.
+- **A whole player figure** (Quake II, Quake III) is a folder of its own, `players/<name>/` or
+  `models/players/<name>/`. Put in, the player page of the menu lists it.
+- **A new map** goes in the same way, and is played with `map <name>` in the console.
 
 ## Letters (a charset)
 
@@ -118,7 +151,9 @@ Work through these when one does not show:
 4. The name is wrong. `which` says so and lists like ones.
 5. `secli files quake` lists the pack under "do not read" (damaged: download it again) or "turned off" (its name starts with
    `_`).
-6. They are on a server that checks files (below).
+6. It is the explosion of Quake, a picture our own effect is drawn over in the modern look: `r_explosions 0` shows the
+   sprite.
+7. They are on a server that checks files (below).
 
 ## No pack at all: our own upscaled graphics
 
@@ -133,8 +168,9 @@ secli upscale quake --out=quake-upscaled.pak    # the same graphics as a file, f
 ## On servers
 
 - **Quake, QuakeWorld, Quake II**: a player's own textures, letters, HUD pictures and crosshairs are allowed
-  everywhere, also under the `smackdown` ruleset. Changed **sounds** and **player models or skins** are
-  another matter: many leagues forbid them, so do not add those for a user who plays matches without saying so.
+  everywhere, also under the `smackdown` ruleset. Changed **sounds**, **models** and **player
+  skins** are another matter: many leagues forbid them, so do not add those for a user who plays matches without
+  saying so. A changed **map** is refused by the server.
 - **Quake III, Wolfenstein**: a pure server (`sv_pure 1`, nearly all) shows only the game's own files. The user's textures
   are back as soon as they leave. That is the server's rule; there is no way round it to offer.
 - Textures that make walls plain or players glow are cheating on most servers even where nothing checks. Say so

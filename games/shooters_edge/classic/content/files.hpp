@@ -26,6 +26,7 @@
 //
 // ge:summary A classic game's search path: the base folder and a mod folder over it, packs, pk3s
 // ge:keywords search-path basedir game-folder mod gamedir pak pk3 pack archive find_file files
+// ge:keywords stands_for_game_file replaced-file player-file override
 // ge:keywords on_disk_any_case any-case letter-case
 // ge:keywords open_game_dir loose-files palette maps map_names content_packs archive_paths
 // ge:keywords map_lit lit coloured-light lits sky_box_files sky-box skybox env content-layer
@@ -211,11 +212,12 @@ std::span<const uint8_t> map_lit(
 
 // THE SKY BOX `name`'s six pictures, in the order rt, bk, lf, ft, up, dn (bsp/app/sky_box.hpp):
 // each the first of `env/<name><suffix>`, `gfx/env/<name><suffix>`, `env/<name>_<suffix>` and
-// `gfx/env/<name>_<suffix>` the files hold as a .tga, .png, .jpg or .pcx, in that order, its bytes
-// and path kept. True when all six are there; false with `missing` the first one's suffix not
-// found. A name that is empty or holds a dot, slash or backslash finds none.
-// `flat` holds each one's fellow in the game's 256 colours, the .pcx of the same name beside it
-// (Quake II ships both, and its software renderer drew that one); empty where there is none.
+// `gfx/env/<name>_<suffix>` the files hold as a .png, .tga, .jpg or .pcx: the one that lies highest
+// in the search path, then in that order, its bytes and path kept. True when all six are there;
+// false with `missing` the first one's suffix not found. A name that is empty or holds a dot, slash
+// or backslash finds none. `flat` holds each one's fellow in the game's 256 colours, the .pcx of
+// the same name beside it (Quake II ships both, and its software renderer drew that one); empty
+// where there is none or where a player's picture stands over it.
 struct SkyBoxFiles {
   std::array<std::string, 6> paths;
   std::array<std::vector<uint8_t>, 6> bytes;
@@ -279,6 +281,11 @@ std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPat
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path,
                                                                  const Profile& game,
                                                                  std::string_view folder = {});
+
+// Whether the file `name` opens is another than the one the games' own packs hold under that name:
+// a player's or a mod's in its place. What is made from the packs (the enhanced copies) is then not
+// of it. A loose copy with the same bytes is the packs' own file.
+bool stands_for_game_file(const SearchPath& path, std::string_view name);
 
 // One of `game`'s mission packs is mounted: its folder, or a mod's over it.
 bool plays_mission_pack(const SearchPath& path, const Profile& game);
