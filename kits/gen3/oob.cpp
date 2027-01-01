@@ -170,6 +170,38 @@ bool packet_info_set(std::string& info, std::string_view key, std::string_view v
   return true;
 }
 
+bool oob_connect_recode(bool pack, const std::string& in, std::string& out, bool packed) {
+  const std::string head = std::string(kMarker, '\xff') + std::string(kConnect);
+  if (!in.starts_with(head) || in.size() <= kPackedFrom) return false;
+  std::string tail = in.substr(kPackedFrom);
+  const std::span<const uint8_t> bytes{reinterpret_cast<const uint8_t*>(tail.data()), tail.size()};
+  if (packed) {
+    bool cut = false;
+    const std::vector<uint8_t> turned =
+        pack ? adaptive_pack(bytes) : adaptive_unpack(bytes, kMaxMessage - kPackedFrom, cut);
+    if (cut) return false;
+    tail.assign(turned.begin(), turned.end());
+  }
+  const size_t from = pack ? std::string::npos : tail.find('"'), to = tail.rfind('"');
+  if (from != std::string::npos && to > from) {
+    std::string info = tail.substr(from + 1, to - from - 1);
+    std::string letters(packet_info_value(info, "challenge"));
+    for (char& c : letters) c = c == '-' ? 'm' : c >= '0' && c <= '9' ? char('a' + (c - '0')) : 'z';
+    packet_info_set(info, kFrontKey, letters);
+    tail.replace(from + 1, to - from - 1, info);
+  }
+  out = in.substr(0, kPackedFrom) + tail;
+  return true;
+}
+
+int32_t take_front_number(std::string& info, int32_t challenge) {
+  std::string said(packet_info_value(info, kFrontKey));
+  if (said.empty()) return challenge;
+  packet_info_set(info, kFrontKey, "");
+  for (char& c : said) c = c == 'm' ? '-' : char('0' + (c - 'a'));
+  return packet_number(said);
+}
+
 int32_t packet_number(std::string_view text) {
   size_t at = 0;
   while (at < text.size() && (text[at] == ' ' || (text[at] >= '\t' && text[at] <= '\r'))) at++;

@@ -181,6 +181,8 @@ struct ServerSlot {
   ge::net::Address address;
   Channel channel = channel_with(kMessageBytesOf<typename G::Records>);
   int32_t challenge = 0;
+  int32_t mask =
+      0;  // the number its messages are masked with: the challenge, or a front's (oob.hpp)
   std::string info;  // the client's info string
   std::string name;
   int32_t rate = 3000;        // bytes a second

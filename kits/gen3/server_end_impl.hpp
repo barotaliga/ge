@@ -120,8 +120,7 @@ int32_t next_sequence(const ServerSlot<G>& slot) {
 // A message masked for the sequence it gets and put on the channel.
 template <class G>
 void transmit_now(ServerEnd<G>& end, ServerSlot<G>& slot, std::vector<uint8_t>& message) {
-  mask_server_message(message, slot.challenge, slot.channel.outgoing_sequence,
-                      slot.client_command_text);
+  mask_server_message(message, slot.mask, slot.channel.outgoing_sequence, slot.client_command_text);
   uint8_t out[kMaxPacket];
   const size_t n = channel_transmit(slot.channel, message, out);
   if (n) put(end, slot, {out, n});
@@ -393,6 +392,7 @@ void answer_connect(ServerEnd<G>& end, const ge::net::Address& from, std::string
     return;
   }
   const int32_t challenge = packet_number(packet_info_value(info, "challenge"));
+  const int32_t mask = take_front_number(info, challenge);
   const uint16_t qport = uint16_t(packet_number(packet_info_value(info, "qport")));
   int index = -1;
   for (size_t i = 0; i < end.slots.size() && index < 0; i++)
@@ -466,6 +466,7 @@ void answer_connect(ServerEnd<G>& end, const ge::net::Address& from, std::string
   slot = ServerSlot<G>{};
   slot.address = from;
   slot.challenge = challenge;
+  slot.mask = mask;
   slot.channel.qport = qport;
   slot.info = std::move(info);
   if (end.admit) {
@@ -829,7 +830,7 @@ void server_receive(ServerEnd<G>& end, const ge::net::Address& from,
     uint8_t plain[kMessageBytesOf<typename G::Records>];
     if (message.size() > sizeof plain) return;
     std::memcpy(plain, message.data(), message.size());
-    mask_client_message({plain, message.size()}, slot.challenge, slot.commands);
+    mask_client_message({plain, message.size()}, slot.mask, slot.commands);
     server_end_detail::take_message(end, int(i), {plain, message.size()}, now_ms);
     return;
   }

@@ -72,6 +72,34 @@ TEST(a_connect_with_its_challenge_takes_a_seat_and_tells_the_game) {
   CHECK(desk.end.connects == 1);
 }
 
+TEST(a_connect_handed_on_by_a_front_is_masked_with_the_number_the_client_was_given) {
+  for (const int32_t given : {-20931, 771}) {
+    Desk desk;
+    const ge::net::Address from = ge::net::ipv4(1, 2, 3, 4, 27960);
+    desk.ask(from, "getchallenge");
+    gn::OobPacket answer;
+    CHECK(gn::read_oob(desk.out.back().second, answer, false));
+    const std::string theirs(answer.word(1)), ours = std::to_string(given);
+    const std::vector<uint8_t> sent =
+        gn::oob_connect("\\protocol\\7\\challenge\\" + ours + "\\qport\\5\\name\\toy");
+    std::string plain, packed;
+    CHECK(gn::oob_connect_recode(false, {sent.begin(), sent.end()}, plain));
+    plain.replace(plain.find(ours), ours.size(), theirs);  // as the front puts the server's in
+    CHECK(gn::oob_connect_recode(true, plain, packed));
+    gn::server_receive(desk.end, from,
+                       {reinterpret_cast<const uint8_t*>(packed.data()), packed.size()}, 0);
+    CHECK(desk.last_line() == "connectResponse");
+    CHECK(desk.end.slots[0].mask == given);
+    CHECK(std::to_string(desk.end.slots[0].challenge) == theirs);
+    CHECK(desk.end.slots[0].info.find(gn::kFrontKey) == std::string::npos);
+  }
+  std::string none;
+  CHECK(!gn::oob_connect_recode(false,
+                                "\xff\xff\xff\xff"
+                                "getinfo xxx",
+                                none));
+}
+
 TEST(a_connect_is_refused_in_words) {
   Desk desk(1);
   CHECK(desk.join(ge::net::ipv4(1, 2, 3, 4, 27960), 6) == "print");

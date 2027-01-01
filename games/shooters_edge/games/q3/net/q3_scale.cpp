@@ -8,13 +8,9 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_scale_games_test.cpp
 #include <array>
-#include <cstdint>
-#include <span>
 #include <string>
-#include <string_view>
-#include <vector>
 
-#include "gen3/adaptive.hpp"
+#include "gen3/oob.hpp"
 #include "shooters_edge/games/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/scale_games.hpp"
@@ -22,20 +18,8 @@
 namespace shooters_edge::net {
 namespace {
 
-constexpr std::string_view kConnect = SE_OOB "connect ";
-constexpr size_t kInfoRoom = 16384;  // the most a packed connect unpacks to
-
 bool recode(bool pack, const std::string& in, std::string& out) {
-  if (!in.starts_with(kConnect) || in.size() == kConnect.size()) return false;
-  const std::span<const uint8_t> tail{reinterpret_cast<const uint8_t*>(in.data()) + kConnect.size(),
-                                      in.size() - kConnect.size()};
-  bool cut = false;
-  const std::vector<uint8_t> turned =
-      pack ? ge::gen3::adaptive_pack(tail) : ge::gen3::adaptive_unpack(tail, kInfoRoom, cut);
-  if (cut) return false;
-  out.assign(kConnect);
-  out.append(turned.begin(), turned.end());
-  return true;
+  return ge::gen3::oob_connect_recode(pack, in, out);
 }
 
 }  // namespace
@@ -54,7 +38,7 @@ ge::server::ScaleEntry q3_scale() {
   static const ge::server::SleepTalk talk{
       .asks = kAsks,
       .challenges = challenges,
-      .join = kConnect,
+      .join = SE_OOB "connect ",
       .refuse_head = SE_OOB "print\n",
       .refuse_tail = "\n",
       .recode = recode,

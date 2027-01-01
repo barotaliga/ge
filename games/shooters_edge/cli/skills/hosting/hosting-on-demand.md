@@ -48,7 +48,8 @@ scope q2 {
 - **Ask what they want beside the play**, in one message: should people watch (a TV), do players come from far away (a
   forwarder), do they want the web page? All but the page are off until they have a port:
   `scale_tv_ports "27950-27953"` in a game's scope (one a server; `scale_tv_web_ports` the same for browsers),
-  `scale_forward_port`, `scale_proxy_port`. The page is the hub, on port 28080: `scale_hub 0` leaves it out.
+  `scale_forward_port`, `scale_proxy_port`. Somebody who joins through those two starts a server just the same. A TV
+  shows the match 45 seconds late, so leave `scale_close_after` at 60 or the viewers miss the end. The page is the hub, on port 28080: `scale_hub 0` leaves it out.
 - A kind of play of its own (`qw_duel`) needs its file first: `servers/duel.cfg`, in the same folder as `scaling.cfg`,
   with what differs (`sv_hostname "Ann's duels"`, `sv_maxclients 2`, `deathmatch 3`).
 - `scale_keep_warm 1` keeps one server of each game up, so the first one to join waits for nothing.
@@ -87,7 +88,7 @@ is empty, and the program with the last one (`secli scale` then says none run). 
 One port a game to open (`hosting.md` § 5), not one a server. The TVs, the forwarder and the page each need theirs.
 
 1. `secli server info 127.0.0.1:27500 --fs_basegame=q1` answers while `secli scale` says `asleep`.
-2. Join from a game. The first one to come waits a few seconds longer than usual. `secli scale` now shows the server and one player.
+2. Join from a game. The first one to come waits about two seconds longer than usual. `secli scale` now shows the server and one player.
 3. Leave: after a minute it is asleep again.
 4. From outside, as for any server: `hosting.md` § 6, step 3.
 

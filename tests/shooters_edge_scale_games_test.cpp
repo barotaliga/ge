@@ -43,7 +43,10 @@ TEST(a_packed_connect_is_opened_and_closed_again) {
     CHECK(t->recode(true, plain, packed));
     CHECK(packed != plain && packed.starts_with(t->join));
     CHECK(t->recode(false, packed, opened));
-    CHECK_EQ(opened, plain);
+    // The number he was given goes along beside the one the server will read.
+    CHECK(opened.find("\\name\\Ann") != std::string::npos);
+    CHECK(opened.find("\\challenge\\123456789") != std::string::npos);
+    CHECK(opened.size() > plain.size());
     CHECK(!t->recode(false,
                      "\xff\xff\xff\xff"
                      "getinfo xxx",
