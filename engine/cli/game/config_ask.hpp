@@ -5,7 +5,8 @@
 // of its own, and the answer says so (`Asked::note`).
 //
 // ge:summary Asks the game what its settings end up as, by a report from its real start
-// ge:keywords gamecli ask_game have_catalog_written Asked settings-report report_words effective-config
+// ge:keywords gamecli ask_game have_catalog_written asked settings-report report_words
+// ge:keywords effective-config
 // ge:skill agent-interface console
 // ge:test tests/gamecli_config_test.cpp
 #pragma once

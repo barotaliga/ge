@@ -9,9 +9,9 @@
 //   report_json(r), read_report   the same across a process
 //
 // ge:summary The settings report: values, every place that set each, configs, binds, as JSON
-// ge:keywords cfg_report report settings-report make_report report_json read_report effective-config
-// ge:keywords in-force provenance why-set no-effect json machine-readable register_report_command
-// ge:keywords answer_lines setting_json
+// ge:keywords cfg_report report settings-report make_report report_json read_report
+// ge:keywords effective-config in-force provenance why-set no-effect json machine-readable
+// ge:keywords register_report_command answer_lines setting_json
 // ge:skill console agent-interface
 // ge:test tests/console_report_test.cpp
 #pragma once

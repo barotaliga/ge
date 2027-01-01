@@ -1,7 +1,7 @@
 // The running mark, defined: flock on POSIX, LockFileEx on Windows.
 //
 // ge:summary The running mark's definitions: flock on POSIX, LockFileEx on Windows
-// ge:keywords running-mark is_running RunningMark flock lockfileex
+// ge:keywords running-mark is_running flock lockfileex
 // ge:skill write-code
 // ge:test tests/core_running_mark_test.cpp
 #include "core/running_mark.hpp"

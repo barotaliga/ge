@@ -1,7 +1,8 @@
 // The trace, defined: reads and sets kept, the set in force worked out, and `cfg_trace`'s words.
 //
 // ge:summary The trace's definitions: reads and sets kept, in_force, the cfg_trace command
-// ge:keywords cfg_trace trace in_force idle_reason trace_reads trace_setting file_path register_trace_command
+// ge:keywords cfg_trace trace in_force idle_reason trace_reads trace_setting file_path
+// ge:keywords register_trace_command
 // ge:skill console
 // ge:test tests/console_trace_test.cpp
 #include "console/trace.hpp"

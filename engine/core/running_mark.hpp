@@ -9,7 +9,7 @@
 // Several programs may hold one mark at a time.
 //
 // ge:summary Whether a program runs: a lock held on a file for its lifetime, asked by another
-// ge:keywords running-mark is_running RunningMark lock-file flock lockfileex program-running
+// ge:keywords running-mark is_running lock-file flock lockfileex program-running
 // ge:skill write-code
 // ge:test tests/core_running_mark_test.cpp
 #pragma once
