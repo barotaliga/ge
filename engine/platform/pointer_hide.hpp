@@ -10,8 +10,14 @@
 //
 // A pure function of a frame's facts; window.cpp does what it says, on macOS alone.
 //
-// ge:summary When the system's mouse pointer is hidden outright, given back or hidden anew
+// WHERE IT COMES BACK once the look lets go of the mouse (a menu, another program, the game
+// closed) is `pointer_home`: where it was when the look took it, and never at an edge. Left to the
+// system layer it comes back where the look's motion has carried it, a corner more often than not,
+// and a corner can lock the screen (macOS's hot corners).
+//
+// ge:summary When the system's mouse pointer is hidden or given back, and where it comes back
 // ge:keywords pointer cursor hide hidden arrow macos menu focus full-screen alt-tab follow_pointer
+// ge:keywords pointer-home hot-corner screen-corner quit relative-mouse
 // ge:skill platform input
 // ge:test tests/platform_pointer_hide_test.cpp
 #pragma once
@@ -37,6 +43,23 @@ inline PointerStep follow_pointer(bool& hidden, const PointerFacts& now) {
   if (ours == hidden) return ours && now.shaken ? PointerStep::hide_anew : PointerStep::none;
   hidden = ours;
   return ours ? PointerStep::hide : PointerStep::give_back;
+}
+
+// A place in a window, in its own units from its top left corner.
+struct PointerPlace {
+  float x = -1, y = -1;
+};
+
+// Nearer an edge than this is no place to come back to.
+inline constexpr float kPointerEdge = 8;
+
+// Where the pointer comes back in a window of this size: where it was, or the middle when that was
+// outside, at an edge, or no longer fits.
+inline PointerPlace pointer_home(const PointerPlace& was, int width, int height) {
+  const float w = static_cast<float>(width), h = static_cast<float>(height);
+  const bool fits = was.x >= kPointerEdge && was.y >= kPointerEdge && was.x < w - kPointerEdge &&
+                    was.y < h - kPointerEdge;
+  return fits ? was : PointerPlace{w / 2, h / 2};
 }
 
 }  // namespace ge::platform
