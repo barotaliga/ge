@@ -88,6 +88,56 @@ TEST(the_views_of_a_level_become_one_series_with_their_sync) {
   CHECK(!gr::can_switch(back.views[0].sync, back.views[2].sync, 100000, 0.5F));
 }
 
+TEST(a_view_whose_clock_ran_unevenly_keeps_its_bends_cut_and_read_back) {
+  // Two views of the made match, the second's clock uneven; the "cut" keeps the file as it is.
+  static const auto kTruth = ge::replay::trial::match();
+  static const auto recording = [](int player) {
+    ge::replay::trial::Recording r;
+    r.player = player;
+    r.start_ms = int64_t{12345} * player;
+    if (player == 1) r.fast_ppm = -20000, r.uneven = 0.04;
+    return r;
+  };
+  const gr::ViewReader reader[] = {
+      {[](std::span<const uint8_t> f) { return f.size() == 1; },
+       [](std::span<const uint8_t> f, std::vector<gr::ReadView>& out, std::string& error) {
+         const bool ok = merge_sample::read(merge_sample::demo("dm2", 0, 0, true), out, error);
+         for (gr::ReadView& v : out) v.timeline = ge::replay::trial::view(kTruth, recording(f[0]));
+         return ok;
+       },
+       [](std::span<const uint8_t> ged, int64_t from_ms, int64_t, std::vector<uint8_t>& out,
+          gr::TrimCut& cut, std::string&) {
+         out.assign(ged.begin(), ged.end());
+         cut.from_ms = from_ms;
+         return true;
+       }}};
+  // The uneven view first: what the other began with is cut from it.
+  const std::vector<std::vector<uint8_t>> files = {{1}, {2}};
+  for (const bool trim : {false, true}) {
+    std::vector<uint8_t> out;
+    gr::MergedViews m, back;
+    gr::SeriesView s;
+    std::string error;
+    CHECK_MSG(gr::merge_views(inputs(files), reader, {}, "", out, m, error, trim), error);
+    CHECK_MSG(gr::read_series(out, s, error) && gr::read_views(s, back, error), error);
+    if (back.views.size() != 2) return;
+    const gr::ViewSync& bent = m.views[1].sync;
+    CHECK(!bent.bends.empty());
+    CHECK(back.views[1].sync.bends.size() == bent.bends.size());
+    CHECK(back.views[0].sync.bends.empty());
+    // One moment of the match in both files, by what was read back.
+    const int64_t cut0 = trim ? m.cuts[0].start_ms : 0, cut1 = trim ? m.cuts[1].start_ms : 0;
+    CHECK(trim ? cut0 > 10000 : cut0 == 0);
+    for (const int64_t server : {int64_t{60000}, int64_t{333000}, int64_t{520000}}) {
+      const int64_t a = ge::replay::trial::local(recording(1), server) - cut0;
+      const int64_t b = ge::replay::trial::local(recording(2), server) - cut1;
+      const int64_t apart = ge::replay::trial::off(gr::to_timeline(back.views[0].sync, a),
+                                                   gr::to_timeline(back.views[1].sync, b));
+      CHECK_MSG(apart <= 130, std::to_string(apart));
+    }
+  }
+}
+
 TEST(two_levels_views_are_grouped_each_on_its_own_timeline) {
   const std::vector<std::vector<uint8_t>> files = {
       merge_sample::demo("dm2", 0, 0, false), merge_sample::demo("dm3", 0, 0, false),
