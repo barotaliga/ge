@@ -41,6 +41,23 @@ void copy_missing(const fs::path& from, const fs::path& to) {
   fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::skip_existing, ec);
 }
 
+// What a server kept beside the game before it had an `se/` to keep it in: its key, and the
+// accounts with theirs (engine/server/accounts.hpp). Each set goes whole, and only where there is
+// none.
+void take_server_files(const fs::path& install, const fs::path& home) {
+  constexpr std::array<std::string_view, 4> kAccounts = {"accounts.log", "reports.log",
+                                                         "friends.log", "account.key"};
+  std::error_code ec;
+  for (const fs::directory_entry& game : fs::directory_iterator(install, ec)) {
+    const fs::path from = game.path(), to = home / from.filename();
+    if (from.filename() == content::kHomeFolder) continue;
+    std::error_code no;
+    if (!fs::exists(to / "server.key", no)) copy_missing(from / "server.key", to / "server.key");
+    if (fs::exists(to / "account.key", no) || !fs::exists(from / "account.key", no)) continue;
+    for (const std::string_view f : kAccounts) copy_missing(from / f, to / f);
+  }
+}
+
 // A home's first contents (game_home_setup.hpp § The first time). Its settings last: their folder
 // is the sign that the rest was copied.
 void fill(const fs::path& install, const fs::path& home, const std::string& data,
@@ -86,6 +103,7 @@ std::string use_folders(const DataFolders& folders, const std::string& placed) {
       const bool data = inside(folders.root, home.string());  // started here: it is the data folder
       if (data) homes.alone = true, homes.shared_config.clear();
       fill(install, home, data ? "" : folders.root, homes.shared_config);
+      take_server_files(install, home);
       homes.homes.push_back({install, home.string(), true});
     } else if (!folders.root.empty()) {
       const std::string kept = (fs::path(folders.root) / id).string();

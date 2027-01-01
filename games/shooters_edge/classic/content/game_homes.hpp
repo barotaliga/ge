@@ -18,7 +18,7 @@
 // Each program fills the list once its folders are known (client/content/game_home_setup.hpp).
 //
 // ge:summary Where what is written for a game goes: the se/ folder in a player's own install
-// ge:keywords game-homes se-folder kept_path cache_root_for portable carried install-folder writes
+// ge:keywords game-homes se-folder kept_path kept_root cache_root_for portable carried install-folder writes
 // ge:skill classic
 // ge:test tests/shooters_edge_game_homes_test.cpp
 #pragma once
@@ -54,6 +54,9 @@ GameHomes game_homes();
 
 // Where `path`, a file or a folder in a game's install, is written.
 std::string kept_path(const std::string& path);
+// Where a dedicated server of the game in `install` keeps what it writes (its `--keep`,
+// `SpawnAsk::keep`, the player CLI's `Places::keep`): "" when that is the install itself.
+std::string kept_root(const std::string& install);
 // The `se/` folder `path` is in, or that stands in the install `path` is in: "" when what is
 // written for it is the data folder's.
 std::string home_of(const std::string& path);
