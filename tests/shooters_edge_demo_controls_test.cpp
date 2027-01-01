@@ -62,7 +62,7 @@ std::vector<uint8_t> match() {
                                  : ge::shooter::Vec3f{960 - along, 128, kFloor});
     }
     p.health.assign(static_cast<size_t>(m.frames), 100);
-    p.yaw = i == 0 ? 0 : 180;
+    p.yaw = i == 0 ? 0.0F : 180.0F;
     m.players.push_back(p);
   }
   cl::MatchPlayer watcher;
@@ -76,7 +76,7 @@ cl::DemoMapOf on_hall() {
   return [](const cl::DemoState&, std::string&) { return hall(); };
 }
 
-gi::ControlsDemoReader reader(std::vector<uint8_t> bytes) {
+gi::ControlsDemoReader reader(const std::vector<uint8_t>& bytes) {
   return {".mvd", [bytes](const std::string&, gi::ControlsDemo& demo,
                           const gi::ControlsMoment& moment, std::string& error) {
             return cl::read_demo_controls(bytes, on_hall(), demo, moment, error);
