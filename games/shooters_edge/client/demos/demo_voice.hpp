@@ -35,6 +35,7 @@ inline constexpr int kVoiceConcealMost = 3;  // frames concealed in a gap before
 
 struct DemoVoiceStats {
   int64_t messages = 0, frames = 0, concealed = 0, bad = 0;
+  int64_t late = 0;      // left out, so that a voice held up does not stay behind
   uint32_t talkers = 0;  // a bit a slot that spoke
 };
 
@@ -44,6 +45,10 @@ class DemoVoices {
   ~DemoVoices();
   DemoVoices(const DemoVoices&) = delete;
   DemoVoices& operator=(const DemoVoices&) = delete;
+
+  // Every voice at `volume` from now on (`voice_volume`), and none held back longer than `most_s`
+  // (`voice_jitter`, for voices heard live; 0: a recording's, all of them played).
+  void hear_at(float volume, float most_s);
 
   // One voice message played from now on.
   void play(const DemoVoice& v);
@@ -59,6 +64,7 @@ class DemoVoices {
   };
   ge::audio::Synth& synth_;
   float volume_;
+  float most_s_ = 0;
   int bus_;
   Talker talkers_[kVoiceTalkers];
   DemoVoiceStats stats_;

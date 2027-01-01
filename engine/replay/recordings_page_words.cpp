@@ -105,6 +105,7 @@ std::vector<std::string> RecordingsPage::keys(bool few) const {
                       (st.folder_at < st.folders.size() && st.folders[st.folder_at].site);
     if (typing()) {
       all = {"ENTER ADD"};
+      if (!st.setup.net->known().empty()) all.emplace_back("UP/DOWN KNOWN SITES");
       back = "ESC CANCEL";
     } else {
       all = {site ? "ENTER ADDRESS" : "ENTER CHOOSE", "DELETE REMOVE"};

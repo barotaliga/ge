@@ -76,6 +76,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   if (picked) refresh_main(host);
   options_.apply(main_);
   if (open_) screen_page_.refresh();
+  if (open_) mic_page_.refresh(main_);
   if (std::exchange(own_asked_, false)) open_own_screen();
   if (own_screen_) {  // the game's own screen has every key while it is up
     if (!game_table(*table_).own_screen->update(own_screen_.get(), in, dt)) hide();
@@ -218,13 +219,14 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   dress_quit(host);
   cue(ui::menu_cue(events, moved()));
   screen_page_.handle(events);
+  mic_page_.handle(events);
   for (const ui::MenuEvent& e : events) {
     if (ServerPage::owns(e.page) && host.console != nullptr) {  // OPTIONS > SERVER SETTINGS
       server_page_.event(e, main_, *host.console);
       if (e.kind != ui::EventKind::changed) fill_server(host);
       continue;
     }
-    if (screen_page_.owns(e) || crosshair_page_.event(e, host)) continue;
+    if (screen_page_.owns(e) || mic_page_.owns(e) || crosshair_page_.event(e, host)) continue;
     if (QuestionPage::owns(e.page)) {  // the window's question
       if (question_page_.event(e)) {
         hide();
@@ -402,8 +404,10 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
       !in_games_) {
     draw_crosshair_preview(list, main_, hits_, crosshair_, crosshair_page_.colours(), width,
                            height);
-    if (own() || classic() || roll_page())
+    if (own() || classic() || roll_page()) {
       draw_brightness_picture(list, main_, hits_, width, height);
+      mic_page_.draw(list, main_, hits_, width, height);
+    }
   }
   if (!theirs_ && draws_pointer() && pointer_x_ >= 0)
     look_up()->pointer(look_art(), list, pointer_x_, pointer_y_, own_frame(width, height, t));

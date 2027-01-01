@@ -1010,7 +1010,10 @@ is any game's.
   game's.
 - **The search** (`library_search.hpp`) takes a player's words: each must be found, a part is enough,
   capitals and accents do not matter; `map:`, `player:`, `team:`, `date:`, `score:` and others look in
-  one place, `-` leaves out. A date is read in the ways people write it, whole or in part, the day
+  one place, `-` leaves out. `9 vs dr` (or `v`) asks for the two against each other
+  (`library_versus.hpp`) and puts the surest first (`RecordingHit::how`): whole names on two sides,
+  then a file's name that says so (`9vsdr`, `dr-vs-9`), then the same with more grown on to it
+  (`nikn9vsdr-1`), then a folder that does, then parts of names, of four letters or more. A date is read in the ways people write it, whole or in part, the day
   first (`2022`, `05/2022`, `14 may 2022`, `2021..2023`; `library_dates.hpp`), and is one more way to
   match: `2022` also finds a team of that name. All words are written out in plain letters when a recording is read, all
   in one run of text, and a word is looked for by its rarest letter. The orders are worked out with the
@@ -1052,15 +1055,30 @@ says what an address is:
 | `archive:ITEM` or `archive:ITEM/FOLDER` | an item of the Internet Archive | its metadata |
 | `github:OWNER/REPOSITORY`, then `@VERSION`, then `/FOLDER` | a repository | its tree |
 
+A game may have words of its own (`SiteReading::own`) for sites with too many recordings to list: such a
+site is asked for what the player looks for (`AskedSiteKind::find`, `NetRecordings::look_for`).
+
 An address with no word is a hub's; a page's address at one of the two known sites is understood. A
 hub is asked over https first; one with a port that answers as no hub is tried as a relay.
 
 - **Asked when looked at.** No site is asked before `open`, and none more than once in ten minutes.
   A request carries nothing of the player's. A game may hand in a proxy.
+- **Asked a question.** A site of a game's own kind is sent the search as it stands, once it has stood
+  still for a second, and the same words not again for ten minutes. Its answer takes the place of the one
+  before. Headers its requests need go to that address alone, and into no line, file or error.
+- **Known sites** (`SiteReading::known`) are offered while an address is typed, UP and DOWN going through
+  them; none is asked before the player adds it. `set_sites` puts others in the setting's place for now.
 - **Archives.** At an item or in a repository an archive is looked into where it lies, by asking for
   its directory alone (`vfs::list_zip_in`), and one recording is taken out of it by its own bytes. A
   game hands in the kinds of its own (`ArchiveKind`). Past 64 archives at one site the small ones are
   not looked into.
+- **An archive at an item that is no zip** (a `.tar`, or a zip of 4 GB and more) is listed by the
+  page archive.org makes for it, `download/<item>/<archive>/`, and what is in it fetched by itself
+  from below that address. A zip in it cannot be looked into first: it is a row under its own name,
+  and becomes the folder `<zip's name>/` with each of its recordings (`files_of`).
+- **Lists are kept** in the folder `NetRecordingsSetup::cache`, since such a page takes the site up to
+  a minute: an item's and a repository's for a day, a hub's and a relay's for ten minutes.
+  `ask_again` passes over them.
 - **A fetch** is one at a time, beside the game, and goes on while the page is closed. The file is
   `.part` until its size, the digest the site gives and its packing are right.
 - **Where it goes.** `net-demos/<site>/<folder>/<file>`, in letters every system takes. A hub's file is
@@ -1069,7 +1087,8 @@ hub is asked over https first; one with a port that answers as no hub is tried a
   is gone while it is there.
 
 `tests/replay_recording_site_test.cpp` holds the addresses, lists and names;
-`tests/replay_recordings_page_net_test.cpp` fetches from a server of its own. No test asks a site.
+`tests/replay_recordings_page_net_test.cpp` and `tests/replay_net_archive_test.cpp` and `tests/replay_net_asked_test.cpp` fetch from a
+server of their own. No test asks a site.
 
 ## Timedemo (M85)
 

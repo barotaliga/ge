@@ -124,7 +124,7 @@ and another did not is on in its own game and off in the others
 | What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
-| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture | `platform_microphone_test`; lab `mic-test` | on; gap: no game connected yet (M191) |
+| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture (a game in the window of Shooter's Edge: nothing, `menu/mic_page.hpp` and `mic_frame` do it for all) | `platform_microphone_test`, `shooters_edge_menu_mic_test`, `shooters_edge_talk_gate_test`; lab `mic-test` | on; Wolfenstein: the shared rows not looked at |
 
 ## Fair play
 
@@ -156,6 +156,7 @@ and another did not is on in its own game and off in the others
 | A demo as a video, captions | `engine/capture/`, `client/demos/demo_video.hpp`, `demo_caption.hpp` | its recording | lab `se-demo-video` | a command |
 | The demo benchmark | `client/demos/timedemo.hpp` | its recording | lab `se-timedemo` | a command |
 | What a recording says about itself, in the file or beside it (M164, M165, M166, M184) | `engine/replay/metadata.hpp`, `client/demos/demo_metadata.hpp`, `demo_facts.hpp`, `demo_beside.hpp`, `demo_embed.hpp` | `ClientModule::metadata_readers`, `ClientModule::metadata_games`, `ClientModule::metadata_words`; its server names the game in its recordings by `ServerGame::recorded_game` and `plays_recording_of` (one of `metadata_games`) and gives its statistics by `ServerGame::demo_match`; its own format carrying it by an `<id>_metadata_embed` ([demos](demos.md) § Adding a game) | `replay metadata <demo>`, `replay index <folder>`; `shooters_edge_demo_metadata_test`, `shooters_edge_demo_embed_test` | on |
+| Demos found on the net: an archive's page listed and kept, a zip inside it opened, `9 vs dr` asks for the two against each other (M221a) | `engine/replay/net_recordings.hpp`, `engine/replay/library_versus.hpp` | its demos' endings: `SiteReading::endings`, and its names as plain text (`PlainName`), as DEMOS has them | `replay_net_archive_test`, `replay_library_versus_test` | on |
 | Small pictures inside a `.ged`: the closing scores and the best moments, in DEMOS and on the hub (M201) | `engine/replay/pictures.hpp`, `engine/replay/picture_shelf.hpp`, `engine/hub/demo_pictures.hpp` | nothing to show them; to add them, frames drawn from its finished recording, given to `make_picture` and `put_pictures`. Now: no game adds them yet | labs `recordings` (`demos-pictures`); `replay_pictures_test`, `hub_demo_pictures_test` | shown where a file has them |
 | The standard for `.ged` and `.geds` recordings: what a game puts in its own tracks is told in a page of its own beside it (M202) | `docs/ged/README.md` | its tracks (names, kinds, packing), its own words, its numbers and buttons, in words anyone can read, naming the game and nothing of ours. Now: no game has its page yet | `replay_ged_document_test` | a reader written from the page reads its recordings |
 | A game's own packing of a recording (M23o, M183) | `client/demos/demo_archive.hpp`, `demo_pack.hpp` (`unwrap_recording`) | `ClientModule::packings`, when its recordings come in one ([demos](demos.md) § A game's own packing); else nothing. Now: QuakeWorld's `.mvdz`, and its `.qwz` with the player's own Qizmo | `secli demos convert final.mvd final.mvdz`; `shooters_edge_q1_mvdz_test`, `shooters_edge_q1_qwz_test` | on where there is one |
@@ -201,6 +202,7 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
+- A live match reaches the page through the hub's own port, on http and https alike (M223).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the
   console synonyms it registers. A name its players know that is no synonym goes in
   `menu/modern/old_names.cpp`. To see it: Settings, Search, type `gamma`.
