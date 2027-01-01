@@ -16,10 +16,12 @@
 
 #include "hub/api.hpp"
 #include "hub/board.hpp"
+#include "hub/controls.hpp"
 #include "hub/files_page.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
+#include "hub/pick_window.hpp"
 #include "hub/picture_buttons.hpp"
 #include "hub/radar.hpp"
 #include "hub/relay_demos.hpp"
@@ -334,6 +336,8 @@ std::string ways_in(const HubSpec& spec, const gn::Status& s, const std::string&
 }
 
 Answer html(int code, std::string body, int max_age_s) {
+  if (const size_t end = body.find("</head>"); end != body.npos && has_controls(body))
+    body.insert(end, controls_tag());
   Answer a;
   a.code = code;
   a.type = "text/html";
@@ -706,7 +710,7 @@ Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   }
   if (Answer a; radar_answer(site.archive, spec, target, a)) return a;
   if (Answer a; watch_answer(p, spec, target, now_us, site, a)) return a;
-  if (Answer a; settings_answer(spec, target, a)) return a;
+  if (Answer a; settings_answer(spec, target, a, site.picks)) return a;
   if (Answer a; files_answer(spec, site, target, a)) return a;
   std::string path = target_path(target);
   if (path == "/v1" || path.rfind("/v1/", 0) == 0)
@@ -721,12 +725,18 @@ Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   }
   if (Answer a; stills_answer(p, spec, site.stills, path, a)) return a;
   if (Answer a; skin_answer(site.stills, path, a)) return a;
+  if (Answer a; pick_answer(site.picks, path, a)) return a;
   if (path == "/players")
     return html(200, players_page(p, spec, now_us, site.stills, target, site.relays),
                 kPageRefreshS);
   if (path == "/style.css") {
     Answer a = html(200, hub_stylesheet(), 3600);
     a.type = "text/css";
+    return a;
+  }
+  if (path == "/controls.js") {
+    Answer a = html(200, std::string(controls_script()), 3600);
+    a.type = "text/javascript";
     return a;
   }
   const std::string kBoard = "/scoreboard/";

@@ -403,7 +403,8 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   }
   h += "</div><section class=\"stage\">";
   const LoadingLook scene{source ? source->status.map : std::string(), look, site.stills,
-                          source ? &source->status : nullptr, picture_tools(spec, "")};
+                          source ? &source->status : nullptr,
+                          picture_tools(spec, "", false, "", look)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -499,7 +500,8 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   std::string links;
   if (r->radar) links += "<a class=\"btn open\" href=\"/radar/" + r->sha + "\">Map</a>";
   links += save_glyph("/" + row_path(*r));
-  const LoadingLook scene{r->map, game, site.stills, nullptr, picture_tools(spec, links)};
+  const LoadingLook scene{r->map, game, site.stills, nullptr,
+                          picture_tools(spec, links, false, "", game)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -674,10 +676,10 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
       content.empty() && several_games(site) && built(site, player_name(spec))
           ? no_map_words(title, pack)
           : "";
-  h += viewer_slot(
-      site, spec, args,
-      {title, look, site.stills, nullptr, picture_tools(spec, "", true, play_buttons(spec, true))},
-      no_viewer, content, true);
+  h += viewer_slot(site, spec, args,
+                   {title, look, site.stills, nullptr,
+                    picture_tools(spec, "", true, play_buttons(spec, true), look)},
+                   no_viewer, content, true);
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -758,7 +760,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p></div><section class=\"stage\">";
   const LoadingLook scene{s.map, look, site.stills, &s,
-                          picture_tools(spec, "", true, play_buttons(spec, false))};
+                          picture_tools(spec, "", true, play_buttons(spec, false), look)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {

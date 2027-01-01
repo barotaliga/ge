@@ -17,6 +17,7 @@
 #include "capture/jpeg.hpp"
 #include "hub/api.hpp"
 #include "hub/fine_sheet.hpp"
+#include "lab/png.hpp"
 #include "net/address.hpp"
 
 namespace ge::hub {
@@ -57,16 +58,18 @@ size_t pictures_digest(const GameSkin& skin) {
   for (const auto& [name, picture] : skin.pictures) add(picture);
   return std::max<size_t>(h, 1);
 }
-// A still kept by an earlier run: its bytes when it is a whole JPEG (its first and last marks are
-// there), read without decoding so a page asking for a hundred does not wait. Empty: none.
+// A still kept by an earlier run: its bytes when it is a whole JPEG or PNG (its first and last
+// marks are there), read without decoding so a page asking for a hundred does not wait. Empty:
+// none.
 std::vector<uint8_t> kept(const std::string& path) {
   std::ifstream in(path, std::ios::binary);
   std::vector<uint8_t> b;
   if (path.empty() || !in) return b;
   b.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   const size_t n = b.size();
-  const bool whole = n > 4 && b[0] == 0xff && b[1] == 0xd8 && b[n - 2] == 0xff && b[n - 1] == 0xd9;
-  if (!whole) b.clear();
+  const bool jpeg = n > 4 && b[0] == 0xff && b[1] == 0xd8 && b[n - 2] == 0xff && b[n - 1] == 0xd9;
+  const bool png = n > 20 && b[0] == 0x89 && b[1] == 'P' && b[n - 8] == 'I' && b[n - 7] == 'E';
+  if (!jpeg && !png) b.clear();
   return b;
 }
 
@@ -227,8 +230,10 @@ int Stills::refused() const {
 
 // Where a map's still is kept: `id` is "<game>/<map>".
 std::string Stills::file_of(const std::string& id, const std::string& key) const {
-  return still_name_ok(key) ? (fs::path(config_.cache) / (id + "-" + key + ".jpg")).string()
-                            : std::string();
+  return still_name_ok(key)
+             ? (fs::path(config_.cache) / (id + "-" + key + (config_.png ? ".png" : ".jpg")))
+                   .string()
+             : std::string();
 }
 
 // One still: the kept file when its key matches, else drawn and kept (the old keys deleted).
@@ -241,8 +246,9 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
   const fs::path dir = fs::path(config_.cache) / game;
   const fs::path file = file_of(game + "/" + map, key);
   std::vector<uint8_t> bytes;
-  if (std::ifstream in(file, std::ios::binary); in) {
-    bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  if (!config_.png) {
+    if (std::ifstream in(file, std::ios::binary); in)
+      bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   }
   std::string error;
   if (!bytes.empty() && decoded(bytes)) {
@@ -251,6 +257,8 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
     return true;
   }
   CardPicture pic;
+  std::unique_lock<std::mutex> turn;
+  if (config_.turn) turn = std::unique_lock<std::mutex>(*config_.turn);
   if (!game_.render(config_.content, game, map, config_.width, config_.height, pic, error) ||
       pic.width <= 0 || pic.rgba.size() != size_t(pic.width) * size_t(pic.height) * 4) {
     std::fprintf(stderr, "hub: the still of %s (%s) was not drawn: %s; next: check --content=%s\n",
@@ -258,7 +266,9 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
                  config_.content.c_str());
     return false;
   }
-  bytes = capture::encode_jpeg(pic.width, pic.height, pic.rgba, kStillQuality, false);
+  if (turn) turn.unlock();
+  bytes = config_.png ? lab::encode_png_rgb(pic.width, pic.height, pic.rgba)
+                      : capture::encode_jpeg(pic.width, pic.height, pic.rgba, kStillQuality, false);
   fs::create_directories(dir, ec);
   // The map's older stills (another key: another map file or another renderer) go.
   for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {

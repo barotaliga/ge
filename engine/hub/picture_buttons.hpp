@@ -11,6 +11,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 #include "hub/spec.hpp"
 
@@ -22,9 +23,10 @@ std::string watch_main();
 // `LoadingLook::tools`): `links` (to the installed game, the recording's file), `play_html`
 // (settings_page.hpp's play_buttons), then the sound (once the viewer has it), the settings, the
 // theatre and the whole screen (once there is a picture). At the picture's foot, in the playback
-// bar's row; `play`: at its top, clear of the status bar of a game played here.
+// bar's row; `play`: at its top, clear of the status bar of a game played here. `game`: the one on
+// the picture, whose looks its Settings link shows.
 std::string picture_tools(const HubSpec& spec, const std::string& links, bool play = false,
-                          const std::string& play_html = "");
+                          const std::string& play_html = "", std::string_view game = "");
 // Whether the hub has a Settings page: a setting the game names, or finer files to turn off.
 bool has_settings(const HubSpec& spec);
 // The viewer told to take the finer files, unless the visitor turned them off; a change on the

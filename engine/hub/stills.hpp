@@ -46,6 +46,8 @@ struct StillsConfig {
   int width = 960, height = 540;  // a still's size, and a card's
   bool thread = true;             // draw on a worker (false: only `make_waiting` draws)
   int lacking_s = 60;             // a map the content lacks, and finer letters, asked for again
+  bool png = false;               // kept and sent without loss (pick_window.hpp), not as JPEG
+  std::shared_ptr<std::mutex> turn = {};  // held while one is drawn: two stores never draw at once
 };
 
 // Whether `name` may name a file (a map's or a game's).

@@ -10,6 +10,7 @@
 #include "hub/page_config.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
+#include "hub/pick_window.hpp"
 #include "hub/picture_buttons.hpp"
 
 namespace ge::hub {
@@ -22,11 +23,15 @@ std::string option(const std::string& value, const std::string& label) {
 }
 
 // One row: its name, its control and, for a slider, the number beside it.
-std::string row_html(const HubSetting& s) {
+std::string row_html(const HubSpec& spec, const HubSetting& s) {
   const std::string who = "data-name=\"" + html_escape(s.name) + "\" data-def=\"" +
-                          html_escape(s.value) + "\" title=\"" + html_escape(s.name) + "\"";
+                          html_escape(s.value) + "\" title=\"" + html_escape(s.name) + "\"" +
+                          (s.off_by.empty() ? "" : " data-offby=\"" + html_escape(s.off_by) + "\"");
   std::string h = "<label><span>" + html_escape(s.label);
   if (!s.about.empty()) h += " <small>" + html_escape(s.about) + "</small>";
+  for (const HubSetting& by : spec.page_settings)
+    if (!s.off_by.empty() && by.name == s.off_by)
+      h += " <small class=\"off\">Off while " + html_escape(by.label) + " is on.</small>";
   h += "</span>";
   switch (s.kind) {
     case HubSetting::Kind::slider:
@@ -38,7 +43,8 @@ std::string row_html(const HubSetting& s) {
            "\" data-on=\"" + html_escape(s.on) + "\">";
       break;
     case HubSetting::Kind::choice:
-      h += "<select " + who + ">";
+      h += "<select " + who +
+           (s.pictures ? " data-window=\"" + html_escape(pick_window_id(s)) + "\">" : ">");
       for (const auto& [value, label] : s.choices) h += option(value, label);
       h += "</select>";
       break;
@@ -56,9 +62,13 @@ var box=document.getElementById("config"),said=document.getElementById("said"),
 rows=[].slice.call(document.querySelectorAll("[data-name]"));
 function keep(word){said.textContent=gePrefs.keep(box.value)?word:
 "This browser keeps nothing for this page, so the settings are lost when you leave it. Download them instead.";}
+function is(n){return rows.filter(function(r){return r.dataset.name==n;})[0];}
 function show(){rows.forEach(function(r){var v=gePrefs.get(box.value,r.dataset.name);
-if(r.type=="checkbox")r.checked=gePrefs.same(v,r.dataset.on);else r.value=v;
-if(r.type=="range")r.nextElementSibling.textContent=v;});}
+if(r.type=="checkbox")r.checked=gePrefs.same(v,r.dataset.on);
+else if(r.options){r.dataset.own="Your own ("+v+")";var o=[].filter.call(r.options,function(x){
+return gePrefs.same(x.value,v);})[0];r.value=o?o.value:v;}else r.value=v;
+if(r.type=="range")r.nextElementSibling.textContent=v;});
+rows.forEach(function(r){var by=r.dataset.offby&&is(r.dataset.offby);r.disabled=!!by&&by.checked;});}
 function put(r){box.value=gePrefs.put(box.value,r.dataset.name,
 r.type=="checkbox"?(r.checked?r.dataset.on:r.dataset.off):r.value);show();keep("Saved.");}
 rows.forEach(function(r){if(r.type!="text"){r.addEventListener("input",function(){put(r);});return;}
@@ -89,7 +99,8 @@ std::string glyph(const char* id, const std::string& title, const std::string& c
 
 }  // namespace
 
-bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out) {
+bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out,
+                     const Stills* picks) {
   std::string_view path = target.substr(0, target.find('?'));
   while (path.size() > 1 && path.back() == '/') path.remove_suffix(1);
   if (path != "/settings" || !has_settings(spec)) return false;
@@ -98,7 +109,7 @@ bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out) 
                   "on these pages. They are kept in this browser.</p><form onsubmit=\"return "
                   "false\">" +
                   finer_row(spec);
-  for (const HubSetting& s : spec.page_settings) h += row_html(s);
+  for (const HubSetting& s : spec.page_settings) h += row_html(spec, s);
   h += "</form><h3>Your config</h3><p>Upload the config you play with, or download this one to "
        "use in the game.</p><p class=\"act\"><button class=\"btn\" type=\"button\" "
        "id=\"up\">Upload</button><button class=\"btn\" type=\"button\" id=\"down\" data-file=\"" +
@@ -109,8 +120,13 @@ bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out) 
        "spellcheck=\"false\" aria-label=\"Your config\"></textarea>";
   h += config_script(spec);
   h += kSettingsScript;
-  h += "</main>" + foot();
-  out = html(200, std::move(h), 3600);
+  h += "</main>";
+  std::string windows;
+  for (const HubSetting& s : spec.page_settings)
+    windows += pick_window(spec, s, query_param(target, "game"), picks);
+  if (!windows.empty()) h += windows + std::string(pick_script());
+  h += foot();
+  out = html(200, std::move(h), picks ? 30 : 3600);
   return true;
 }
 

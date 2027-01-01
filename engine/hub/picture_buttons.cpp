@@ -9,6 +9,8 @@
 
 #include <string_view>
 
+#include "hub/pages.hpp"
+
 namespace ge::hub {
 
 // The page's <main>, wide from the first paint for a visitor who chose the theatre before.
@@ -70,7 +72,7 @@ std::string sound_script() {
 // says where it is and when: the `playbar` event, web/browser.cpp); where a game draws none, for
 // kAwakeMs after the pointer moved; and in a game played here, as long as the mouse is not its.
 std::string picture_tools(const HubSpec& spec, const std::string& links, bool play,
-                          const std::string& play_html) {
+                          const std::string& play_html, std::string_view game) {
   constexpr int kLeastPixels = 1280 * 720, kMostPixels = 2560 * 1440;
   constexpr int kAwakeMs = 3000;
   constexpr int kLowPicture = 380;  // px: a lower one has no room for them in the bar's row
@@ -82,11 +84,14 @@ std::string picture_tools(const HubSpec& spec, const std::string& links, bool pl
   };
   const std::string settings =
       has_settings(spec)
-          ? "<a class=\"btn glyph\" href=\"/settings\" target=\"_blank\" title=\"Settings\" "
-            "aria-label=\"Settings\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path "
-            "d=\"M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 "
-            "3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 "
-            "2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z\"/></svg></a>"
+          ? "<a class=\"btn glyph\" href=\"/settings" +
+                (game.empty() ? "" : "?game=" + std::string(html_escape(game))) +
+                "\" target=\"_blank\" title=\"Settings\" "
+                "aria-label=\"Settings\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path "
+                "d=\"M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 "
+                "1.7 "
+                "3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 "
+                "2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z\"/></svg></a>"
           : std::string();
   return std::string("<div class=\"tools") + (play ? " top" : "") + "\" id=\"tools\">" + links +
          play_html +

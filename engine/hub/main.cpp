@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_set>
@@ -29,6 +30,7 @@
 #include "hub/http.hpp"
 #include "hub/lock.hpp"
 #include "hub/map_backends.hpp"
+#include "hub/pick_window.hpp"
 #include "hub/poller.hpp"
 #include "hub/relay_demos.hpp"
 #include "hub/relays.hpp"
@@ -632,11 +634,13 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   HubSpec site_spec = spec;
   site_spec.stats = accounts.open;  // the pages link the Leaders page
   site_spec.results = browsing;     // ... and the classic servers' Results
-  std::unique_ptr<Stills> stills;
+  std::unique_ptr<Stills> stills, picks;
+  const auto turn = std::make_shared<std::mutex>();  // the two draw one at a time
   if (!o.content.empty() && spec.stills.render) {
     StillsConfig sc;
     sc.cache = o.stills;
     sc.content = o.content;
+    sc.turn = turn;
     stills = std::make_unique<Stills>(spec.stills, sc);
     http.stills = stills.get();
     // The games' finer letters are begun now, not at the first visit.
@@ -645,6 +649,12 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
                 o.stills.c_str());
   } else if (!o.content.empty() && spec.plays.empty()) {
     std::printf("%s_hub: this build draws no map stills (--content ignored)\n", spec.id.c_str());
+  }
+  if (!o.content.empty() && spec.setting_pictures.draw) {
+    picks = std::make_unique<Stills>(
+        pick_hooks(spec.setting_pictures),
+        pick_config((std::filesystem::path(o.stills) / "settings").string(), o.content, turn));
+    http.picks = picks.get();
   }
   if (!o.viewer.empty()) {
     http.viewer_dir = o.viewer;

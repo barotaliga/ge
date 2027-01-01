@@ -485,10 +485,10 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         s.stats.answered++;
         send(c, http_response(key, req.method == "HEAD"));
       } else {
-        Answer a = hub_answer(
-            p, spec, req.target, now_us,
-            Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays,
-                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir, req.have});
+        Answer a = hub_answer(p, spec, req.target, now_us,
+                              Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills,
+                                   s.relays, s.relay_demos, s.games, s.finer, s.lock != nullptr,
+                                   s.free_dir, req.have, s.picks});
         if (s.lock != nullptr) {
           s.lock->lock(a);
           // A page that draws gives its ticket to itself, asked for its head alone
