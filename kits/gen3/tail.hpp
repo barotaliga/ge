@@ -16,6 +16,7 @@
 // ge:test tests/gen3_tail_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -33,10 +34,13 @@ inline constexpr uint8_t kTailOwnVoice = 2;  // in a recording: what its maker s
 // One part added to `parts`, which is kept without the mark until a message takes it.
 inline void tail_put(std::vector<uint8_t>& parts, uint8_t kind, std::span<const uint8_t> bytes) {
   if (bytes.size() > 0xffff) return;
-  parts.push_back(kind);
-  parts.push_back(uint8_t(bytes.size() & 255));
-  parts.push_back(uint8_t(bytes.size() >> 8));
-  parts.insert(parts.end(), bytes.begin(), bytes.end());
+  const size_t at = parts.size();
+  parts.resize(at + kTailPartHead + bytes.size());
+  const std::span<uint8_t> part = std::span(parts).subspan(at);
+  part[0] = kind;
+  part[1] = uint8_t(bytes.size() & 255);
+  part[2] = uint8_t(bytes.size() >> 8);
+  std::copy(bytes.begin(), bytes.end(), part.begin() + kTailPartHead);
 }
 
 // Each part of `parts` handed to `take(kind, bytes)`; false, with the rest left, at one cut short.
@@ -65,12 +69,13 @@ inline std::span<const uint8_t> tail_bytes(std::span<const uint8_t> message, siz
 // `parts` put behind a message of `size` bytes in `room`, and let go. The message's new size; the
 // old one when there are none or they do not fit.
 inline size_t tail_close(std::span<uint8_t> room, size_t size, std::vector<uint8_t>& parts) {
-  const size_t grown = size + sizeof kTailMark + parts.size();
-  if (!parts.empty() && grown <= room.size()) {
-    size_t at = size;
-    for (const uint8_t b : kTailMark) room[at++] = b;
-    for (const uint8_t b : parts) room[at++] = b;
-    size = grown;
+  const size_t left = room.size() - std::min(size, room.size());
+  const size_t adds = sizeof kTailMark + parts.size();
+  if (!parts.empty() && adds <= left) {
+    const std::span<uint8_t> tail = room.last(left);
+    std::ranges::copy(kTailMark, tail.begin());
+    std::ranges::copy(parts, tail.begin() + sizeof kTailMark);
+    size += adds;
   }
   parts.clear();
   return size;
