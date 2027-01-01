@@ -394,12 +394,20 @@ std::vector<std::string> server_words(const Ctx& ctx, const std::vector<std::str
   return out;
 }
 
-// A series' game named in the server's own words (`+set <flag> <game>`) is the game asked about.
-void take_game(Ctx& ctx, const std::vector<std::string>& args) {
+// A flag of the game's own (which game of a series, where its files are) set in the server's own
+// words (`+set <flag> <value>`) counts as given to this command: the folders are worked out with
+// it, and never written over what the player said.
+void take_own_flags(Ctx& ctx, const std::vector<std::string>& args) {
+  const auto known = [&](const std::string& name) {
+    return std::ranges::any_of(
+               ctx.spec.flags,
+               [&](const Flag& f) { return f.value[0] != '\0' && name == f.name; }) ||
+           std::ranges::any_of(ctx.spec.game_words,
+                               [&](const GameWord& g) { return name == g.flag; });
+  };
   for (size_t i = 0; i + 2 < args.size(); i++)
-    for (const GameWord& g : ctx.spec.game_words)
-      if (args[i] == "+set" && args[i + 1] == g.flag && !ctx.has(g.flag))
-        ctx.flags[g.flag] = args[i + 2];
+    if (args[i] == "+set" && known(args[i + 1]) && !ctx.has(args[i + 1]))
+      ctx.flags[args[i + 1]] = args[i + 2];
 }
 
 // Whether the service's program stays up, and a server answers: waited for. `pid` as it runs.
@@ -499,7 +507,7 @@ int cmd_service_add(Ctx& ctx) {
                   server ? "keep it in the server's own cfg (" + cli(ctx) +
                                " server set <setting> <value>) and leave it out here"
                          : "keep it in the file of settings the program reads, or leave it out");
-  take_game(ctx, args);
+  take_own_flags(ctx, args);
   if (!need_places(ctx)) return 1;
   const fs::path state = fs::absolute(ctx.places.state);
   s.folder = ctx.has("folder") ? fs::absolute(ctx.flag("folder")).lexically_normal().string()
