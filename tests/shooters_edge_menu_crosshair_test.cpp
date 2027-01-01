@@ -136,7 +136,7 @@ TEST(a_crosshairs_code_copied_in_one_game_is_the_same_crosshair_in_the_next) {
   const sm::MenuTable* const games[] = {&sm::q1_menu(), &sm::q2_menu(), &sm::q3_menu()};
   std::string clip;
   std::vector<uint8_t> palette(768, 0);
-  palette[5 * 3] = 255, palette[5 * 3 + 1] = 128;  // colour 5 is orange in the first game alone
+  palette[15] = 255, palette[16] = 128;  // colour 5 is orange in the first game alone
   auto from = std::make_unique<Window>(*games[0], clip, palette);
   ge::console::Cvars& cv = from->con.cvars();
   for (const auto& [name, value] : {std::pair{"r_crosshair", "2"},
