@@ -202,6 +202,12 @@ Rect fit_uv(const Image& img, float box_w, float box_h, Fit fit, float focus_x, 
   return {x, y, w, h};
 }
 
+Rect contain_rect(float aspect, Rect box) {
+  if (aspect <= 0 || box.w <= 0 || box.h <= 0) return box;
+  const float h = std::min(box.h, box.w / aspect), w = h * aspect;
+  return {box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h};
+}
+
 Rect contain_rect(const Image& img, Rect box) {
   if (img.empty() || box.w <= 0 || box.h <= 0) return box;
   const float s =

@@ -432,10 +432,11 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
     more_mark(dl, moved(L.more_below), false, fade(st.text), fade(st.shadow));
 
   // The focused item's picture, framed, in its place.
-  if (focused != nullptr && focused->picture != nullptr && !focused->picture->empty() &&
-      L.preview.w > 8 && L.preview.h > 8) {
-    const Image& img = *focused->picture;
-    const Rect r = contain_rect(img, L.preview);
+  const bool kept = focused != nullptr && focused->picture != nullptr && !focused->picture->empty();
+  const bool live = focused != nullptr && !kept && focused->paints && focused->paints_aspect > 0;
+  if ((kept || live) && L.preview.w > 8 && L.preview.h > 8) {
+    const Rect r = kept ? contain_rect(*focused->picture, L.preview)
+                        : contain_rect(focused->paints_aspect, L.preview);
     Box shadow;
     shadow.rect = {r.x, r.y + 6 * s, r.w, r.h};
     shadow.radius = st.radius * s;
@@ -445,9 +446,14 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
     Box pic;
     pic.rect = r;
     pic.radius = st.radius * s;
-    pic.fill = solid(fade(Color{1, 1, 1, 1}));
-    pic.image = &img;
-    pic.uv = {0, 0, float(img.width), float(img.height)};
+    if (kept) {
+      pic.fill = solid(fade(Color{1, 1, 1, 1}));
+      pic.image = focused->picture;
+      pic.uv = {0, 0, float(pic.image->width), float(pic.image->height)};
+    } else {  // drawn by the item, then framed
+      focused->paints(dl, r, fade(Color{1, 1, 1, 1}).a);
+      pic.fill = solid({0, 0, 0, 0});
+    }
     pic.border = std::max(1.0f, 2 * s);
     pic.border_color = fade(st.slab_border);
     dl.box(pic);

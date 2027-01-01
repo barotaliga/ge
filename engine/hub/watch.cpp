@@ -195,7 +195,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
   h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list + "]" +
-       own_files_words(site, spec, args, content) + "};</script>" + page_settings_script() +
+       own_files_words(site, spec, args, content) + "};</script>" + page_settings_script(spec) +
        (site.free() ? "" : finer_script(spec));
   // A viewer that stops (the game's own abort, an error it did not catch) leaves its last line
   // standing, as if it were still at it: say that it stopped, at what, and what it said last.

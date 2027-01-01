@@ -164,6 +164,16 @@ bool read_snapshot(ServerStream<Records>& s, BitReader& r, int32_t sequence, Mes
   return true;
 }
 
+// What our server puts behind the end; anything else there is a stock message's padding.
+inline void read_watched(BitReader r, MessageNews& news) {
+  if (r.run_out() || r.read_byte() != kSvcWatched) return;
+  const int size = r.read_short();
+  if (r.damaged || size <= 0 || size_t(size) > r.in.size()) return;
+  news.watched.resize(size_t(size));
+  r.read_data(news.watched);
+  if (r.damaged || r.bit > r.in.size() * 8) news.watched.clear();
+}
+
 }  // namespace server_message_detail
 
 template <class Records>
@@ -177,7 +187,10 @@ bool read_server_message(ServerStream<Records>& stream, int32_t sequence,
     const int op = r.run_out() ? -1 : r.read_byte();
     if (op < 0) return fail(error, "a server message has no end: it was cut short");
     news.unchanged_sends = r.unchanged_sends;
-    if (op == kSvcEnd) return true;
+    if (op == kSvcEnd) {
+      read_watched(r, news);
+      return true;
+    }
     switch (op) {
       case kSvcNop:
         break;
