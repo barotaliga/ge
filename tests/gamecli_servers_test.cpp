@@ -107,6 +107,12 @@ struct StandIn {
   }
 };
 
+bool no_beta = false;  // Beta's files are not added
+
+// Nobody answers there.
+constexpr gn::ShippedServer kShipped[] = {{"first", "127.0.0.1:1", "b"},
+                                          {"second", "127.0.0.1:2", "b"}};
+
 bool is_b(const gc::Ctx& ctx) { return ctx.flag("base") == "b"; }
 
 gc::Spec series() {
@@ -127,14 +133,17 @@ gc::Spec series() {
     return a;
   };
   s.locate = [](const gc::Ctx& ctx, gc::Places& p, std::string& error) {
-    if (is_b(ctx) && std::getenv("GE_TEST_NO_BETA") != nullptr) {
+    if (is_b(ctx) && no_beta) {
       error = "Beta's files are not here";
       return false;
     }
     p.game = is_b(ctx) ? "Beta" : "Alpha";
     return true;
   };
+  s.masters.shipped = kShipped;
   s.browser_game = [](const gc::Ctx& ctx, ge::serverlist::BrowserGame& g) {
+    g.shipped = {};  // as the page of a game the player has not added yet
+    g.servers_folder.clear();
     if (is_b(ctx))
       g.filters = {{"FRIENDLY FIRE", "", "ff", {{1, "NO FRIENDLY FIRE", "1", false}}, 0, "0"}};
     g.has_map = [](const std::string& map) { return map != "far"; };
@@ -306,6 +315,17 @@ TEST(a_search_that_reached_no_list_says_so) {
       cli.json({"servers", "find", "--game=alpha", "--master=127.0.0.1:1", "--wait=0.3"});
   CHECK(j.at("result.lists").number == 1 && j.at("result.lists_answered").number == 0);
   CHECK(has(j.at("summary").text, "none of the 1 server lists answered"));
+}
+
+// A new player: no settings, no servers folder, the game's files not added.
+TEST(a_first_search_asks_the_lists_the_game_ships) {
+  const Cli cli("ge_gamecli_first");
+  ge::test::clear_dir(cli.root);
+  no_beta = true;
+  const ge::core::FlatJson j = cli.json({"servers", "find", "--game=beta", "--wait=0.3"});
+  no_beta = false;
+  CHECK(j.at("result.masters").number == 2 && j.at("result.lists").number == 2);
+  CHECK(!has(j.at("next").text, "no master is asked"));
 }
 
 TEST(the_filters_are_listed_with_each_games_own) {
