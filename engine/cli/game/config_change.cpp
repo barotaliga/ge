@@ -16,9 +16,11 @@
 #include "cli/game/commands.hpp"
 #include "cli/game/config_ask.hpp"
 #include "cli/game/player_config.hpp"
+#include "cli/game/sides.hpp"
 #include "console/cfg.hpp"
 #include "console/cfg_edit.hpp"
 #include "core/json_write.hpp"
+#include "core/replace_file.hpp"
 #include "core/safe_path.hpp"
 
 namespace ge::gamecli {
@@ -67,15 +69,22 @@ int change_line(Ctx& ctx, Player& p, Says says, With with, const std::string& wh
     if (const int rc = write_config(ctx, file.path, text, instead, backup); rc != 0) return rc;
   std::string next;
   std::string autoexec;
-  if (!ctx.has("file") && read_text(p.dir / con::kAutoexecFile, autoexec) && says(autoexec))
+  if (ctx.side == Side::client && !ctx.has("file") &&
+      read_text(p.dir / con::kAutoexecFile, autoexec) && says(autoexec))
     next = "autoexec.cfg says it too and wins at the start: change it there (--file=autoexec)";
   return answer(ctx,
                 json_obj({{"file", json_str(file.path.string())},
                           {"changed", core::json_bool(text != file.text)},
                           {"backup", json_str(backup)}}),
                 what + " in " + file.path.string(),
-                text == file.text ? "it said so already" : "the game reads it at its next start",
-                next);
+                text == file.text ? "it said so already" : side_takes(ctx, ""), next);
+}
+
+// How a server or the hub is started on a config of its own.
+std::string start_with(const Ctx& ctx, const fs::path& file) {
+  return ctx.side == Side::hub
+             ? "start the hub with --cfg=" + file.string()
+             : cli(ctx) + " host --dedicated --cfg=" + file.string() + " starts a server on it";
 }
 
 // The configs the game keeps, each backed up; an exit code when one could not be.
@@ -89,6 +98,23 @@ int keep_all(Ctx& ctx, const Player& p, std::vector<std::string>& ids) {
     ids.push_back(id);
   }
   return 0;
+}
+
+// A server's or the hub's settings as they stand, those off their default, in a config `file`.
+int save_side(Ctx& ctx, const fs::path& file, const std::string& backup) {
+  Player p;
+  if (!load_player(ctx, p)) return 1;
+  std::string text;
+  for (const con::Cvar* v : p.console->cvars().sorted())
+    if (!v->is_default() && (v->flags & con::kReadOnly) == 0 &&
+        (ctx.side == Side::hub || (v->flags & con::kServer) != 0))
+      text += v->name + " \"" + v->value + "\"\n";
+  std::error_code ec;
+  fs::create_directories(file.parent_path(), ec);
+  if (!core::replace_file(file, text))
+    return refuse(ctx, 1, file.string() + " cannot be written", "check the folder's permissions");
+  return answer(ctx, json_obj({{"file", json_str(file.string())}, {"backup", json_str(backup)}}),
+                "the settings are saved as " + file.string(), "", start_with(ctx, file));
 }
 
 }  // namespace
@@ -105,6 +131,7 @@ int cmd_config_save(Ctx& ctx) {
     return refuse(ctx, 2, "'" + name + "' is a path, not a name", cli(ctx) + " config save duel");
   const fs::path there = find_config(ctx, p, name);
   if (file == con::kConfigFile || file == con::kAutoexecFile ||
+      (ctx.side != Side::client && p.files[p.written].path.filename() == fs::path(file)) ||
       (!there.empty() && kept_by_the_game(ctx, there)))
     return refuse(ctx, 2, file + " is read at every start; a saved config takes a name of its own",
                   cli(ctx) + " config save duel");
@@ -116,6 +143,7 @@ int cmd_config_save(Ctx& ctx) {
     if (!keep_backup(ctx, there, backup, error))
       return refuse(ctx, 1, error + ", so nothing was changed", "check the folder's permissions");
   }
+  if (ctx.side != Side::client) return save_side(ctx, config_to_write(ctx, p, name), backup);
   Asked a;
   if (const int rc = ask_game(ctx, {"cfg_save " + quoted(name)}, true, a); rc != 0) return rc;
   const fs::path written = find_config(ctx, p, name);
@@ -134,6 +162,12 @@ int cmd_config_use(Ctx& ctx) {
   const std::string& name = ctx.words[0];
   Player p;
   if (!load_player(ctx, p, false)) return 1;
+  if (ctx.side != Side::client) {
+    const fs::path file = find_config(ctx, p, name);
+    return refuse(ctx, 1, std::string(side_reader(ctx)) + " is told its config where it is started",
+                  file.empty() ? cli(ctx) + " config list" + side_flag(ctx) + " names them"
+                               : start_with(ctx, file));
+  }
   if (const int rc = refuse_while_running(ctx, p.files[p.written].path,
                                           "type `cfg_load " + name + "` in its console");
       rc != 0)
@@ -155,6 +189,8 @@ int cmd_config_use(Ctx& ctx) {
 
 int cmd_config_bind(Ctx& ctx) {
   const bool remove = ctx.has("remove");
+  if (ctx.side != Side::client)
+    return refuse(ctx, 2, "only the player's own game has keys", "leave --side out");
   if (ctx.words.empty() || ctx.words.size() > 2 || (remove && ctx.words.size() != 1))
     return refuse(ctx, 2, "config bind takes a key and the command it runs (quoted)",
                   cli(ctx) + " config bind mouse2 \"+jump\"");

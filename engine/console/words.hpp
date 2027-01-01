@@ -31,7 +31,7 @@
 //   mono, square: that charset        any one of these, the same meaning for each
 //   "": none                          the empty value
 //   N: ...                            any number
-//   TEXT: ...                         any text
+//   TEXT: ...                         any text; NAME, FILE: the same, saying what it is
 //   N S T: ...                        several words, each a pattern (a number each here)
 // A value FITS (`value_fits`) when one entry's pattern matches it, word for word; a setting with
 // no values fits anything, and one whose default is empty (unset: its owner's own default

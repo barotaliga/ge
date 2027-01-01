@@ -399,6 +399,7 @@ FrameEnd main_frame(MainRun& r) {
           {.frame_s = frame_s,
            .in_level = world != nullptr && (listen.map || remote.active) && !bench.active &&
                        !cl::busy(loader),
+           .screen_changing = ge::platform::screen_settling(win, ge::platform::now_ns()),
            .fire = cl::fire_held(r.early.controls),
            .focused = focused,
            .mouse_held = mouse.held,

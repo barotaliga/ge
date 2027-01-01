@@ -63,14 +63,17 @@ Text by default, a few lines; with `--json`, one object:
 Exit codes: 0 done, 1 refused (the error says why, `next` the step), 2 a usage error (an unknown
 command or flag is refused, never ignored). `help --json` is the catalog. `skill` prints a
 `SKILL.md` generated from the same rows (the loop, every command, the rules an agent keeps): a
-player's agent gets it with the others by `install-skills`.
+player's agent gets it as a topic of the skill `install-skills` writes.
 
-## The player's skills
+## The player's skill
 
 `secli install-skills` writes what an agent needs to know of the game where agents look for it, with nothing
-but the built programs: the CLI's own skill, `movie` (films), `player-config`
-(settings, keys and configs: § The player's configs) and `move-scripts` (moves from a text file).
-Words name the ones wanted.
+but the built programs. It is ONE skill with topics in it, so an agent loads only what the request needs:
+
+| File | |
+| --- | --- |
+| `shooters-edge/SKILL.md` | the index: what the skill is for, each topic's file and when to read it, the rules that always hold, where the programs are |
+| `shooters-edge/topics/<name>.md` | one topic: films (`movie`), moves from a text file (`move-scripts`), settings, keys and configs (`player-config`: § The player's configs), every command of this CLI (`secli`), and the others as they land |
 
 | Where | |
 | --- | --- |
@@ -78,14 +81,34 @@ Words name the ones wanted.
 | `--path=<dir>` | the same two in that folder |
 | `--global` | the same two in the home folder, for every folder |
 
-Run again after an update of the game it brings them up to date. Each file's last line carries its hash, so a
-skill the player changed, or their own by the same name, stays and is named until `--force`. `--dry-run` says
-what would be written.
+Run again after an update of the game it brings the files up to date and takes away older ones of ours (a topic
+that is no more; `movie` and `move-scripts` as skills of their own). Each file's last line carries its hash, so
+one the player changed, or their own by the same name, stays and is named until `--force`. `--dry-run` says
+what would be done.
 
-**To add one** (`engine/cli/game/skills.cpp`): a consumer skill that needs only the built programs, which it names
-`<game's CLI>` and `<game's program>`; an embed line in `engine/cli/game/module.cmake`; a row in `kGuides`, and
-its name in `tests/gamecli_skills_test.cpp`, which fails one that points into the engine's tree. A guide the
-engine already carries (`movie`) needs the row alone.
+**To add a topic** write one markdown file; nothing lists it. Its front matter makes it a topic:
+
+```
+---
+name: hosting                        the installed file's name: topics/hosting.md
+topic: "host a game or a server"     what a player asks for, at most 90 characters: in the description and the index
+description: "Use when ..."          its first sentence is when to read it: the index's third column
+---
+
+# Hosting
+```
+
+- The engine's: `consumer-skills/<name>/SKILL.md` (a game repo gets it from `ge skills sync` too). It names the
+  programs `<game's CLI>` and `<game's program>`.
+- The game's own: anywhere under `games/<game>/cli/`, embedded by `ge_embed_topics(<target> <function> <glob>)`
+  (`cmake/EmbedTopics.cmake`) and handed in as `Spec::topics`.
+- A long topic is more files: the further ones have `part-of: hosting` in place of `topic:`, and the main one
+  names each (`hosting-tv.md`) where it is needed.
+- It needs only the built programs: no `docs/` page, no `ge` command.
+
+`gamecli::skill_faults(spec)` says what is wrong with them (one missing from the index, a part nothing names, no
+front matter, words of the source tree). `tests/gamecli_skills_test.cpp` holds the engine's to it; a game with
+topics of its own holds its `Spec` to it in a test.
 
 ## Finding games on a disk
 
@@ -192,6 +215,19 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
 | `config bind`, `config alias`, `settings set`, `settings reset` | one line changed; `--file=<config>` in that config |
 | `config backups`, `config restore <id>` | every config as it was before each change |
 
+- **Whose settings, and which game's** (`sides.hpp`). Every `settings` and `config` command takes
+  `--side=<client|server|tv|proxy|hub|forward>` and `--game=<name>`. The player's is the default, so one who doesn't
+  host sees no server's settings; a search says how many more the other sides have. `server` reads `server.cfg` and,
+  with `--port`, `servers/<port>.cfg` by the server's own code and order, `hub` the `hub.cfg` by the hub's; both are
+  listed, shown, traced, tried, saved and changed as a player's config is. The TV, the proxy and the forwarder keep
+  no config: their command line's words are found and listed (`Spec::programs`). `settings search` takes
+  `--side=all` and `--game=all`; a setting two sides or two games have names both. `server settings`, `server set`,
+  `server check` and `server format` are the server's side of the same. A word that names one of
+  the games picks it; where the game has a `--game` of its own (a mod's folder), any other word is that.
+- **One game or all.** Where games share a config a plain set reaches them all, and says so; `--one-game` writes
+  the picked game's own value (`<scope>:<name>`). `settings set` and `server set` take several pairs, all or none.
+- **Passwords are never printed** (`secret_name`): an answer says `(set)`. A new server.cfg or hub.cfg, one given a
+  password, and every backup are their owner's alone to read.
 - **The game answers, not a copy of its rules** (`config_ask.hpp`). The CLI starts the window by
   `Spec::report_words`: no window shown, the whole start the player's own start makes, then the lines of a file
   (`console::answer_lines`) and its end, with nothing saved. The lines are `cfg_report "<file>"` (every value with
@@ -204,7 +240,8 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
   newest 200), then one line is replaced: comments, keys and lines the CLI does not know stay. A config the
   game writes itself when it quits is refused while it runs, which the window tells by the lock it holds on
   `Places::running` (`engine/core/running_mark.hpp`); `--while-running` writes anyway.
-- **What a game hands in**: `report_words`, `Places::configs` (the folders `cfg_load <name>` reads, the first the one
+- **What a game hands in**: `server_game_of`, `hub` (its `HubSpec`; `Places::hub_cfg` when its hub.cfg has a place),
+  `programs` and `game_words` for the sides and games; `report_words`, `Places::configs` (the folders `cfg_load <name>` reads, the first the one
   `cfg_save <name>` writes), `Places::running` with a `RunningMark` in its window, and `Console::set_idle_note`
   (a mode of its own that overrides a setting).
 
@@ -222,7 +259,7 @@ forwarders to go through, nearest first, with the chain the game's route setting
 `masters` lists those the game ships and the files of that folder (docs/networking.md § Masters every
 program shares),
 `masters add <host:port>` keeps one for the game, its servers and the hub (`--type`, `--game`,
-`--name`; `--announce` lists the servers you run there) and `masters remove <name>` takes it out,
+`--name`; `--dry-run` only says what it would keep; `--announce` lists the servers you run there) and `masters remove <name>` takes it out,
 or switches it off when the game ships it (`masters add` with its address puts it back).
 
 The rendezvous's list is read beside them when the game lists there (`ServerQuery::listing`): the
@@ -269,6 +306,41 @@ what `join --reach` takes, and the answer's next step names the join for the fir
   before the `+connect`, as JOIN A GAME does.
 - `--dry-run` says what would start and starts nothing. A password asked of a host is never
   printed back.
+
+## A service
+
+`service add <name> -- <program> [<its arguments>...]` has the system keep one of the game's programs
+running: started at once, again when it fails, and after a reboot. The program is named without its
+folder and stands beside the CLI: a dedicated server, a TV, a proxy, a forwarder, a hub; never the
+window, never another program (`engine/cli/game/service.cpp`).
+
+```
+<cli> service add friday --dry-run -- <server> --port=27500     # shows all of it, writes nothing
+<cli> service add friday -- <server> --port=27500
+<cli> service list        # and show, start, stop, restart <name>
+<cli> service remove friday
+```
+
+| System | What is written | Starts |
+| --- | --- | --- |
+| Linux | `~/.config/systemd/user/<cli>-<name>.service` | with the machine once `loginctl enable-linger` was run (the answer says when it was not), otherwise at the log in |
+| macOS | `~/Library/LaunchAgents/<cli>-<name>.plist` | at the log in |
+| Windows | a task `<cli>-<name>` of the Task Scheduler, running `<cli> service run <name>`, which keeps the program up | at the log in |
+
+- **As the user, never as an administrator.** Root is refused: the program would run as root.
+  `--system` is for a start before anyone logs in: the CLI writes the file to its state folder and
+  answers with the `sudo` commands (on Windows, those for an administrator's prompt) that put it in
+  place; the program still runs as the user.
+- **No password in it.** A word that sets one is refused, since the file and the list of programs
+  are read by others. A server's goes in its own cfg (`server set`), a hub's in its settings file.
+- **Where it runs.** In a folder of its own, `<state>/services/<name>/`, or `--folder`: a program that
+  reads a cfg from its folder reads it there. Files named in its arguments are made whole paths.
+- **A server** gets what `host --dedicated` gives one, unless the words say otherwise, and
+  `host list` and `host send` know it. `host stop` leaves it to `service stop`.
+- **A failed start leaves nothing:** a program that ends within its first seconds is taken out
+  again, and the answer holds the end of its log. A port another program holds is refused first.
+- **`remove`** takes out the system's file, the record and the empty folder. The log stays, and so
+  does a folder with files in it.
 
 ## A hub's links
 

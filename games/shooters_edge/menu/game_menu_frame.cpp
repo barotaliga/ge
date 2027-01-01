@@ -7,6 +7,7 @@
 // ge:skill ui console enhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/menu/brightness_row.hpp"
 #include "shooters_edge/menu/classic_pages.hpp"
 #include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/menu/figures.hpp"
@@ -290,6 +291,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   modern_.refresh(main_, host.console);
   read_settings(main_, host);
   crosshair_page_.dress(main_, host);
+  dress_brightness(main_, host);
   update_figure(in, host, dt);
   if (host.console != nullptr) {
     server_page_.after(main_, page_before, item_before, *host.console);
@@ -400,9 +402,13 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   art_.size = options_.size(/*whole_pixels=*/true);
   if (!art_.modern) art_.size.scale = 1;  // the game's own menu stays as large as it was made
   draw_page(list, width, height, t);
-  if (open_ && !own_screen_ && !theirs_ && !in_gallery_ && !in_servers_ && !in_demos_ && !in_games_)
+  if (open_ && !own_screen_ && !theirs_ && !in_gallery_ && !in_servers_ && !in_demos_ &&
+      !in_games_) {
     draw_crosshair_preview(list, main_, hits_, crosshair_, crosshair_page_.colours(), width,
                            height);
+    if (own() || classic() || roll_page())
+      draw_brightness_picture(list, main_, hits_, width, height);
+  }
   if (!theirs_ && draws_pointer() && pointer_x_ >= 0)
     look_up()->pointer(look_art(), list, pointer_x_, pointer_y_, own_frame(width, height, t));
 }
