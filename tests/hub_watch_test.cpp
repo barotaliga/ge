@@ -347,6 +347,8 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   CHECK(has(a.body, "/viewer/test_game_play.js") && has(a.body, "p&lt;0&gt;"));
   const std::string front = servers_page(p, spec(), "", 0);
   CHECK(has(front, "href=\"/join/" + to_string(server) + "\">Play here"));
+  // A hub without the page's player has nothing to play with: no card offers it.
+  CHECK(!has(servers_page(p, spec(), "", 0, nullptr, false, "", false), "Play here"));
   CHECK(!has(front, "href=\"/join/" + to_string(p.nodes[2].address) + "\""));
   CHECK(watch_answer(p, spec(), "/join/10.0.0.9:30000", 0, site, a) && a.code == 404);
   CHECK(watch_answer(p, spec(), "/join/nowhere", 0, site, a) && a.code == 404);

@@ -47,6 +47,7 @@
 #include "quakec/localized.hpp"
 #include "quakec/native.hpp"
 #include "shooter/client.hpp"
+#include "shooters_edge/games/q1/server/hits_dealt.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 
@@ -167,7 +168,9 @@ struct QcServer : RulesCommon {
     int scale = -1;            // its size (DP_ENT_SCALE): 0 unset
     int colormod = -1;         // its tint, a vector (DP_ENT_COLORMOD): '0 0 0' unset
     int attack_finished = -1;  // the refire's end (the rocket jump helper waits for it)
+    int hit_dealt = -1;        // what a player's blows took this frame (hits_dealt.hpp)
   } world_fields;
+  HitsDealt hits;                      // the same, read off a program that keeps no such field
   std::vector<sh::Packet> rj_packets;  // a frame's packets as the rocket jump helper left them
 
   // A version 38 map's brushes, which its models are traced through on these rules (classic
@@ -186,7 +189,6 @@ struct QcServer : RulesCommon {
   int next_userid = 1;
 
   bool loading = false;  // spawn functions running: precache and the signon allowed
-  bool changelevel_queued = false;
   bool tracing = false;
 };
 

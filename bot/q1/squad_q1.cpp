@@ -48,8 +48,14 @@ class QwSquadClient final : public SquadClient {
   std::string name_of(int i) const override {
     return present(i) ? info_get(c.userinfos[i], "name") : std::string();
   }
+  // In a free for all each is a side of his own, whatever team names the players' infos carry.
+  bool free_for_all() const {
+    return std::atoi(info_get(c.serverinfo, "deathmatch").c_str()) != 0 &&
+           std::atoi(info_get(c.serverinfo, "teamplay").c_str()) == 0;
+  }
   std::string team_of(int i) const override {
-    return present(i) ? info_get(c.userinfos[i], "team") : std::string();
+    if (!present(i)) return {};
+    return free_for_all() ? name_of(i) : info_get(c.userinfos[i], "team");
   }
   bool spectator(int i) const override {
     return present(i) && !info_get(c.userinfos[i], "*spectator").empty();
@@ -97,6 +103,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   cc.team = j.team;
   cc.topcolor = cc.bottomcolor = j.colour;
   cc.extra_info.emplace_back(ge::classic::protocol::kInfoBotKey, "1");
+  if (!j.password.empty()) cc.extra_info.emplace_back("password", j.password);
   cc.qport = j.qport;
   cc.seed = j.seed;
   cc.files = {"skins/base.pcx"};  // a bot needs no skin: never wait on its download
@@ -123,6 +130,7 @@ const SquadGame kQ1{
     .book = &book,
     .start_class = "info_player_deathmatch",
     .coop_nav = &coop_nav,
+    .leave = "drop",
     .nav_move = nullptr,
     .content = "q1",
     .join = &join,

@@ -86,6 +86,10 @@ struct MessageSink {
   int64_t events_total = 0;
 };
 
+// What a player's blows took this frame, told to him alone (`to` his bit, values[0] the points): a
+// `point_effect` by this name, for his hit marker.
+inline constexpr std::string_view kHitDealt = "te_damage_dealt";
+
 // Empties the unreliable broadcast and the events (the reliable streams and the signon stay).
 void clear_frame(MessageSink& m);
 

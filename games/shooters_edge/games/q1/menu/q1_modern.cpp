@@ -34,7 +34,9 @@ constexpr Control kKeys[] = {
     {"weapon 6", "Grenade Launcher", "Weapons"}, {"weapon 7", "Rocket Launcher", "Weapons"},
     {"weapon 8", "Thunderbolt", "Weapons"},
 };
-constexpr ModernParts kParts{.rows = kRows, .keep = kKeep, .keys = kKeys};
+// Nobody crouches in Quake: that key swims down, while it is held.
+constexpr std::string_view kWithout[] = {"mouse/cl_crouch_toggle"};
+constexpr ModernParts kParts{.rows = kRows, .without = kWithout, .keep = kKeep, .keys = kKeys};
 
 }  // namespace
 

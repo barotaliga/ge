@@ -1,7 +1,7 @@
 ---
 title: Tests of .qwz pack their own recordings against an invented Qizmo; a real one is never in the tree
 date: 2027-01-01
-scope: games/shooters_edge/games/q1/net/qwz, games/shooters_edge/games/q1/net/qizmo_files
+scope: games/shooters_edge/games/q1/net/qwz.hpp, games/shooters_edge/games/q1/net/qizmo_files.hpp
 concepts: [qwz, qizmo, packed-demo, test-encoder, is-qwz]
 ---
 

@@ -111,6 +111,15 @@ bool flag(const std::string& a, const char* name, std::string& out) {
   return true;
 }
 
+// The first line of `path` (a password kept where its owner alone reads it, not in a command line
+// everyone on the machine sees); false when there is none.
+bool first_line(const std::string& path, std::string& out) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f || !std::getline(f, out)) return false;
+  if (!out.empty() && out.back() == '\r') out.pop_back();
+  return !out.empty();
+}
+
 #ifndef SE_HOP
 #error "SE_HOP names the binary: 1 sefwd, 2 seproxy, 3 setv (games/shooters_edge/CMakeLists.txt)"
 #endif
@@ -207,6 +216,10 @@ void usage() {
         "      (default: the player's own); --cfg-trace: says what is in it, and stops\n");
   if (kHop == Hop::tv)
     std::printf(
+        "--password-file=<file>, --server-password-file=<file>: either password read from a "
+        "file's\n"
+        "  first line, in place of --password= and --server-password=, which everyone on the\n"
+        "  machine can see.\n"
         "--delay=<s> is what this node adds. Without it viewers are 45 s behind a live server,\n"
         "  and as far behind as the source where it is held back already (our server's TV port,\n"
         "  its sv_tvdelay; a relay's --stream).\n");
@@ -510,6 +523,14 @@ int run(int argc, char** argv) {
       o.server_password = v;
     } else if (flag(a, "password", v)) {
       o.password = v;
+    } else if (kHop == Hop::tv && flag(a, "server-password-file", v)) {
+      if (!first_line(v, o.server_password))
+        return fail("--server-password-file=" + v + " holds no password",
+                    "a file whose first line is the password");
+    } else if (kHop == Hop::tv && flag(a, "password-file", v)) {
+      if (!first_line(v, o.password))
+        return fail("--password-file=" + v + " holds no password",
+                    "a file whose first line is the password");
     } else if (flag(a, "delay", v)) {
       o.delay = std::atof(v.c_str());
       if (o.delay < 0) return fail("--delay=" + v + " is no delay", "--delay=<seconds, 0 or more>");

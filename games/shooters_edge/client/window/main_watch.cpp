@@ -8,6 +8,7 @@
 // ge:summary stepped, drawn and presented
 // ge:keywords watch-frame demo-frame timedemo joined-game frame-loop main-stages
 // ge:skill shooter
+#include "shooters_edge/client/chat/voices_heard.hpp"
 #include "shooters_edge/client/window/main_internal.hpp"
 
 #include <algorithm>
@@ -459,7 +460,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     std::vector<std::string> lines;
     std::vector<cl::HeardLine> kinds;  // which are chat (cl_chat_notify, scr_chathud) or quiet
     cl::DemoHeard joined_heard;        // a game joined: what its frames read carried (remote_step)
-    if (drawn_remote) joined_heard = {ds.started, ds.stopped, ds.voice, ds.prints, ds.centre};
+    if (drawn_remote) {  // the voices he wants to hear, and who is muted on the scoreboard
+      cl::drop_voices(remote.ignore, game_cvars.voice_from, remote.demo.state);
+      joined_heard = {ds.started, ds.stopped, ds.voice, ds.prints, ds.centre};
+    }
     cl::hear_fx(bench_fx, (drawn_remote ? joined_heard : bench.heard).started);  // r_shells
     if (hearing.frame(ds, drawn_remote ? joined_heard : bench.heard, static_cast<float>(wall),
                       lines, hud.centre, &kinds))
@@ -586,6 +590,13 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                    drawn_remote ? sn::remote_net(remote) : nullptr);
   cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art), pacing.times,
                          win.show_turtle, sn::remote_net_trouble(remote));
+  // The hit mark of the player whose eyes these are: afresh on a level, a jump or another player.
+  const int64_t hits_of = (int64_t{ds.levels} + playback.jumps) * 64 + ds.player;
+  r.late.hit_mark.frame(game_cvars.hit_marks, hits_of, ds.hits, cl::hit_heard(remix, ds.module), t,
+                        r.early.synth);
+  r.late.hit_mark.draw(overlay, game_cvars.hit_marks, hud,
+                       game_cvars.screen_2d.draw2d > 0 && !free_look.held && !ds.intermission, t, w,
+                       h);
   voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
   if (paced) {                // a demo watched or a game joined: the menu and the console over it
     if (drawn_remote) cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
