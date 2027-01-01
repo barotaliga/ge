@@ -309,7 +309,7 @@ void Cvars::set_scope(std::string_view scope) {
   }
 }
 
-void Cvars::set_scope_names(std::vector<std::string> names) {
+void Cvars::set_scope_names(const std::vector<std::string>& names) {
   scope_names_.clear();
   for (const std::string& n : names)
     if (!n.empty()) scope_names_.push_back(lower(n));
@@ -326,7 +326,7 @@ bool Cvars::in_scope(std::string_view name) const {
 }
 
 std::string Cvars::scope_named(std::string_view name) const {
-  const std::string key = lower(name);
+  std::string key = lower(name);
   if (in_scope(key)) return scope_.empty() ? key : scope_;
   if (const auto at = known_scopes_.find(key); at != known_scopes_.end()) return at->second;
   for (const auto& [id, scope] : known_scopes_)

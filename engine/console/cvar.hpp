@@ -551,7 +551,7 @@ class Cvars {
   // THE NAMES A GAME GOES BY in a file's `scope` (console/scope.hpp): more of them for the one
   // loaded (its id, "q2", beside the scope "baseq2"; a server's own, which loads no game), and
   // the scope a name means for the others, so their values are kept for them.
-  void set_scope_names(std::vector<std::string> names);
+  void set_scope_names(const std::vector<std::string>& names);
   void know_scope(std::string_view name, std::string_view scope);
   bool in_scope(std::string_view name) const;  // the loaded game's, or `game`
   // The scope `name` means; "" when it is no name known here and some are.

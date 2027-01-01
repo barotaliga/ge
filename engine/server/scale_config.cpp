@@ -291,8 +291,10 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
   for (const std::string& id : scale_words(next.games)) {
     if (find(next, id) != nullptr) continue;
     if (!good_id(id))
-      return refuse(path + ": scale_games: '" + id +
-                    "' is not a game's name (small letters, digits and _)");
+      return refuse(std::string(path)
+                        .append(": scale_games: '")
+                        .append(id)
+                        .append("' is not a game's name (small letters, digits and _)"));
     std::string kind;
     ScaleGameSettings own;
     if (const ScaleGameSettings* base = kind_of(next, id, kind); base != nullptr) {

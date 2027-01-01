@@ -179,7 +179,7 @@ std::string put(std::string_view text, std::vector<Span> found, size_t below,
   for (size_t k = found.size(); k-- > 0;) {
     const Span& s = found[k];
     if (k == place) {
-      out.replace(s.from, s.to - s.from, s.scope.empty() ? *command : in_scope);
+      out.replace(s.from, s.to - s.from, s.scope.empty() && command ? *command : in_scope);
       continue;
     }
     if (s.alone) {

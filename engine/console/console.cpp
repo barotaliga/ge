@@ -340,7 +340,7 @@ std::string Console::scopes_settled(std::string_view text, const Origin& where) 
     }
   }
   return with_scopes_settled(text, [&](const ScopePart& p) {
-    const std::string command(text.substr(p.from, p.to - p.from));
+    std::string command(text.substr(p.from, p.to - p.from));
     if (p.names.empty()) return command;
     const std::vector<std::string> w = tokenize(command);
     const std::string verb = w.empty() ? std::string() : lower(w[0]);
