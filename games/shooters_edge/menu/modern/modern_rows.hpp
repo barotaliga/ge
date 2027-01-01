@@ -102,6 +102,13 @@ constexpr Entry percent(std::string_view page, std::string_view cvar, std::strin
   e.shows = 100;
   return e;
 }
+// A slider of a setting that falls as what it is called rises: 0 to 100 %, `max` at the left.
+constexpr Entry falling(std::string_view page, std::string_view cvar, std::string_view text,
+                        double min, double max, double step, std::string_view hint) {
+  Entry e = dial(page, cvar, text, min, max, step, hint);
+  e.reversed = true;
+  return e;
+}
 constexpr Entry typed(std::string_view page, std::string_view cvar, std::string_view text,
                       std::string_view hint) {
   return {.page = page,

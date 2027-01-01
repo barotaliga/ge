@@ -18,7 +18,8 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 | `script` (`script_blocks`, `script_words`) | The `.ges` read; every bad line named at once |
 | `stage` | What a game answers: figures, effects, ways, sounds, recordings |
 | `footage` | A recording's players, and a scene's clock over it (`Stretch`) |
-| `plan` | Every line put on the clock: tracks, shots, words, cues |
+| `plan`, `tracks` | Every line put on the clock: tracks, shots, words, cues |
+| `flights` | What is shot: bent, homing, thrown or out of a recording; the lively camera's swing |
 | `moment` | The film at one time, from the plan alone |
 | `look` | Config files, sifted and lent for a while |
 | `page` | Pages, titles in and out, transitions, at a time |

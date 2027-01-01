@@ -716,6 +716,20 @@ A game that makes finer files has one row more, the first: Upscaled graphics (§
 line of the config but the browser's own choice, and a page open in another tab follows it at once.
 A game with neither has no Settings page, and a button with no line is not shown.
 
+**Crosshair, quality and the classic look.** Shooter's Edge's rows (`hub/settings.cpp`) are kept few: the HUD,
+the crosshair (four of the ten every game shares; `r_crosshair` starts on 1, the dot), the picture's
+quality, the classic look and the mouse. Everything else (another crosshair, its colour and size, a
+crosshair's code, the field of view) comes with the visitor's own config, uploaded there. The classic look
+(`vid_classic`) draws each game as it first looked, its own crosshair with it: the page holds what
+the window holds (`client/window/page_look.hpp`), makes its world again when the switch moves, and
+downloads no finer files while it is on. The picture's quality (`r_quality`) is the window's own
+table, 0 to 10, from 9; 0 is classic graphics, and either setting turns them on, in whichever order
+a config says them. The sizes a page reads its pictures at stay the page's at every level. The two rows move each other, so
+the page never shows one against the other. All change the picture of a match already running in
+another tab. Where the crosshair stands is the page's to get right: a status bar lifts the view, and
+the shots' point with it, so the bar and the crosshair are laid out by the same rise
+(`client/tv/watched_player.hpp`).
+
 ## The pages' controls
 
 Every slider, checkbox and dropdown of the hub is drawn in the page's own look

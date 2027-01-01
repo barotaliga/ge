@@ -57,6 +57,7 @@ bool FinerLook::lay_out(const std::vector<uint8_t>& bytes) {
 }
 
 void FinerLook::first() {
+  if (plain_) point(false);
   if (!on_ || pack_.empty()) return;
   std::vector<uint8_t> pak;
   if (fetch_.kept(pack_, kept_, pak)) lay_out(pak);
@@ -83,7 +84,7 @@ void FinerLook::say_left() {
 bool FinerLook::step(double now_s) {
   bool again = false;
   say_left();
-  if (const bool wanted = ge::web::page_finer(); wanted != on_) {
+  if (const bool wanted = ge::web::page_finer() && !plain_; wanted != on_) {
     point(wanted);
     again = have_;
     owed_ = false;

@@ -71,6 +71,7 @@
 #include "shooters_edge/client/tv/tv_program.hpp"
 #include "shooters_edge/client/tv/tv_waiting_screen.hpp"
 #include "shooters_edge/client/tv/watched_player.hpp"
+#include "shooters_edge/client/window/page_look.hpp"
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/livemap/watch.hpp"
@@ -269,12 +270,17 @@ int main(int argc, char** argv) {
   if (w == 0 || h == 0) return fail("The picture has no room on this page.");
   surface.configure(*device, w, h);
 
+  cl::WatchedPlayer watched;            // his weapon and his bar (client/tv/watched_player.hpp)
+  cl::PageSettings set(watched.hud());  // his HUD and his lens, off the page's settings
+  set.run(ge::web::page_config());
+  cl::PageLook look(shooters_edge::web::page_look());  // or classic graphics
+  look.step(set, watched.hud(), watched.held());
   // What the hub upscaled of these packs, taken over once it is here (finer_look.hpp).
   shooters_edge::web::FinerLook finer(args, kept);
+  finer.plain(look.classic());
   finer.first();
-  const shooters_edge::look::Picture look = shooters_edge::web::page_look();
   cl::FxState fx_state;
-  fx_state.on = cl::fx_switches(look);
+  fx_state.on = cl::fx_switches(look.picture);
   cl::read_fx_palette(files, fx_state.palette);
   ge::particles::Book book;
   {
@@ -291,9 +297,6 @@ int main(int argc, char** argv) {
   cl::FxFrame fx;
   cl::FxScene scene;
   cl::OwnHandFire own_hand;
-  cl::WatchedPlayer watched;            // his weapon and his bar (client/tv/watched_player.hpp)
-  cl::PageSettings set(watched.hud());  // his HUD and his lens, off the page's settings
-  set.run(ge::web::page_config());
   // The match heard on the page (web/page_audio.hpp), as the window hears one played.
   ge::audio::Synth synth;
   cl::DemoHearing hearing(synth);
@@ -426,12 +429,15 @@ int main(int argc, char** argv) {
       demo_fx = {};
       std::vector<uint8_t> palette = std::move(fx_state.palette);
       fx_state = {};
-      fx_state.on = cl::fx_switches(look);
+      fx_state.on = cl::fx_switches(look.picture);
       fx_state.palette = std::move(palette);
       fx_state.book = &book;
     }
     if (!map) continue;
-    if (finer.step(now_ms / 1000.0)) {
+    const bool restyled = look.step(set, watched.hud(), watched.held());
+    finer.plain(look.classic());
+    playback.lerp_even = !look.classic();  // as first made: each move at the recording's own pace
+    if (finer.step(now_ms / 1000.0) || restyled) {
       world.reset();
       watched.forget();
     }
@@ -448,7 +454,7 @@ int main(int argc, char** argv) {
       // Before the next is made: a page has no room for two.
       fx_state.models = nullptr;
       world.reset();
-      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
+      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look.picture,
                                     watched.weapons(), error, cl::demo_models(read, made), game);
       if (!world)
         return fail(
@@ -471,7 +477,7 @@ int main(int argc, char** argv) {
     cl::from_above(*world, shooters_edge::livemap::watch_fly_view(
                                live_map, view, static_cast<int>(w), static_cast<int>(h),
                                playback.bar_bottom_px));
-    fx_state.on = shooters_edge::livemap::watch_fx(live_map, cl::fx_switches(look));
+    fx_state.on = shooters_edge::livemap::watch_fx(live_map, cl::fx_switches(look.picture));
     fx_state.models = &cl::world_models(*world);
     cl::demo_fx_scene(s, demo_fx, map.get(), view, scene);
     const double fx_dt = cl::playback_fx_step(playback, !stream, dt);
@@ -491,7 +497,7 @@ int main(int argc, char** argv) {
     ge::ui::DrawList overlay;
     overlay.begin(static_cast<int>(w), static_cast<int>(h));
     playback.bar_bottom_px = his_eyes ? watched.bar(overlay, read, s, t.clock, iw, ih) : 0;
-    if (his_eyes) view.shift_y = watched.view_rise(ih);
+    if (his_eyes) view.shift_y = watched.view_rise();
     shooters_edge::livemap::watch_frame(live_map, files, map->file, s, overlay, static_cast<int>(w),
                                         static_cast<int>(h), playback.bar_bottom_px);
     cl::playback_draw(overlay, playback, t, iw, ih, now_ms / 1000.0);
