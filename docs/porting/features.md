@@ -203,6 +203,9 @@ These reach a game by themselves once the steps before them are done. Open each 
   play table and TV line go in. To see it: an agent with only the skill, asked to host the game.
 - A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any
   program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
+- An agent reports a bug to the engine's GitHub (`secli bug find`, `secli bug report`, M235): the game is
+  named by its id in the report. To see it without sending: `secli bug report "try" --what=try
+  --expected=try --game=<id>` shows the whole text and stops there.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
 - The hub's own sliders, checkboxes and dropdowns (M226); a game's choices picked by their pictures
