@@ -51,7 +51,7 @@ camera's move, a look, a sound, an effect at a place do not. A line that
 ends in `meanwhile` lets the next begin with it. `together` ... `end` begins every line in it at once
 and goes on when the last is done; `in order` ... `end` inside it is a run of lines.
 `at 1:02.5 <line>` begins a line that far into its scene, `on 0:41 <line>` when the scene's recording
-is there. Times are seconds or minutes and seconds.
+is there; `when shell lands` and `0.15 before shell lands` go by something shot. Times are seconds or minutes and seconds.
 
 A **scene** is what the maker says it is: a stretch of the film with its own directions, and its own
 cameras, marks and config if it wants them.
@@ -78,6 +78,7 @@ cameras, marks and config if it wants them.
 **Anyone:** `cut to <camera>`, `cut to eyes of <actor>`, `wait <t>`, `fade in|out over <t>`,
 `title ... for <t>`, `picture <file> for <t>`, `music <file> [volume <n>] [over <t>]`, `music stops over <t>`,
 `sound <file> [at <place>]`, `effect <name> at <place>` or `from <place> to <place> [at speed <n>]`,
+`shot <kind> by <player> as <name>` (one in a recording),
 `trigger <thing of the map>`, `speed to <n> over <t>` (slow motion, below).
 
 **An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `stands`, `appears [at]`, `leaves`,
@@ -92,12 +93,42 @@ snaps as it must. `moves to ... evenly` is one pace from its first moment to its
 row are one movement; without it each starts and stops gently.
 
 **How they die.** `knox dies` is the way the game's figure usually does. `dies playing death3` is one of its
-animations, `dies limp` a body whose muscles let go, `dies gibbed` blown to pieces. Which way and how
+animations, `dies ragdoll` (or `limp`) a body whose muscles let go and that tumbles on its own, `dies gibbed` blown to pieces. Which way and how
 hard goes after it: `from rook` (thrown away from him), `toward door` or `toward 90`, `force 600` (units a
 second the body leaves at; a running man does about 320), `up 30` (degrees off the floor, 20 without it).
-So `knox dies limp from rook force 700 up 35` is a rocket at his feet. With a force and no direction he falls
+So `knox dies ragdoll from rook force 700 up 35` is a rocket at his feet. With a force and no direction he falls
 backward. Somebody running or in the air keeps that speed too. The dead do nothing more until
 `knox appears`. In a recording people die as they did.
+
+**What is shot**, a rocket or any effect sent `from` one place `to` another, can be given a name and followed:
+
+```
+camera ride behind shell 90 up 16 lively 0.7 lens 24
+  cut to ride
+  effect rocket from rook to knox via arch and pillar homing at speed 700 as shell
+  0.15 before shell lands cut to blast
+  0.15 before shell lands speed to 0.12
+  when shell lands effect explosion at knox
+  when shell lands knox dies gibbed from shell force 900
+  0.2 after shell lands speed to 1 over 0.4
+```
+
+- **Its way**: straight; bent through marks with `via`; `homing` after someone who moves, wherever he goes (after
+  its marks, when it has both; write his own walk above it); or `high 120`, thrown in an arc. Its nose, trail,
+  light and sound go along the bend. It does not see walls: lay marks round them. Such
+  paths are a film's only: in a game nothing flies so.
+- **`as shell`** names it, once in a film. Cameras follow it, look at it and
+  focus on it by that name, and somebody `dies ... from shell` is thrown the way it flew.
+- The line that shoots it lasts until it lands, as any effect on its way; lines by `shell lands` begin where they say
+  all the same, and with `meanwhile` the others go on too.
+- **`when shell lands`**, `0.2 before`, `1 after`: counted in the fight's own seconds, so slow motion does not
+  move the cut away from the blast.
+- **`lively`** on a camera that follows (`behind shell 90 lively 0.7`, `ride follows shell behind 90 lively 1`):
+  it swings round behind it, closes up and hangs back, leans into it and out again. 0 keeps its place, as
+  every camera does that was not asked; 1 swings about, 2 at most. `ride lively 0.2 over 1` changes it and
+  `ride lively off` ends it. It is smooth, never a shake, and a wall in the way draws it in.
+- **In a recording** `shot rocket by ada on 4:16.2 as shell` finds the one in the air then (the nearest, by
+  anybody, of any kind, where those are left out), and the same lines go by it.
 
 **Which way they face.** Whoever walks, runs or jumps faces the way they go, and looks level. `turns to 90`
 (degrees, or someone) turns the body, `turns ahead` back to the way it goes. `looks` turns the head and the
@@ -122,6 +153,7 @@ walk waits as long as it then takes. The next scene is as fast as it was made.
 | `pushes in 60`, `pulls back 60` | a dolly |
 | `slides left 40`, `rises 80`, `sinks 80` | a track, a crane |
 | `pans right 30`, `tilts up 10`, `rolls left 5` | the head turned |
+| `lively 0.5`, `lively off` | swings about behind what it follows, or keeps still there |
 | `orbits rook 180` | round someone |
 | `moves to <place> via <place>` | travels its own way at its own pace, still aimed at whom it looks at |
 | `follows rook behind 90 up 30 side 20` | keeps by someone; a wall between them brings it nearer |
@@ -260,7 +292,8 @@ under a competition's rules.
 
 Pictures go in `movies/stills`, none over another.
 
-- `movie_still` keeps the picture as it is now, `movie_still 0:12.4 4k` one of another time and size.
+- `movie_still` keeps the picture as it is now, `movie_still 0:12.4 4k` one of another time and size,
+  `movie_still night 0:12.4 4k` one of a film that is not playing.
 - `movie_sheet scene 2` puts twelve pictures of a scene on one, evenly spread, each with its scene,
   time, camera and lens under it; a number says how many. `movie_sheet scene 2 cuts` takes one as each
   shot begins and as each camera move is done, `movie_sheet` the same of the whole film.
@@ -397,10 +430,11 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    map it is asked about: a recording's, whatever was drawn last, or the film's own); `footage`, which
    reads a recording through once and gives every player's place, view and whether they are alive, 20
    times a second or more, and the recording's `events` in words ("Ada killed Bo with a rocket in the
-   air"), as `movie_has` lists them.
+   air"), as `movie_has` lists them. `Footage::flights` are its rockets, grenades and bolts: each one's kind
+   in a player's word, who shot it, and where it was at every time it was seen, the last where it burst.
 3. **Draw a `Moment`** in place of its own view when `frame(dt)` returns one: the actors by their
    clips (`legs`, `upper`, mixed with the last by its share), what each holds, `under` (the effects by
-   their age, shots, the map's own things), the camera (`pose`, whose fov is vertical), `blur` and the
+   their age, shots with their nose along `Under::vel`, the map's own things), the camera (`pose`, whose fov is vertical), `blur` and the
    focus distance into the depth of field, then `MovieDeck::draw`.
    A **page** (`Moment::page`) is the same with no world: its `actors` drawn from the moment's camera
    with an even light over the page's colour (or its picture, `MovieDeck::art`); one with nobody on it is
@@ -416,6 +450,8 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    In a staged scene `Moment::world_s` and `pace` are the world's clock and how fast it runs: what the
    game keeps going itself (trails, smoke, falling pieces) goes by it, as `Under::age_s` and
    `ActorMoment::vel` already do. `Stage::gravity` and `Figure::air` are for its jumps.
+   What flies has its whole way from its first moment: `Under::what->flight.at(age)` is where it was at any
+   age, so a trail, a light and a sound follow the bend, the same whichever way the moment was come to.
    Deaths: `Figure::deaths` names a figure's death animations, `limp` and `gibs` say whether the game can draw
    those. `ActorMoment::dead` is set from then on: with `limp` or `gibbed` the game draws the body or the pieces
    itself, `dead_s` of the world's seconds after they left `dead->pos` at `dead->vel` in the pose of `legs`,
