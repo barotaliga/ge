@@ -46,11 +46,12 @@ TEST(every_word_is_in_the_guide) {
     }
   }
   int words = 0;
-  for (const char* name : {"script.cpp", "script_blocks.cpp"}) {
+  for (const char* name : {"script.cpp", "script_blocks.cpp", "script_faces.cpp"}) {
     const std::string source =
         file(std::filesystem::path(GE_SOURCE_DIR) / "engine" / "movie" / name);
     CHECK(source.size() > 1000);
-    for (const char* call : {"take(", "take2(", "kWays[]", "kTurns[]", "kColours[]"}) {
+    for (const char* call : {"take(", "take2(", "kWays[]", "kTurns[]", "kColours[]", "kMoodWays{",
+                             "kMoodLooks{", "kJointWords{", "kSizeWords{"}) {
       for (size_t at = source.find(call); at != source.npos; at = source.find(call, at + 1)) {
         const size_t end = source.find(call[0] == 'k' ? "};" : ")", at);
         for (size_t q = source.find('"', at); q < end; q = source.find('"', q + 1)) {
