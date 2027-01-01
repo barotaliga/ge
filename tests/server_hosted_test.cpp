@@ -10,12 +10,15 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 #include "check.hpp"
+#include "replay/metadata_stream.hpp"
 #include "server/hosted.hpp"
 #include "server/sample.hpp"
 #include "server/server.hpp"
@@ -94,6 +97,50 @@ TEST(a_hosted_run_steps_by_the_hosts_clock_and_quits_like_the_dedicated_server) 
   CHECK(run.close() == 0);
   CHECK(run.server() == nullptr);
   std::filesystem::remove_all(root);
+}
+
+// A game's farewell may drop its players. The recording of the match that was on still tells who
+// played it: it closes before the farewell.
+TEST(a_recording_closes_before_the_games_farewell_drops_its_players) {
+  namespace md = ge::replay::metadata;
+  static bool dropped = false;
+  for (const char* const word : {"quit", "recycle"}) {
+    dropped = false;
+    const std::string root = empty_root("ge_hosted_farewell");
+    const std::filesystem::path file = std::filesystem::path(root) / "match.ged";
+    ServerGame g = sample_game();
+    g.fill_status = [](const void*, ge::net::Status& st) {
+      st.phase = ge::net::StatusPhase::playing;
+      st.mode = "duel";
+      st.map = "ring";
+      if (dropped) return;
+      for (const char* const name : {"a", "b"}) st.players.emplace_back().name = name;
+    };
+    g.quit = [](void*, const std::string&, bool) { dropped = true; };
+    Printed out;
+    HostedRun run;
+    std::string error;
+    CHECK_MSG(run.open({"--offline", "--root=" + root, "--record=" + file.string()}, g, out.sink(),
+                       error),
+              error);
+    const Clock::time_point t0 = Clock::now();
+    CHECK(run.step(t0));
+    CHECK(run.step(after(t0, 1.0)));
+    CHECK(run.console(word));
+    CHECK(!run.step(after(t0, 2.0)));
+    CHECK(dropped && run.close() == 0);
+    std::ifstream in(file, std::ios::binary);
+    const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
+    in.close();
+    md::Demo d;
+    CHECK_MSG(md::demo_of_stream(bytes, d, error), error);
+    const std::vector<md::Match>& all = md::known(d.matches);
+    CHECK(all.size() == 1);
+    if (all.size() == 1)
+      CHECK(all[0].mode == "duel" && all[0].cut_end == true &&
+            md::known(all[0].players).size() == 2);
+    std::filesystem::remove_all(root);
+  }
 }
 
 // The end line's wall time is the whole run's, from its start: paced frames move the next

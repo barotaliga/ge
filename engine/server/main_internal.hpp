@@ -194,6 +194,8 @@ struct ServerRun {
   bool hand_end(std::string& said);
   void ask_quit(const console::Args& a, bool restart);
   void hand_stop();
+  // Every recording that is open closed with the match as it stands; again does nothing.
+  void close_recordings();
   void edit_off();
   bool switch_mods();
   void print_lines();
