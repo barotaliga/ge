@@ -441,6 +441,27 @@ TEST(a_recording_is_followed_by_name_and_by_the_button) {
   CHECK(w.p.autotrack == 0 && w.p.track == 0);
 }
 
+TEST(another_players_recording_of_the_same_level_keeps_the_world) {
+  using enum cl::TimedemoStep;
+  cl::LevelSeen seen;
+  cl::DemoState s;
+  s.map = "q2dm1";
+  s.models = {"", "maps/q2dm1.bsp", "models/a.md2"};
+  s.player = 0;
+  CHECK(cl::keep_level(seen, s, new_level) == new_level);  // nothing made yet
+  CHECK(cl::keep_level(seen, s, new_level) == new_level);  // the same man: the level began again
+  s.player = 2;
+  CHECK(cl::keep_level(seen, s, new_level) == frame);  // his own recording of it
+  CHECK(cl::keep_level(seen, s, frame) == frame);
+  s.player = 1;
+  s.models[2] = "models/b.md2";
+  CHECK(cl::keep_level(seen, s, new_level) == new_level);  // made for other models
+  s.player = 0;
+  s.map = "q2dm2";
+  CHECK(cl::keep_level(seen, s, new_level) == new_level);
+  CHECK(cl::keep_level(seen, s, error) == error);
+}
+
 TEST(a_live_match_with_one_player_rides_him) {
   cl::MatchScript s;
   s.frame_s = static_cast<float>(kFrame);

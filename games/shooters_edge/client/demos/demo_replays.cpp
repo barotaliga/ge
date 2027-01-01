@@ -192,6 +192,7 @@ void replays_reset(DemoReplays& r) {
   // The console's settings are bound to the view where it stands.
   r.view = std::move(view);
   r.live = false;
+  r.level = {};
   r.played = -1;
   r.moments.clear();
   r.found = false;
@@ -287,6 +288,19 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   t.heard.prints.clear();  // the match's own lines were read when it played
   t.heard.centre.clear();
   return out;
+}
+
+TimedemoStep keep_level(LevelSeen& seen, const DemoState& s, TimedemoStep step) {
+  if (step != TimedemoStep::frame && step != TimedemoStep::new_level) return step;
+  const int before = std::exchange(seen.player, s.player);
+  if (step == TimedemoStep::frame) return step;
+  const size_t both = std::min(seen.models.size(), s.models.size());
+  const bool same =
+      before != s.player && seen.map == s.map &&
+      std::ranges::equal(std::span(seen.models).first(both), std::span(s.models).first(both));
+  seen.map = s.map;
+  seen.models = s.models;
+  return same ? TimedemoStep::frame : step;
 }
 
 TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
@@ -390,6 +404,7 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
   } else {
     playback_record(p, t.demo);
   }
+  if (live.eye != nullptr) out = keep_level(r.level, t.demo.state, out);
   return tv_live_hold(live, watch, out, t);
 }
 
