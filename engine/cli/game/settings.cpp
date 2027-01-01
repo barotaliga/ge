@@ -244,15 +244,22 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     if (n == 0) typed = name + " " + (secret ? "<value>" : value.value_or(""));
     if (!p.have_catalog && v != nullptr && (v->flags & con::kCreated) != 0) {
       const std::string near = p.console->suggest(name);
-      if (!near.empty() && near != name)
-        note =
-            "'" + name + "' is no setting the CLI knows (the nearest is '" + near + "'); " + note;
+      if (!near.empty() && near != name) {
+        std::string what = "'";
+        what.append(name).append("' is no setting the CLI knows (the nearest is '").append(near);
+        note = what.append("'); ").append(note);
+      }
     }
     const std::string file = p.files[at].path.string();
-    said += (n == 0 ? "" : "\n") +
-            (!one_file ? name + ": \"" + before + "\" -> \"" + after + "\" in " + file
-             : reset   ? name + " taken out of " + file
-                       : name + " \"" + after + "\" in " + file);
+    if (n != 0) said += '\n';
+    said += name;
+    if (one_file && reset)
+      said.append(" taken out of ");
+    else if (one_file)
+      said.append(" \"").append(after).append("\" in ");
+    else
+      said.append(": \"").append(before).append("\" -> \"").append(after).append("\" in ");
+    said += file;
     rows[n] = json_obj({{"name", json_str(name)},
                         {"before", one_file ? "null" : json_str(before)},
                         {"value", json_str(after)},
@@ -423,7 +430,7 @@ int cmd_settings_set(Ctx& ctx) {
     if (r != con::SetResult::changed && r != con::SetResult::same && r != con::SetResult::latched)
       return refuse(ctx, 1,
                     v != nullptr ? con::set_result_text(r, *v) : con::set_result_text(r, name),
-                    cli + " settings get " + name);
+                    std::string(cli).append(" settings get ").append(name));
   }
   return save_player(ctx, p, changes, false);
 }
