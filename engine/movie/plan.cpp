@@ -140,11 +140,12 @@ struct Maker {
     }
     return out;
   }
+  // A person's height, were a giant in the film too.
   double mark_height() const {
     double most = 0;
     for (const ActorTrack& a : plan.actors)
       if (a.figure) most = std::max(most, a.figure->eyes);
-    return most;
+    return std::min(most, 1.7 / plan.stage.unit_m);
   }
   Gaze gaze(const Facing& f, double t) const {
     Gaze g;

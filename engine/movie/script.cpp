@@ -340,7 +340,7 @@ struct Reader {
     d.up = -1;
     if (s.actors[static_cast<size_t>(s.actor(d.who))].prop)
       return w.refuse("\"" + d.who + "\" is a prop: an actor dies");
-    if (w.take("limp"))
+    if (w.take("limp") || w.take("ragdoll"))
       d.dying = Dying::limp;
     else if (w.take("gibbed"))
       d.dying = Dying::gibbed;

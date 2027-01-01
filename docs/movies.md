@@ -47,7 +47,7 @@ last good film stays up.
 
 One line after another. A walk, a spoken line, an animation, a title, a fade and `wait` hold up the
 next line until they are done, as does an effect on its way `from` one place `to` another; a cut, a
-camera's move, a look, a sound, an effect at a place and a shot given a name (below) do not. A line that
+camera's move, a look, a sound, an effect at a place do not. A line that
 ends in `meanwhile` lets the next begin with it. `together` ... `end` begins every line in it at once
 and goes on when the last is done; `in order` ... `end` inside it is a run of lines.
 `at 1:02.5 <line>` begins a line that far into its scene, `on 0:41 <line>` when the scene's recording
@@ -93,10 +93,10 @@ snaps as it must. `moves to ... evenly` is one pace from its first moment to its
 row are one movement; without it each starts and stops gently.
 
 **How they die.** `knox dies` is the way the game's figure usually does. `dies playing death3` is one of its
-animations, `dies limp` a body whose muscles let go, `dies gibbed` blown to pieces. Which way and how
+animations, `dies ragdoll` (or `limp`) a body whose muscles let go and that tumbles on its own, `dies gibbed` blown to pieces. Which way and how
 hard goes after it: `from rook` (thrown away from him), `toward door` or `toward 90`, `force 600` (units a
 second the body leaves at; a running man does about 320), `up 30` (degrees off the floor, 20 without it).
-So `knox dies limp from rook force 700 up 35` is a rocket at his feet. With a force and no direction he falls
+So `knox dies ragdoll from rook force 700 up 35` is a rocket at his feet. With a force and no direction he falls
 backward. Somebody running or in the air keeps that speed too. The dead do nothing more until
 `knox appears`. In a recording people die as they did.
 
@@ -117,8 +117,10 @@ camera ride behind shell 90 up 16 lively 0.7 lens 24
   its marks, when it has both; write his own walk above it); or `high 120`, thrown in an arc. Its nose, trail,
   light and sound go along the bend. It does not see walls: lay marks round them. Such
   paths are a film's only: in a game nothing flies so.
-- **`as shell`** names it, once in a film, and the next line begins at once. Cameras follow it, look at it and
+- **`as shell`** names it, once in a film. Cameras follow it, look at it and
   focus on it by that name, and somebody `dies ... from shell` is thrown the way it flew.
+- The line that shoots it lasts until it lands, as any effect on its way; lines by `shell lands` begin where they say
+  all the same, and with `meanwhile` the others go on too.
 - **`when shell lands`**, `0.2 before`, `1 after`: counted in the fight's own seconds, so slow motion does not
   move the cut away from the blast.
 - **`lively`** on a camera that follows (`behind shell 90 lively 0.7`, `ride follows shell behind 90 lively 1`):
@@ -290,7 +292,8 @@ under a competition's rules.
 
 Pictures go in `movies/stills`, none over another.
 
-- `movie_still` keeps the picture as it is now, `movie_still 0:12.4 4k` one of another time and size.
+- `movie_still` keeps the picture as it is now, `movie_still 0:12.4 4k` one of another time and size,
+  `movie_still night 0:12.4 4k` one of a film that is not playing.
 - `movie_sheet scene 2` puts twelve pictures of a scene on one, evenly spread, each with its scene,
   time, camera and lens under it; a number says how many. `movie_sheet scene 2 cuts` takes one as each
   shot begins and as each camera move is done, `movie_sheet` the same of the whole film.
