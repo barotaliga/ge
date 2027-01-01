@@ -65,9 +65,7 @@ struct Q2To34 final : ConvertStream {
         break;
       }
       // An extended recording's blocks run to 32768 bytes (its first, the server data, says so).
-      const bool ext =
-          extended(d.state.protocol) ||
-          (pos + 9 <= b.size() && b[pos + 4] == kServerData && extended(i32_at(b, pos + 5)));
+      const bool ext = extended(d.state.protocol) || q2_opens_extended(b.subspan(pos + 4));
       const int32_t most = ext ? kMostBlockExt : kMostBlock;
       if (len <= 0 || len > most) {
         error = "the block length " + std::to_string(len) + " at byte " + std::to_string(pos) +

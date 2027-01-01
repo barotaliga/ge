@@ -20,6 +20,14 @@ namespace shooters_edge::client {
 // Whether `bytes` opens as one (its first block's length and the server data's protocol; the rest
 // may still be on its way), and its next frame.
 bool is_q2_demo(std::span<const uint8_t> bytes);
+// Where the server data starts in `block` (a block without its length), or `kNoServerData`: first
+// in it, or behind the short messages a server writes before it in the same block (a console
+// command stuffed to the client as it signs on, a print).
+inline constexpr size_t kNoServerData = static_cast<size_t>(-1);
+size_t q2_server_data_at(std::span<const uint8_t> block);
+// Whether the block `b` starts with carries an extended protocol's server data: its blocks then run
+// to 32768 bytes.
+bool q2_opens_extended(std::span<const uint8_t> b);
 DemoRead next_q2(Demo& d, std::string& error);
 // `d` set up to read Quake II format from blocks appended to `d.bytes` as they come (a live
 // connection's payloads); open_demo does the same for a file. The stream plays through

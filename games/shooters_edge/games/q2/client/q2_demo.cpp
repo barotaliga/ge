@@ -6,6 +6,7 @@
 // ge:keywords q2 dm2 walk predict residual entity-delta playerinfo
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_q2_demo_test.cpp
+#include "shooters_edge/games/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_internal.hpp"
 
 namespace shooters_edge::client {
@@ -524,7 +525,9 @@ bool is_q2_recording(std::span<const uint8_t> bytes) {
     at += 4;
     if (len == -1) return blocks > 0 && at == bytes.size();
     if (len <= 0 || len > kMostBlock || bytes.size() - at < static_cast<size_t>(len)) return false;
-    if (blocks == 0 && bytes[at] != kServerData) return false;
+    if (blocks == 0 &&
+        q2_server_data_at(bytes.subspan(at, static_cast<size_t>(len))) == kNoServerData)
+      return false;
     at += static_cast<size_t>(len);
     blocks++;
   }

@@ -28,6 +28,7 @@
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/games/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/games/q1/net/qw_qtv.hpp"
+#include "shooters_edge/games/q1/net/qw_wide.hpp"
 
 namespace shooters_edge::net {
 
@@ -39,6 +40,7 @@ struct StreamWatch {
   WatchState state = WatchState::asking;
   std::string name, password;
   std::string text;           // the answer's text so far
+  WideStream plain;           // the stream as it comes, a wide one made the classic form
   std::vector<uint8_t> held;  // records come but not yet a whole frame's
   MvState match;              // the records read as they come, for a recording's end among them
   size_t read = 0;            // bytes of `held` read into it

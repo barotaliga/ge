@@ -91,6 +91,7 @@ void fail_up(TvNode& n, double now, const std::string& why) {
                   std::to_string(static_cast<int>(n.retry_s)) + " s");
   n.retry_s = std::min(n.retry_s * 2, n.cfg.last_retry_s);
   n.held.clear();
+  n.plain = {};
 }
 
 QtvRequest up_request(const TvNode& n) {
@@ -119,6 +120,7 @@ void dial(TvNode& n, double now) {
   n.state = TvUpState::asking;
   n.up_text.clear();
   n.held.clear();
+  n.plain = {};
   n.retry_at = now;  // the handshake's start
   send_request(n, up_request(n));
 }
@@ -170,7 +172,8 @@ void read_up(TvNode& n, double now) {
     switch (a.kind) {
       case QtvAnswerKind::begin: {
         n.state = TvUpState::streaming;
-        n.held.assign(n.up_text.begin() + static_cast<std::ptrdiff_t>(used), n.up_text.end());
+        n.held.clear();
+        wide_feed(n.plain, bytes_after(n.up_text, used), n.held);
         n.up_text.clear();
         log_line(n, "the server let the node in");
         for (const auto& v : n.viewers)
@@ -207,7 +210,7 @@ void read_up(TvNode& n, double now) {
         return fail_up(n, now, a.text);
     }
   }
-  n.held.insert(n.held.end(), got.begin(), got.end());
+  wide_feed(n.plain, got, n.held);
   take_records(n, now);
   if (n.state == TvUpState::streaming && n.up.closed)
     fail_up(n, now, "the server closed the stream");

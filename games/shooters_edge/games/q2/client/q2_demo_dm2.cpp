@@ -401,25 +401,45 @@ void q2_scratch_clear(Demo& d) {
   d.reconnect = false;
 }
 
+size_t q2_server_data_at(std::span<const uint8_t> block) {
+  for (size_t at = 0; at < block.size();) {
+    const uint8_t id = block[at++];
+    if (id == kServerData) return at - 1;
+    if (id == kNop) continue;
+    if (id != kStuffText && id != kPrint) break;
+    if (id == kPrint) at++;  // its level
+    while (at < block.size() && block[at] != 0) at++;
+    at++;
+  }
+  return kNoServerData;
+}
+
 bool is_q2_demo(std::span<const uint8_t> bytes) {
   // The server data opens the recording, or follows a few short blocks a recording tool put
-  // first (a stuffed command such as "hand 3"); each block before it is a whole one.
+  // first (a stuffed command such as "hand 3"); each block before it is a whole one. A server may
+  // also write commands before it in its own block (q2_server_data_at).
   size_t at = 0;
   for (int skipped = 0; skipped < 4; skipped++) {
     if (at + 13 > bytes.size()) return false;
     const int32_t len = i32_at(bytes, at);
     if (len <= 0 || len > kMostBlockExt || at + 4 + size_t(len) > bytes.size()) return false;
-    if (bytes[at + 4] == kServerData) {
-      if (len < 9) return false;
-      const int32_t protocol = i32_at(bytes, at + 5);
+    const size_t data = q2_server_data_at(bytes.subspan(at + 4, size_t(len)));
+    if (data != kNoServerData) {
+      if (data + 10 > size_t(len)) return false;
+      const int32_t protocol = i32_at(bytes, at + 5 + data);
       const bool extended = ext_of(protocol) > 0;
       if (len > (extended ? kMostBlockExt : kMostBlock)) return false;
-      return (extended || (protocol >= 26 && protocol <= 34)) && bytes[at + 13] <= 2;
+      return (extended || (protocol >= 26 && protocol <= 34)) && bytes[at + 13 + data] <= 2;
     }
     if (len > kMostBlock) return false;
     at += 4 + size_t(len);
   }
   return false;
+}
+
+bool q2_opens_extended(std::span<const uint8_t> b) {
+  const size_t at = q2_server_data_at(b);
+  return at != kNoServerData && at + 5 <= b.size() && ext_of(i32_at(b, at + 1)) > 0;
 }
 
 DemoRead next_q2(Demo& d, std::string& error) {
@@ -434,8 +454,7 @@ DemoRead next_q2(Demo& d, std::string& error) {
     }
     // An extended recording's blocks run to 32768 bytes (its first, the server data, says so).
     const bool extended =
-        d.wide_blocks || ext_of(d.state.protocol) > 0 ||
-        (block + 9 <= b.size() && b[block + 4] == kServerData && ext_of(i32_at(b, block + 5)) > 0);
+        d.wide_blocks || ext_of(d.state.protocol) > 0 || q2_opens_extended(b.subspan(block + 4));
     const int32_t most = extended ? kMostBlockExt : kMostBlock;
     if (len <= 0 || len > most) {
       error = "the block length " + std::to_string(len) + " at byte " + std::to_string(block) +

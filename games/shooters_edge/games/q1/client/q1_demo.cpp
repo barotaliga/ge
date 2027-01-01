@@ -10,8 +10,6 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/games/q1/client/q1_demo.hpp"
 
-#include "shooters_edge/games/q1/client/q1_items_back.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -19,6 +17,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "shooters_edge/games/q1/client/q1_items_back.hpp"
+#include "shooters_edge/games/q1/net/qw_wide.hpp"
 
 namespace shooters_edge::client {
 
@@ -378,6 +379,7 @@ int q1_demo_begin(std::vector<uint8_t>& bytes, Demo& out, std::string& error) {
     bytes.erase(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(kVoiceHeader));
   }
   if (is_multiview(bytes)) {
+    net::wide_recording(bytes);
     out.state.format = DemoFormat::multiview;
     out.state.view_height = 22;
     out.ring.resize(1);

@@ -42,6 +42,7 @@
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/client/window/touch_play.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/web/finer_look.hpp"
@@ -203,6 +204,8 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
                                                      : ge::web::wt_pipe(way.id, server)))
     return fail("The game did not start here. Play it in the game below.", "no pipe transport");
   net::Remote remote;
+  // The page's game: a viewer holds every game, and a server answers its own game's client alone.
+  remote.game = [&args] { return net::net_module(args.game); };
   remote.read_file = [&files](const std::string&, const std::string& path) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> got = cl::find_file(files, path, store);
@@ -263,6 +266,9 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     return std::vector<uint8_t>(got.begin(), got.end());
   };
   cfg.fetch_looks = false;  // the players in the figure the page has
+  // Quake II asks for a file at a time, ten a second at most, and its servers' levels name hundreds
+  // the page has no use for: a page that asked would sit at "Joining" for most of a minute.
+  cfg.fetch_content = args.game != "q2";
   cfg.fetch_map_repo = false;
   cfg.web.downloads = false;  // a page opens no connection but its hub's and the forward's
   // Every page comes from the forward's one address, so each has a number of its own.
@@ -283,7 +289,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   if (w == 0 || h == 0) return fail("The picture has no room on this page.");
   surface.configure(*device, w, h);
 
-  const cl::GameAdapter& game = cl::home_adapter();
+  const cl::GameAdapter& game = cl::adapter_of(args.game);
   cl::WatchedPlayer own;  // his weapon and his status bar
   cl::PageSettings set(own.hud());
   set.words({"ready", "break", "team"}, [&](const std::string& line) {
@@ -370,7 +376,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     net::remote_hands(remote, moves, in, controls, dt);
     std::vector<std::string> lines;
     const net::RemoteStep step = net::remote_step(remote, dt, lines);
-    for (const std::string& line : lines) std::fprintf(stderr, "%s\n", line.c_str());
+    for (const std::string& line : lines) std::printf("%s\n", line.c_str());
     if (!remote.active) {
       way_close(way);
       const std::string why = plain_reason(remote.why);

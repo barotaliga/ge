@@ -38,6 +38,7 @@
 #include "shooters_edge/games/q1/client/q1_convert_client.hpp"
 #include "shooters_edge/games/q1/client/q1_convert_single_out.hpp"
 #include "shooters_edge/games/q1/client/q1_demo.hpp"
+#include "shooters_edge/games/q1/net/qw_wide.hpp"
 
 namespace shooters_edge::client {
 
@@ -498,6 +499,9 @@ struct MultiviewToClient final : ConvertStream {
     c.notes.frames++;
   }
 
+  net::WideStream plain;
+  size_t left = 0;  // bytes of the input already read through it
+
   bool step(DemoConvert& c, std::vector<uint8_t>& out, std::string& error) override {
     if (!begun) {
       d.state.format = DemoFormat::multiview;
@@ -509,6 +513,11 @@ struct MultiviewToClient final : ConvertStream {
       d.spans = &spans;
       begun = true;
     }
+    // What came since the last step, a wide level of it made the classic form.
+    const std::vector<uint8_t> came(c.in.begin() + static_cast<std::ptrdiff_t>(left), c.in.end());
+    c.in.resize(left);
+    net::wide_feed(plain, came, c.in);
+    if (c.ended) c.in.insert(c.in.end(), plain.held.begin(), plain.held.end());
     const std::span<const uint8_t> b(c.in);
     size_t pos = 0;
     while (!stopped && pos < b.size()) {
@@ -570,6 +579,7 @@ struct MultiviewToClient final : ConvertStream {
     }
     if (stopped) pos = b.size();
     c.in.erase(c.in.begin(), c.in.begin() + static_cast<std::ptrdiff_t>(pos));
+    left = c.in.size();
     if ((c.ended || stopped) && !end_written) {
       if (frame_pending) {
         emit_frame(c, out);
@@ -577,6 +587,7 @@ struct MultiviewToClient final : ConvertStream {
       }
       if (!stopped && !c.in.empty()) drop(c, "a record cut short at the end");
       c.in.clear();
+      left = 0;
       if (written_level >= 0) rec.end(out, clock, !c.options.no_end, c.notes);
       end_written = true;
     }

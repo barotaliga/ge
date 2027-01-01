@@ -59,6 +59,7 @@
 #include "net/tcp_socket.hpp"
 #include "shooters_edge/games/q1/net/qw_mv_state.hpp"
 #include "shooters_edge/games/q1/net/qw_qtv.hpp"
+#include "shooters_edge/games/q1/net/qw_wide.hpp"
 #include "shooters_edge/net/tv_delay.hpp"
 
 namespace shooters_edge::net {
@@ -110,6 +111,7 @@ struct TvNode {
   gn::TcpStream up;
   TvUpState state = TvUpState::idle;
   std::string up_text;        // the answer's text so far
+  WideStream plain;           // the stream as it comes, a wide one made the classic form
   std::vector<uint8_t> held;  // records arrived, not yet whole
   struct Pending {
     double release_at = 0;

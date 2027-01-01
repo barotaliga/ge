@@ -46,7 +46,8 @@ bool answer(StreamWatch& w) {
   switch (a.kind) {
     case QtvAnswerKind::begin:
       w.state = WatchState::watching;
-      w.held.assign(w.text.begin() + static_cast<std::ptrdiff_t>(used), w.text.end());
+      w.held.clear();
+      wide_feed(w.plain, bytes_after(w.text, used), w.held);
       w.text.clear();
       return true;
     case QtvAnswerKind::auth: {
@@ -106,7 +107,7 @@ bool watch_take(StreamWatch& w, client::Demo& demo) {
       return true;
     }
   } else {
-    w.held.insert(w.held.end(), got.begin(), got.end());
+    wide_feed(w.plain, got, w.held);
   }
   // Whole records; the frames before the newest record that starts one are handed over.
   size_t at = 0, frames_end = 0;
