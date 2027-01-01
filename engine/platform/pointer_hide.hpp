@@ -23,6 +23,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 
 namespace ge::platform {
 
@@ -45,16 +46,17 @@ inline PointerStep follow_pointer(bool& hidden, const PointerFacts& now) {
   return ours ? PointerStep::hide : PointerStep::give_back;
 }
 
-// A place in a window, in its own units from its top left corner.
+// A place on the screens, or in a window from its top left corner; not a number: not known.
 struct PointerPlace {
-  float x = -1, y = -1;
+  float x = std::numeric_limits<float>::quiet_NaN();
+  float y = std::numeric_limits<float>::quiet_NaN();
 };
 
 // Nearer an edge than this is no place to come back to.
 inline constexpr float kPointerEdge = 8;
 
-// Where the pointer comes back in a window of this size: where it was, or the middle when that was
-// outside, at an edge, or no longer fits.
+// Where the pointer comes back in a window of this size: where it was (in the window as it stands
+// now), or the middle when that is outside, at an edge or not known.
 inline PointerPlace pointer_home(const PointerPlace& was, int width, int height) {
   const float w = static_cast<float>(width), h = static_cast<float>(height);
   const bool fits = was.x >= kPointerEdge && was.y >= kPointerEdge && was.x < w - kPointerEdge &&
