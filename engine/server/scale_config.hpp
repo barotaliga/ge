@@ -45,7 +45,8 @@
 // ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
 // ge:keywords scale_tv_ports scale_tv_web_ports scale_forward_port scale_proxy_port scale_hub
 // ge:keywords scale_demo_tv_port scale_demo_tv_web_port recordings-tv
-// ge:keywords scale_max_players scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
+// ge:keywords scale_max_players
+// ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
 // ge:keywords config servers-folder
 // ge:skill net console
 // ge:test tests/server_scale_config_test.cpp
