@@ -507,6 +507,7 @@ void draw(gl::Lab& lab, ge::gpu::Device& device, const cl::SearchPath& files, co
     o.from_s = std::max(0.0, seen.seconds - stage.seconds);
     o.seconds = stage.seconds;
     o.file = film;
+    o.fps = std::max(1, static_cast<int>(lab.arg_num("fps")));
     cl::DemoVideoReport r;
     std::string error;
     if (!cl::demo_video(device, files, o, r, error)) {
@@ -716,6 +717,7 @@ const gl::LabSpec kSpec{
      {"turn", "0", "s: the bodies fire one shot each, one after the other (0: all hold fire)"},
      {"walk", "", "the camera's walk, legs of yaw,pitch,share of a run,seconds apart by ;"},
      {"film", "", "an .mp4 the staged time is filmed into through the camera's eyes"},
+     {"fps", "30", "the film's frames a second (120 to slow it four times afterwards)"},
      {"keep", "", "a file the camera's recording is kept in, for se -demovideo"},
      {"look", "modern", "modern, or classic: the packs as they are"},
      {"ruleset", "", "drawn under that competition ruleset: smackdown, competition"},

@@ -182,6 +182,9 @@ struct ImportOptions {
   // The folder a game is copied into; empty: `<data_root>/<profile id>`. A game that cannot be
   // taken in now answers "" with the player's words for why in `*why` (its folder's drive is out).
   std::function<std::string(const classic::content::Profile&, std::string* why)> place;
+  // Fills the tree taken in, for a game whose files lie under other names or in several places
+  // (find_games.hpp's `import_found`); empty: `open_tree` of the source.
+  std::function<bool(Tree*, std::string* error)> open;
 };
 
 // The game in the source at `from` copied into `<data_root>/<profile id>/`; false with what failed

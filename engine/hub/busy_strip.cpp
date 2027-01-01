@@ -36,7 +36,7 @@ std::string busy_rows_html(const std::vector<core::BusyRow>& rows) {
 void show_busy(Answer& page, const std::vector<core::BusyRow>& rows) {
   if (page.type.rfind("text/html", 0) != 0) return;
   const size_t at = page.body.rfind("<footer>");
-  const bool game = page.body.find("id=\"finer\"") != std::string::npos;
+  const bool game = page.body.find("Module.geFiner=") != std::string::npos;
   if (at == std::string::npos || (rows.empty() && !game)) return;
   page.body.insert(
       at, "<div class=\"busy\" id=\"busy\" role=\"status\"" +

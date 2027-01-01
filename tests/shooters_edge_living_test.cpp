@@ -132,6 +132,31 @@ TEST(guests_keep_their_seats) {
   CHECK(beside(seats.lights[0]) < 0.5 * beside(plain));
 }
 
+TEST(a_seat_is_not_lost_to_a_light_hardly_brighter) {
+  const double eye[3] = {0, 0, 0};
+  // Fifteen seats, sixteen lights: the last two trade places in brightness, and the seated one
+  // stays until the other is well past it.
+  const auto round = [&](GuestSeats& seats, double a, double b) {
+    std::vector<DynamicLight> l;
+    l.reserve(ge::render::kRelightGuests + 1);
+    for (int i = 0; i < int(ge::render::kRelightGuests) - 1; i++)
+      l.push_back(light_at(i * 0.1, 50, 100 + i));
+    l.push_back(light_at(2, a, 1));
+    l.push_back(light_at(2, b, 2));
+    seat_guests(seats, l, 1, false, eye);
+    const auto in = [&](int e) {
+      return std::find(seats.entity.begin(), seats.entity.end(), e) != seats.entity.end();
+    };
+    CHECK(in(1) != in(2));
+    return in(1);
+  };
+  GuestSeats seats;
+  CHECK(round(seats, 10, 9));
+  CHECK(round(seats, 10, 12));
+  CHECK(!round(seats, 10, 15));
+  CHECK(!round(seats, 12, 10));
+}
+
 // The colours a game tells its flashes in: a pure yellow gets its blue and leans to red at the same
 // luminance, an orange one deepens, white stays white, and the brightest channel's rule raises it.
 TEST(guest_colours_are_light) {
