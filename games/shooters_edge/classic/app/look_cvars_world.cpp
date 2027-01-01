@@ -284,6 +284,19 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .related = "r_wateralpha r_water r_mirrors"},
        &picture.water_clear);
   bind(cv,
+       {.name = "r_water_under",
+        .flags = gc::kArchive,
+        .help = "Whether you see the room above the water while you swim in it. In the modern "
+                "picture only: the original's water keeps its own look.",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 1,
+        .values = "0: no, the surface has its waves and light but nothing shows through it, as "
+                  "every competition ruleset has it; 1: yes, through the round window water has "
+                  "from below (the default)",
+        .related = "r_water_clear r_mirrors r_water"},
+       &picture.water_under);
+  bind(cv,
        {.name = "noskins",
         .flags = gc::kArchive,
         .help = "Whether players are drawn in their own skins.",

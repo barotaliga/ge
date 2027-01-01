@@ -17,7 +17,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/layout.hpp"
-#include "shooters_edge/enhance/letters.hpp"
+#include "shooters_edge/classic/letters_traced.hpp"
 #include "shooters_edge/enhance/pictures.hpp"
 #include "vfs/wad.hpp"
 
@@ -101,8 +101,8 @@ int write_letters(const content::SearchPath& files, const content::Profile& game
     if (l.picture.width <= 0 || l.picture.height <= 0) continue;
     const bool sheet = lettering_of(l.name) == Lettering::sheet && l.picture.width % 16 == 0 &&
                        l.picture.height % 16 == 0;
-    const assets::Image big =
-        sheet ? trace_glyph_sheet(l.picture, scale) : trace_glyph(l.picture, scale);
+    const assets::Image big = sheet ? classic::trace_glyph_sheet(l.picture, scale)
+                                    : classic::trace_glyph(l.picture, scale);
     const std::filesystem::path at = dir / classic::picture_file(l.name);
     if (!classic::write_whole(at, lab::encode_png({big.width, big.height, big.rgba}))) {
       *error = "cannot write the large letters to " + at.string();

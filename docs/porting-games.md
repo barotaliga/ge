@@ -743,6 +743,12 @@ the skill's lessons before the first edit.
   Quake II's plate letters, `games/q2/menu/q2_plate_letters.hpp`), with the letters a pack lacks pieced
   from the ones it has. Then any word, a page's title or a remixed menu's, is written in that
   game's own letters, never in another game's or in a stand-in font.
+- An enhanced menu's letters are never cut, doubled or pieced from the enhanced pictures: a row
+  doubled there is a stripe, a piece's edge a stair. Draw each large from the pack's own pixels or
+  from strokes of our own, in the pack's colours (`classic/letters_relief.hpp`), and look at every
+  letter in both sizes (`se-attract`'s letter sheet).
+- A menu's size is a default the game gives (`menu_scale`, `Overlap::same`): look at the main menu in a
+  tall window, and start it smaller when its rows touch. The game's own menu (`menu_modern 0`) stays as it was made.
 
 **Classic enhance**
 - A stage that reports zero on a new game's packs is a gap, not a pass: count each stage's files

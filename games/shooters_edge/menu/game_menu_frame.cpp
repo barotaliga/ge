@@ -384,12 +384,13 @@ bool GameMenu::draws_pointer() const {
 OwnLookFrame GameMenu::own_frame(int width, int height, double t) const {
   OwnLookFrame frame{.width = width, .height = height, .t = t, .in_level = in_level_};
   frame.size = options_.size();
-  frame.size.fill = frame.size.fill && art_.modern;  // the game's own menu has its own places
+  if (!art_.modern) frame.size = {};  // the game's own menu stays as large as it was made
   return frame;
 }
 
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   art_.size = options_.size(/*whole_pixels=*/true);
+  if (!art_.modern) art_.size.scale = 1;  // the game's own menu stays as large as it was made
   draw_page(list, width, height, t);
   if (open_ && !own_screen_ && !theirs_ && !in_gallery_ && !in_servers_ && !in_demos_ && !in_games_)
     draw_crosshair_preview(list, main_, hits_, crosshair_, width, height);

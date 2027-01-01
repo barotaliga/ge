@@ -429,7 +429,7 @@ Two questions, one setting each:
 - Quality Classic does **not** switch `menu_modern` off: the picture is then original, the menu still finds everything.
 - Stays each game's own: the scoreboard, loading screen, credits, end-of-level report, Quake III's single player tiers, and Wolfenstein's briefing, notebook and class screen.
 
-**`menu_scale`**: 1 = the menu fills the height of the window, as now. 0.5 = half as large, as a menu on a 640x480 screen in old Quake. **`menu_fill 1`** (default): the freed space is used, so more rows fit and long values get room. At size 1 it changes nothing.
+**`menu_scale`**: 1 = the menu fills the height of the window. Quake II starts at 0.65, since its plates are the largest and touch at 1; `menu_modern 0` is always full size. 0.5 = half as large, as a menu on a 640x480 screen in old Quake. **`menu_fill 1`** (default): the freed space is used, so more rows fit and long values get room. At size 1 it changes nothing.
 
 **A page takes only the room its rows need** (`menu/page_room.hpp`), so a short page stays one block: title, rows and the line about the row together. **`menu_align`** stands that block in the middle of the window (0) or at its top (1). **`menu_padding`** (0.05: 5 % of the window's height) is kept free at the edges, by a long page and by one at the top. Both do nothing at size 1. The server list and the demos pages follow `menu_scale` and use the whole window, so these two leave them alone.
 
