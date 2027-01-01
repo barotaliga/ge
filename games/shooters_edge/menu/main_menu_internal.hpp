@@ -26,6 +26,10 @@ struct SettingPair {
   std::string_view name, value;
 };
 std::vector<SettingPair> pairs_of(std::string_view value);
+// Every setting a row writes: its one, or all its pairs name, `cvar_of` first; none for an action.
+std::vector<std::string_view> settings_of(const Entry& e);
+// `name` at the end of a search's `words`, unless they have it already.
+void add_word(std::string& words, std::string_view name);
 // The bits from `Entry::bit` a row of a number holds.
 long bits_of(const Entry& e);
 // A row the build and the console both have.
