@@ -25,6 +25,9 @@
 	<true/>
 	<key>MinimumOSVersion</key>
 	<string>${CMAKE_OSX_DEPLOYMENT_TARGET}</string>
+	<!-- Shown to the player the first time the microphone opens; without it iOS ends the app there. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>So that other players hear you in voice chat, and so that you can hear yourself when you test your microphone.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>

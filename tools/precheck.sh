@@ -159,30 +159,32 @@ touched="$(git diff --name-only "$merge_base" --; git ls-files --others --exclud
 # the reads were recorded by the sweep above, and the change is held to them.
 spawn lift-check node tools/lift.mjs check --base="$base"
 changed_cxx="$({ grep -E '\.(c|h|cc|cpp|hpp|inc|inl)$' <<<"$touched" || true; } | while read -r f; do if [[ -f "$f" ]]; then echo "$f"; fi; done | paste -sd, -)"
+# A deleted file goes to the audits too: its entries in their lists are out of date.
+audited_cxx="$({ grep -E '\.(c|h|cc|cpp|hpp|inc|inl)$' <<<"$touched" || true; } | paste -sd, -)"
 # The GPL audit: the changed MPL-2.0 files against every GPL source, and every MPL-2.0 file when
 # the audit itself changes (its tool, its lists, the sources' manifest). The sources are fetched
 # once, before the audits that read them start together (under 3 GB each on the whole tree).
-if [[ -n "$changed_cxx" ]] || grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
+if [[ -n "$audited_cxx" ]] || grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
   gate gpl-sources node tools/similarity.mjs fetch || true
 fi
 if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
   spawn gpl-audit make -s gpl-audit
-elif [[ -n "$changed_cxx" ]]; then
-  spawn gpl-audit node tools/similarity.mjs audit --fetch --ours="$changed_cxx"
+elif [[ -n "$audited_cxx" ]]; then
+  spawn gpl-audit node tools/similarity.mjs audit --fetch --ours="$audited_cxx"
 fi
 # Our GPL-side rewrites against the sources they port: far enough that none traces back.
 if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
   spawn gpl-trace make -s gpl-trace
-elif [[ -n "$changed_cxx" ]]; then
-  gpl_side="$(node tools/similarity.mjs side --ours="$changed_cxx")"
+elif [[ -n "$audited_cxx" ]]; then
+  gpl_side="$(node tools/similarity.mjs side --ours="$audited_cxx")"
   if [[ -n "$gpl_side" ]]; then
     spawn gpl-trace node tools/similarity.mjs audit --fetch --side=gpl --ours="$gpl_side"
   fi
 fi
 if grep -Eq '^tools/(similarity|code-tokens)\.mjs$' <<<"$touched"; then
   spawn gpl-tree make -s gpl-tree # the tool itself changed: the whole tree, as CI runs it
-elif [[ -n "$changed_cxx" ]]; then
-  spawn gpl-tree node tools/similarity.mjs tree --ours="$changed_cxx"
+elif [[ -n "$audited_cxx" ]]; then
+  spawn gpl-tree node tools/similarity.mjs tree --ours="$audited_cxx"
 fi
 reap
 if ! grep -Evq "$gate_only" <<<"$touched"; then
