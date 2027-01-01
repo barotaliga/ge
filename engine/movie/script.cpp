@@ -52,9 +52,9 @@ struct Reader {
     if (s.mark(name) || s.actor(name) >= 0 || s.camera(name) >= 0)
       w.refuse("the name \"" + name + "\" is taken; give each mark, actor and camera its own");
     static constexpr std::string_view kOwn[] = {
-        "cut",    "wait",     "fade", "title",  "music",   "sound",   "scene",   "end",
-        "at",     "together", "in",   "effect", "trigger", "on",      "speed",   "eyes",
-        "config", "set",      "page", "font",   "titles",  "credits", "picture", "subtitles"};
+        "cut",      "wait", "fade",   "title",   "music",   "sound",     "scene", "end",    "at",
+        "together", "in",   "effect", "trigger", "on",      "speed",     "eyes",  "config", "set",
+        "page",     "font", "titles", "credits", "picture", "subtitles", "shot",  "when"};
     if (std::ranges::find(kOwn, name) != std::end(kOwn))
       w.refuse("\"" + name + "\" is a direction of its own; choose another name");
     return name;
@@ -176,6 +176,13 @@ struct Reader {
     return w.positive("an aperture (2.8, or off)");
   }
 
+  double lively(Words& w) {
+    const double n = w.number_next() ? w.num("lively") : 0.5;
+    if (w.wrong.empty() && (n < 0 || n > 2))
+      w.refuse("lively is 0 (keeps its place) to 1 (swings about), 2 at most");
+    return n;
+  }
+
   void read_camera(Words& w) {
     CameraLine c;
     c.line = line;
@@ -202,6 +209,8 @@ struct Reader {
         c.roll = w.num("roll");
       else if (w.take("handheld"))
         c.handheld = w.number_next() ? w.num("handheld") : 0.5;
+      else if (w.take("lively"))
+        c.lively = lively(w);
       else if (w.take2("focus", "on"))
         c.focus_on = w.places("what is sharp");
       else if (w.take("focus"))
@@ -209,7 +218,7 @@ struct Reader {
       else if (!lens_word(w, c.lens))
         w.refuse(w.found() +
                  " where at, behind, ahead of, up, side, looks at, facing, tilt, roll, lens, fov, "
-                 "zoom, aperture, focus or handheld may");
+                 "zoom, aperture, focus, handheld or lively may");
     }
     if (!w.wrong.empty()) return;
     if (c.at.given == !c.follows.empty())
@@ -222,10 +231,14 @@ struct Reader {
   bool tail(Words& w, Direction& d) {
     if (w.take("over") || w.take("for"))
       d.seconds = w.time("how long");
-    else if (d.verb == Verb::jump && w.take("high"))
+    else if ((d.verb == Verb::jump || d.verb == Verb::effect) && w.take("high"))
       d.high = w.positive("how high");
     else if (d.verb != Verb::jump && w.take("via"))
       d.via = w.places("a mark");
+    else if (d.verb == Verb::effect && w.take("homing"))
+      d.homing = true;
+    else if ((d.verb == Verb::effect || d.verb == Verb::shot) && w.take("as"))
+      name_shot(w, d);
     else if (w.take2("at", "speed"))
       d.speed = w.positive("speed");
     else if (w.take("voice"))
@@ -244,6 +257,42 @@ struct Reader {
       d.meanwhile = true;
     else
       return false;
+    return true;
+  }
+
+  void name_shot(Words& w, Direction& d) {
+    if (d.verb == Verb::effect && d.places.size() < 2)
+      return w.refuse("only what flies is given a name: effect " + d.text +
+                      " from <mark> to <mark> as <name>");
+    ActorLine a;
+    a.line = line;
+    a.flies = true;
+    a.name = d.as = new_name(w, "a name for what is shot");
+    if (w.wrong.empty()) s.actors.push_back(a);
+  }
+  // Something shot by an earlier line.
+  std::string shot_name(Words& w) {
+    const std::string name = w.word("what was shot, by its name");
+    const int a = w.wrong.empty() ? s.actor(name) : -1;
+    if (w.wrong.empty() && (a < 0 || !s.actors[static_cast<size_t>(a)].flies))
+      w.refuse("nothing shot above is called \"" + name +
+               "\": effect rocket from <mark> to <mark> as " + name);
+    return name;
+  }
+  // `when shell lands`, `0.15 before shell lands`, `1 after shell lands`.
+  bool when_lands(Words& w, Direction& d) {
+    const bool counted = w.number_next() && w.i + 1 < w.w.size() &&
+                         (w.w[w.i + 1] == "before" || w.w[w.i + 1] == "after");
+    if (!counted && !w.take("when")) return false;
+    if (counted) {
+      d.after = w.time("how long");
+      if (w.take("before"))
+        d.after = -d.after;
+      else
+        w.take("after");
+    }
+    d.lands = shot_name(w);
+    if (w.wrong.empty() && !w.take("lands")) w.refuse(w.found() + " where lands may");
     return true;
   }
 
@@ -291,7 +340,7 @@ struct Reader {
     d.up = -1;
     if (s.actors[static_cast<size_t>(s.actor(d.who))].prop)
       return w.refuse("\"" + d.who + "\" is a prop: an actor dies");
-    if (w.take("limp"))
+    if (w.take("limp") || w.take("ragdoll"))
       d.dying = Dying::limp;
     else if (w.take("gibbed"))
       d.dying = Dying::gibbed;
@@ -328,6 +377,10 @@ struct Reader {
   void actor_verb(Words& w, Direction& d) {
     if (const ActorLine& a = s.actors[static_cast<size_t>(s.actor(d.who))]; !a.player.empty())
       return recorded_verb(w, d);
+    else if (a.flies)
+      return w.refuse("\"" + d.who +
+                      "\" is something shot: the line that shoots it says where it goes (via, "
+                      "homing, high, at speed)");
     if (w.take2("shown", "at")) {
       d.verb = Verb::shown;
       if (!s.scenes.back().page)
@@ -438,8 +491,6 @@ struct Reader {
     } else if (w.take("follows")) {
       d.verb = Verb::follow;
       d.places = {w.place("an actor")};
-      if (w.wrong.empty() && s.actor(d.places[0].name) < 0)
-        w.refuse("a camera follows an actor or a prop; \"" + d.places[0].name + "\" is neither");
       while (true) {
         if (w.take("behind"))
           d.behind = w.num("how far");
@@ -449,6 +500,8 @@ struct Reader {
           d.up = w.num("up");
         else if (w.take("side"))
           d.side = w.num("side");
+        else if (w.take("lively"))
+          d.lively = lively(w);
         else
           break;
       }
@@ -467,6 +520,9 @@ struct Reader {
     } else if (w.take("handheld")) {
       d.verb = Verb::handheld;
       d.amount = w.take("off") ? 0 : w.num("how much (0 to 1, or off)");
+    } else if (w.take("lively")) {
+      d.verb = Verb::lively;
+      d.amount = w.take("off") ? 0 : lively(w);
     } else if (w.take("shakes")) {
       d.verb = Verb::shake;
       d.amount = w.number_next() ? w.positive("how hard (0 to 1)") : 0.6;
@@ -474,8 +530,7 @@ struct Reader {
       w.refuse(w.found() +
                " where pushes in, pulls back, slides, rises, sinks, pans, tilts, rolls, orbits, "
                "moves to, follows, looks at, zooms to, lens to, fov to, dolly zooms, focuses on, "
-               "focuses "
-               "at, aperture to, handheld or shakes may");
+               "focuses at, aperture to, handheld, lively or shakes may");
     }
   }
 
@@ -490,6 +545,8 @@ struct Reader {
       d.on = w.time("when in the recording");
       if (w.wrong.empty() && s.scenes.back().demo.empty())
         w.refuse("`on` is a time in a recording, and this scene plays none: use `at`");
+    } else {
+      when_lands(w, d);
     }
     if (!w.wrong.empty()) return;
     const std::string first = w.peek();
@@ -518,6 +575,8 @@ struct Reader {
       d.who = w.word(d.eyes ? "an actor" : "a camera");
       if (d.eyes && w.wrong.empty() && s.actor(d.who) < 0)
         w.refuse("there is no actor \"" + d.who + "\"");
+      if (d.eyes && w.wrong.empty() && s.actors[static_cast<size_t>(s.actor(d.who))].flies)
+        w.refuse("\"" + d.who + "\" has no eyes: camera nose ahead of " + d.who + " 20");
       if (!d.eyes && w.wrong.empty() && s.camera(d.who) < 0)
         w.refuse("there is no camera \"" + d.who + "\"");
     } else if (w.take2("fade", "out")) {
@@ -560,6 +619,26 @@ struct Reader {
       } else {
         w.refuse("say where: effect " + d.text + " at <mark>, or from <mark> to <mark>");
       }
+    } else if (w.take("shot")) {
+      // `shot rocket by ada on 4:16 as shell`
+      d.verb = Verb::shot;
+      d.amount = -1;
+      if (s.scenes.back().demo.empty())
+        return w.refuse(
+            "`shot` finds one in a recording, and this scene plays none: effect rocket "
+            "from <mark> to <mark> as <name>");
+      if (w.peek() != "by" && w.peek() != "on" && w.peek() != "as") d.text = w.word("what");
+      if (w.take("by")) {
+        d.places = {w.place("a player")};
+        const int a = s.actor(d.places[0].name);
+        if (w.wrong.empty() && (a < 0 || s.actors[static_cast<size_t>(a)].player.empty()))
+          w.refuse("\"" + d.places[0].name + "\" is no player of the recording: player " +
+                   d.places[0].name + " \"<name in it>\" above the scenes");
+      }
+      if (w.take("on")) d.amount = w.time("when in the recording");
+      if (w.wrong.empty() && !w.take("as"))
+        w.refuse("give it a name: shot rocket by <player> on <time> as shell");
+      if (w.wrong.empty()) name_shot(w, d);
     } else if (w.take2("speed", "to")) {
       d.verb = Verb::speed;
       d.amount = w.positive("speed (1: as it was, 0.25: a quarter)");
@@ -578,12 +657,13 @@ struct Reader {
       w.refuse("\"" + first +
                "\" is no actor, camera or direction (cut to, wait, fade in, fade out, title, "
                "picture, credits, "
-               "music, sound, effect, trigger, speed to, together, in order)");
+               "music, sound, effect, shot, trigger, speed to, together, in order)");
     }
     while (w.wrong.empty() && !w.done())
       if (!tail(w, d))
         w.refuse(w.found() +
-                 " where over, for, via, at speed, voice, volume, facing, and stays, evenly, "
+                 " where over, for, via, at speed, high, homing, as, voice, volume, facing, and "
+                 "stays, evenly, "
                  "suddenly or meanwhile may");
     if (w.wrong.empty()) add(std::move(d));
   }
@@ -708,6 +788,9 @@ struct Reader {
       check_font(d.line, d.block.style.font);
       for (const Place& p : d.places) check(d.line, p);
       for (const Place& p : d.via) check(d.line, p);
+      if (d.verb == Verb::follow && s.actor(d.places[0].name) < 0)
+        bad(d.line, "a camera follows an actor, a prop or something shot; \"" + d.places[0].name +
+                        "\" is none of them");
       check(d.line, d.facing);
       check(d.inside);
     }
@@ -756,7 +839,7 @@ struct Reader {
       if (a.player.empty()) check(a.line, a.at), check(a.line, a.facing);
     // Someone only pages show needs no place, and is in no scene.
     for (ActorLine& a : s.actors) {
-      if (!a.player.empty() || a.at.given) continue;
+      if (!a.player.empty() || a.flies || a.at.given) continue;
       a.hidden = true;
       if (on_the_map(a.name))
         bad(a.line, "say where \"" + a.name + "\" is: at <mark>, or at <x> <y> <z>");

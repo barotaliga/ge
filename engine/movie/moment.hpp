@@ -69,6 +69,7 @@ struct Under {
   const Happening* what = nullptr;
   double age_s = 0;   // the world's seconds: slowed with it
   Vec3 pos{0, 0, 0};  // where it is now: its place, or how far it has flown
+  Vec3 vel{0, 0, 0};  // of one that flies: its nose points that way
 };
 
 // The recording to show: which, when and how fast it runs. A film cuts back and to other

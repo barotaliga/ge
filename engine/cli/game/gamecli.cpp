@@ -156,6 +156,25 @@ constexpr Command kEngine[] = {
      "a console line sent to a server or a hosting window this CLI started, run as typed on its "
      "console (mod arena switches a server's mods; a window's setting changes live)",
      "host send 27500 mod arena", "engine", cmd_host_send},
+    {"service add", "<name> -- <program> [<its arguments>...]",
+     "one of the game's programs (a server, a TV, a proxy, a forwarder, a hub) kept running by the "
+     "system, started again after a crash and a reboot; --dry-run shows every file and command",
+     "service add friday --dry-run -- <program> --port=27500", "engine", cmd_service_add},
+    {"service list", "", "the services added here, and whether each runs", "service list --json",
+     "engine", cmd_service_list},
+    {"service show", "<name>", "one service: what it runs, its process, its log and its file",
+     "service show friday", "engine", cmd_service_show},
+    {"service start", "<name>", "a stopped service started", "service start friday", "engine",
+     cmd_service_start},
+    {"service stop", "<name>", "a service stopped until it is started, or the machine is",
+     "service stop friday", "engine", cmd_service_stop},
+    {"service restart", "<name>", "a service stopped and started (a changed cfg read again)",
+     "service restart friday", "engine", cmd_service_restart},
+    {"service remove", "<name>", "a service stopped and taken out of the system for good",
+     "service remove friday", "engine", cmd_service_remove},
+    {"service run", "<name>",
+     "a service's program run here and started again when it fails: what the task on Windows runs",
+     "service run friday", "engine", cmd_service_run},
     {"join", "<host[:port]>", "start the game on a server (a friend's game)",
      "join 192.168.1.20:27500", "engine", cmd_join},
     {"link open", "<link>",
@@ -331,6 +350,12 @@ const std::vector<CommandFlags>& flag_table() {
         {"listed", "<host:port>", "list the game at this rendezvous, found even behind a router"},
         {"dry-run", "", "say what would be started, start nothing"}}},
       {"host stop", {{"all", "", "every server this CLI started"}}},
+      {"service add",
+       {{"dry-run", "", "show the file, where it goes and the commands; write and run nothing"},
+        {"system", "",
+         "started with the machine, before anyone logs in, for all its users: the commands that "
+         "need an administrator are given to run by hand"},
+        {"folder", "<dir>", "the folder it runs in (default: one of its own in the CLI's state)"}}},
       {"join",
        {{"reach", "<session[/host/tag]>",
          "join a listed game through its rendezvous (the `reach` a servers row gives)"},
@@ -616,6 +641,10 @@ std::string skill_text(const Spec& spec) {
       "Tell the person the address friends join: this "
       "machine's LAN address and the port, and that a game over the internet needs the port "
       "forwarded on their router.\n"
+      "- A server that must be there after a reboot is a service: `service add <name> --dry-run "
+      "-- <program> <its arguments>` shows what it puts where; show the person that before you run "
+      "it without `--dry-run`. `service list`, `service stop <name>` and `service remove <name>` "
+      "look after it.\n"
       "- Joining: `servers --has=<friend's server name>` finds it, `players <address>` says "
       "who is on it, `join <address>` starts the game there.\n"
       "- Something went wrong: `logs` lists the logs of what the CLI started; `logs <name>` "

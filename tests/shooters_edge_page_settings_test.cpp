@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "hub/spec.hpp"
+#include "hud/crosshair_code.hpp"
 #include "shooters_edge/hub/settings.hpp"
 
 namespace cl = shooters_edge::client;
@@ -51,10 +52,55 @@ TEST(the_hubs_rows_are_settings_the_page_takes_at_its_own_defaults) {
   cl::PageSettings set(h);
   for (const ge::hub::HubSetting& r : spec.page_settings) {
     CHECK(!r.value.empty());
+    for (const ge::hub::HubAlong& a : r.along) {
+      const auto* other = set.console.cvars().find(a.name);
+      CHECK_MSG(other != nullptr, r.name + " " + a.name);
+    }
     for (const auto& [value, label] : r.choices) {
-      set.run(r.name + " " + value);
+      set.run(r.name + " \"" + value + "\"");  // as the page writes it
       CHECK_MSG(set.console.cvars().find(r.name)->value == value, r.name + " " + value);
     }
   }
   CHECK(spec.page_add_bot == "addbot" && spec.page_ready == "ready" && spec.page_break == "break");
+}
+
+TEST(the_hubs_crosshair_is_a_dot_until_he_picks_another_or_pastes_a_code) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  CHECK(h.crosshair.style == 1 && h.crosshair.mark == 1);
+  set.run("r_crosshair \"5\"\ncrosshair_color \"0 255 0\"");
+  CHECK(h.crosshair.style == 5 && h.crosshair.colour == "0 255 0");
+  ge::hud::CrosshairLook shared;
+  shared.style = 9;
+  shared.size = 2;
+  set.run("crosshair_code " + ge::hud::crosshair_code(shared));
+  CHECK(h.crosshair.style == 9 && h.crosshair.size == 2);
+}
+
+TEST(classic_graphics_hold_the_games_own_crosshair_and_give_his_back) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  CHECK(!set.classic());
+  set.run("vid_classic \"1\"\nr_crosshair \"5\"");  // picked meanwhile: kept for later
+  CHECK(set.classic() && h.crosshair.style == 0);
+  set.run("vid_classic 0");
+  CHECK(!set.classic() && h.crosshair.style == 5);
+}
+
+TEST(quality_0_is_classic_graphics_whichever_line_stands_first) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  CHECK(set.quality() == 9 && !set.classic());
+  set.run("r_quality 0");
+  CHECK(set.classic() && h.crosshair.style == 0);
+  set.run("r_quality 4");
+  CHECK(set.quality() == 4 && !set.classic() && h.crosshair.style == 1);
+  for (const char* config : {"r_quality 6\nvid_classic 1", "vid_classic 1\nr_quality 6"}) {
+    hud::Hud other = hud::make_hud();
+    cl::PageSettings page(other);
+    page.run(config);
+    CHECK(page.classic() && page.quality() == 6);
+    page.run("vid_classic 0");
+    CHECK(!page.classic());
+  }
 }
