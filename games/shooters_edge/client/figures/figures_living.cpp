@@ -198,7 +198,8 @@ void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, do
     int entity;
     double worth;
   };
-  // The seat `a` had the frame before, the nearest of its entity's not `taken`; none: kRelightGuests.
+  // The seat `a` had the frame before, the nearest of its entity's not `taken`; none:
+  // kRelightGuests.
   const auto seat_before = [](const GuestSeats& had, const Asked& a,
                               const std::vector<uint8_t>& taken) {
     size_t at = gr::kRelightGuests;
