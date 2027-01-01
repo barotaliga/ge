@@ -156,4 +156,18 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
   if (s.module != nullptr && s.module->effects_frame != nullptr) s.module->effects_frame(s, fx);
 }
 
+void demo_missiles_at(const DemoState& drawn, DemoFx& fx) {
+  if (drawn.module != nullptr && drawn.module->effects_frame != nullptr) {
+    if (drawn.module->missiles_at != nullptr) drawn.module->missiles_at(drawn, fx.missiles);
+    return;
+  }
+  for (Missile& m : fx.missiles) {
+    if (m.entity <= 0 || static_cast<std::size_t>(m.entity) >= drawn.entities.size()) continue;
+    const DemoEntity& d = drawn.entities[static_cast<std::size_t>(m.entity)];
+    if (!d.present) continue;
+    m.origin = d.origin;
+    m.yaw = d.angles.y;
+  }
+}
+
 }  // namespace shooters_edge::client

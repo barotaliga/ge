@@ -260,6 +260,9 @@ struct ClientModule {
   // A game whose frame comes sorted in its own scene (not in the shared entities and temporary
   // entities): its shots in flight and its blasts added to the shared effects' (demo_fx.hpp).
   void (*effects_frame)(const DemoState& s, DemoFx& fx) = nullptr;
+  // Beside it: those shots put where `drawn`, a picture between two frames, has them (their
+  // models are drawn there).
+  void (*missiles_at)(const DemoState& drawn, std::span<Missile> missiles) = nullptr;
   // A game library's entity's mark by its effect bits (its trail's mark, its spinning lights);
   // false: none.
   bool (*effects_mark)(int effects, Missile& m) = nullptr;
