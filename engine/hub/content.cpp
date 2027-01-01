@@ -198,6 +198,7 @@ struct Share {
   std::string prefix;
   const vfs::SearchPath* sp = nullptr;
   std::vector<std::string> names;
+  std::vector<FilmShare::Made> made = {};  // written as they are
 };
 
 // The files of a share gathered into `files`, and what this hub lacks of it: into `lacking` on one
@@ -206,6 +207,7 @@ void gather(const Site& site, const HubSpec& spec, const Share& share,
             std::vector<std::pair<std::string, std::vector<uint8_t>>>& files,
             std::vector<std::string>& lacking, ContentPack& out) {
   const vfs::SearchPath& sp = *share.sp;
+  for (const FilmShare::Made& m : share.made) files.emplace_back(share.prefix + m.name, m.bytes);
   // The names asked for, the folders' files too.
   std::set<std::string> want;
   std::vector<std::string> folders;
@@ -333,9 +335,18 @@ fs::path film_index(const Site& site, std::string_view sha, const char* of = "")
 
 }  // namespace
 
+bool film_content_kept(const Site& site, std::string_view sha, FilmContent& out) {
+  out = {};
+  if (site.archive == nullptr || site.archive->dir.empty()) return false;
+  std::ifstream game(film_index(site, sha, "-game"));
+  if (!game || !read_index(site, film_index(site, sha), out.pack)) return false;
+  std::getline(game, out.game);
+  return true;
+}
+
 bool film_content(const Site& site, const HubSpec& spec, std::string_view sha,
                   const std::string& file, FilmContent& out, std::string& error) {
-  out = {};
+  if (film_content_kept(site, sha, out)) return true;
   if (!spec.film_files) {
     error = "the page cannot draw films yet";
     return false;
@@ -344,17 +355,12 @@ bool film_content(const Site& site, const HubSpec& spec, std::string_view sha,
     error = "this hub keeps no archive to keep the film's files in (--archive=<dir>)";
     return false;
   }
-  const fs::path index = film_index(site, sha), of = film_index(site, sha, "-game");
-  if (std::ifstream game(of); game && read_index(site, index, out.pack)) {
-    std::getline(game, out.game);
-    return true;
-  }
   movie::FilmFiles film;
   if (!film.open(fs::path(std::u8string(file.begin(), file.end())), error)) return false;
   // Each game's files, held as long as the pack is made of them.
   std::map<std::string, std::shared_ptr<const vfs::SearchPath>, std::less<>> held;
   std::string why;  // the last game this hub has none of
-  const FilesOf files = [&](std::string_view game) -> const vfs::SearchPath* {
+  const auto files = [&](std::string_view game) -> const vfs::SearchPath* {
     auto it = held.find(game);
     if (it == held.end()) {
       it = held.emplace(std::string(game), pack_files(site, game, why)).first;
@@ -364,7 +370,7 @@ bool film_content(const Site& site, const HubSpec& spec, std::string_view sha,
     return it->second.get();
   };
   std::vector<FilmShare> named;
-  if (!spec.film_files(film, files, named, error) || named.empty()) {
+  if (!spec.film_files({film, film.pack(), site.content, files}, named, error) || named.empty()) {
     if (error.empty()) error = why.empty() ? "the film names no game" : why;
     return false;
   }
@@ -376,11 +382,13 @@ bool film_content(const Site& site, const HubSpec& spec, std::string_view sha,
       error = why;
       return false;
     }
-    shares.push_back({shares.empty() ? "" : web::guest_prefix(n.game), sp, std::move(n.names)});
+    shares.push_back({shares.empty() ? "" : web::guest_prefix(n.game), sp, std::move(n.names),
+                      std::move(n.made)});
   }
-  if (!make_pack(site, spec, shares, index, out.pack, error)) return false;
+  if (!make_pack(site, spec, shares, film_index(site, sha), out.pack, error)) return false;
   note_pack_game(content_dir(site), out.pack.sha, several_games(site) ? out.game : std::string());
-  write_file(of, {reinterpret_cast<const uint8_t*>(out.game.data()), out.game.size()});
+  write_file(film_index(site, sha, "-game"),
+             {reinterpret_cast<const uint8_t*>(out.game.data()), out.game.size()});
   return true;
 }
 

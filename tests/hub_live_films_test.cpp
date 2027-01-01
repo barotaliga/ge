@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 #include "check.hpp"
 #include "hub/archive.hpp"
@@ -127,23 +128,35 @@ TEST(a_film_is_packed_sent_and_drawn_with_every_game_s_files) {
   CHECK(ge::vfs::write_pak({{"maps/yard.bsp", bytes("yard")}, {"models/imp.mdl", bytes("imp")}},
                            &pak, &error));
   put(root / "viewer/pak0.pak", std::string(pak.begin(), pak.end()));
-  spec.film_files = [](const ge::movie::FilmFiles& f, const FilesOf& files,
-                       std::vector<FilmShare>& needs, std::string& why) {
-    if (!has(f.text(), "map yard") || files("one") == nullptr) {
+  int asked = 0;
+  spec.film_files = [&asked](const FilmAsk& q, std::vector<FilmShare>& needs, std::string& why) {
+    asked++;
+    if (!has(q.film.text(), "map yard") || q.pack.empty() || q.files("one") == nullptr) {
       why = "no map";
       return false;
     }
-    needs = {{"one", {"maps/yard.bsp"}}, {"two", {"models/imp.mdl"}}};
+    needs = {{"one", {"maps/yard.bsp"}, {{"film-sets/yard.ged", bytes("stands")}}},
+             {"two", {"models/imp.mdl"}, {}}};
     return true;
   };
+  // Made on a thread of its own: the page waits, asking again.
+  CHECK(has(ask(spec, m, "/movie/night", site).body, "Getting the film ready"));
   FilmContent content;
-  CHECK(film_content(site, spec, m.list[0].live.sha, m.list[0].live.file, content, error));
+  for (int i = 0; i < 500 && !film_content_kept(site, m.list[0].live.sha, content); i++)
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
   CHECK(content.game == std::string("one"));
-  CHECK(content.pack.files == size_t{2});
+  CHECK(content.pack.files == size_t{3});
   std::ifstream list(fs::path(content_dir(site)) / content_list_path(content.pack.sha));
   const std::string names((std::istreambuf_iterator<char>(list)), {});
-  CHECK(has(names, "maps/yard.bsp") && has(names, "guests/two/models/imp.mdl"));
-  page = ask(spec, m, "/movie/night", site).body;
+  CHECK(has(names, "film-sets/yard.ged") && has(names, "maps/yard.bsp") &&
+        has(names, "guests/two/models/imp.mdl"));
+  // The index stands before the job is off the queue: the page may wait once more.
+  for (int i = 0; i < 500; i++) {
+    page = ask(spec, m, "/movie/night", site).body;
+    if (!has(page, "Getting the film ready")) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  CHECK(asked == 1);
   CHECK(has(page, "--film=/movie-files/night.gesz"));
   CHECK(has(page, "--pack=/" + content_path(content.pack.sha)) && !has(page, "pak0.pak"));
   // Read back with no look into the film: it need not be there.

@@ -213,7 +213,7 @@ std::string kept_in(const HttpServer& s) {
 // What the request's answer draws from.
 Site site_of(const HttpServer& s, const HttpRequest& req) {
   return {s.archive,     s.unix_s, req.host, s.viewer_dir,      req.gzip,   s.stills, s.relays,
-          s.relay_demos, s.games,  s.finer,  s.lock != nullptr, s.free_dir, req.have};
+          s.relay_demos, s.games,  s.finer,  s.lock != nullptr, s.free_dir, req.have, s.content};
 }
 
 // A page that draws gives its ticket to itself, asked for its head alone (web/unlock.hpp).

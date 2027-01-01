@@ -552,7 +552,7 @@ Answer movie_page(const HubSpec& spec, const Movies& all, const Movie& m, bool v
   const bool has_live = !m.live.file.empty(), has_video = !m.files.empty();
   FilmStage stage;
   if (has_live && !(video && has_video))
-    stage = film_stage(site, spec, m.live, file_path(live_name(m)));
+    stage = film_stage(site, spec, m.live, file_path(live_name(m)), *all.packs);
   const bool live = has_live && (stage.draws || !has_video) && !(video && has_video);
   std::string h = top + nav(spec, "Movies");
   h += live ? "<main class=\"filmpage\"><section class=\"stage\">" + stage.html + "</section>"

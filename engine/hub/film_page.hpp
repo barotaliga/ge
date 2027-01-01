@@ -11,6 +11,7 @@
 
 #include <string>
 
+#include "hub/film_packs.hpp"
 #include "hub/live_films.hpp"
 #include "hub/pages.hpp"
 #include "hub/spec.hpp"
@@ -24,6 +25,6 @@ struct FilmStage {
 };
 // `url`: the film's pack on this hub.
 FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film,
-                     const std::string& url);
+                     const std::string& url, FilmPacks& packs);
 
 }  // namespace ge::hub

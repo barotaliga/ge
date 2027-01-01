@@ -673,6 +673,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   const bool free = o.download != 1;
   several.start(spec, games, o.content, free ? "" : o.viewer, true, free);
   if (free) http.free_dir = o.free;
+  http.content = o.content;
   if (o.lock != 0) {
     lock.viewer_dir = o.viewer;
     lock.maps_an_hour = o.lock_maps;

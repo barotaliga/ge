@@ -197,8 +197,9 @@ what is shown.
 
 **A film drawn live.** The visitor is sent the whole pack (`/movie-files/night-watch.gesz`) and the files
 its games need, and the page's own viewer plays it. What it needs of each game is the game's to say
-(`HubSpec::film_files`): first the game the film is played in, then the ones it borrows figures from. All
-of it is one content pack, made the first time and kept under `content/` like a demo's, the borrowed
+(`HubSpec::film_files`): first the game the film is played in, then the ones it borrows figures from, and
+files the game makes for the film. It is worked out on a thread of its own, once a film file
+(`film_packs.hpp`), while the film's page waits. All of it is one content pack, made the first time and kept under `content/` like a demo's, the borrowed
 games' files under `guests/<game>/` (`web::guest_prefix`). The rules on which game files a hub sends
 (`hub_download`, the lock, a map the hub fetches) hold for it as for a demo; the film's own pack is sent
 as the operator put it there. A hub whose viewer plays no films says so on the page and offers the film

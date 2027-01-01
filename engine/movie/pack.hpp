@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -34,6 +35,7 @@ class FilmFiles {
   const std::string& text() const { return text_; }  // the .ges
   const std::string& name() const { return name_; }  // its name without the ending
   bool packed() const { return !bytes_.empty(); }
+  std::span<const uint8_t> pack() const { return bytes_; }  // the .gesz; empty for a .ges
   bool has(std::string_view file) const;
   bool read(const std::string& file, std::vector<uint8_t>& out) const;
   // The path a file of the film can be opened at; "" in a pack, or when it is not the film's.

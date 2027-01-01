@@ -35,11 +35,13 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "hub/api.hpp"
+#include "hub/film_packs.hpp"
 #include "hub/live_films.hpp"
 #include "hub/pages.hpp"
 #include "hub/spec.hpp"
@@ -85,6 +87,7 @@ struct Movies {
     bool said = false;
   };
   std::map<std::string, Seen> seen;
+  std::unique_ptr<FilmPacks> packs = std::make_unique<FilmPacks>();  // what its films draw from
   LiveFilms live;                 // `live.packs`: where a .ges film's pack is kept
   std::vector<std::string> said;  // lines for the operator, taken by the process
 };

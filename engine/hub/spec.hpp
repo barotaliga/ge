@@ -174,9 +174,24 @@ struct HubSetting {
 struct FilmShare {
   std::string game;  // one of `HubSpec::games` ("" on a hub of one game)
   std::vector<std::string> names;
+  // Files the game made for the film, written into the pack as they are (where the map's own things
+  // stand before anyone has come). They hold nothing of the game's files: a hub that sends only
+  // free content (docs/hub.md) sends them too.
+  struct Made {
+    std::string name;
+    std::vector<uint8_t> bytes;
+  };
+  std::vector<Made> made;
 };
-// A game's own files; null when this hub has none (or is still opening them).
-using FilesOf = std::function<const vfs::SearchPath*(std::string_view game)>;
+// What the game is asked about a film with.
+struct FilmAsk {
+  const movie::FilmFiles& film;   // its text, and the recordings and models it brings
+  std::span<const uint8_t> pack;  // all of it: the `.gesz`
+  std::string_view content;       // the hub's --content word, as `open` has it ("" none)
+  // A game's own files; null when this hub has none, or is still opening them. They stay as they
+  // are until the answer is given.
+  std::function<const vfs::SearchPath*(std::string_view game)> files;
+};
 
 struct HubSpec {
   std::string game;                // the game's name, on every answer ("Shooter's Edge")
@@ -239,12 +254,12 @@ struct HubSpec {
   std::function<bool(std::string_view map, const vfs::SearchPath& files,
                      std::vector<std::string>& names, std::string& error)>
       map_files;
-  // THE FILMS DRAWN IN THE PAGE (film_page.hpp): what the film (its text, and the recordings and
-  // models it brings) needs of each game it is made with: first the game whose viewer plays it,
-  // then the ones it only borrows figures from. False with the reason in a visitor's words. Unset:
-  // the viewer plays no films, and their pages offer the film itself to take home.
-  std::function<bool(const movie::FilmFiles& film, const FilesOf& files,
-                     std::vector<FilmShare>& needs, std::string& error)>
+  // THE FILMS DRAWN IN THE PAGE (film_page.hpp): what the film needs of each game it is made with:
+  // first the game whose viewer plays it, then the ones it only borrows figures from. False with
+  // the reason in a visitor's words. Asked once a film file (by its hash), and again when a map it
+  // lacked has come, ON A THREAD OF ITS OWN while the other hooks answer pages. Unset: the viewer
+  // plays no films, and their pages offer the film itself to take home.
+  std::function<bool(const FilmAsk& ask, std::vector<FilmShare>& needs, std::string& error)>
       film_files;
   // The hub keeps player stats (it runs the account service, `--accounts`): the nav bar links the
   // Leaders page (stats_page.hpp). The hub's main sets it; a game leaves it false.

@@ -95,7 +95,10 @@ struct FilmContent {
   std::string game;      // the one it is played in
   bool opening = false;  // not made yet: a game's files are still being opened
 };
-// ... of the `.gesz` at `file`, its SHA-256 `sha`. Made the first time, read back after.
+// ... read back, of the film whose pack's SHA-256 is `sha`; false when none was made.
+bool film_content_kept(const Site& site, std::string_view sha, FilmContent& out);
+// ... of the `.gesz` at `file`, made when none was: seconds of work, so film_packs.hpp does it on a
+// thread of its own.
 bool film_content(const Site& site, const HubSpec& spec, std::string_view sha,
                   const std::string& file, FilmContent& out, std::string& error);
 // ... made again on its next ask (a map it lacked has come).

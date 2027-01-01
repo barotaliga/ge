@@ -139,6 +139,7 @@ struct HttpServer {
   Finer* finer = nullptr;                   // the packs' finer files (finer.hpp; null: none)
   const RelayDemos* relay_demos = nullptr;  // the relays' recordings (relay_demos.hpp; null none)
   Lock* lock = nullptr;  // the game's files go out locked (lock.hpp; null: plain)
+  std::string content;   // the --content word, for the films' files (Site::content)
   std::string free_dir;  // only free content is sent, out of here ("": all is)
 };
 

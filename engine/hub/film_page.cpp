@@ -19,7 +19,7 @@
 namespace ge::hub {
 
 FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film,
-                     const std::string& url) {
+                     const std::string& url, FilmPacks& packs) {
   FilmStage out;
   LoadingLook look{film.map, "", site.stills, nullptr, picture_tools(spec, save_glyph(url))};
   if (!spec.film_files || !viewer_built(site, spec)) {
@@ -31,21 +31,19 @@ FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film
   }
   FilmContent content;
   std::string why;
-  bool made = film_content(site, spec, film.sha, film.file, content, why);
+  FilmState state = packs.ask(site, spec, film, content, why);
   MapGate gate;
-  if (made && !content.pack.missing_maps.empty()) {
+  if (state == FilmState::made && !content.pack.missing_maps.empty()) {
     gate = map_gate(spec, content.game, content.pack.missing_maps);
     if (gate.state == MapWant::ready) {  // every map has come: the pack is made again with them
-      content_forget_film(site, film.sha);
-      made = film_content(site, spec, film.sha, film.file, content, why);
-      gate = made && !content.pack.missing_maps.empty()
-                 ? map_gate(spec, content.game, content.pack.missing_maps)
-                 : MapGate{};
+      packs.again(site, film);
+      state = packs.ask(site, spec, film, content, why);
+      gate = {};
     }
   }
-  if (!made && content.opening) {
+  if (state == FilmState::making) {
     gate.state = MapWant::fetching;
-    gate.html = "Opening the game's files...";
+    gate.html = "Getting the film ready...";
     gate.refresh_s = 1;
   }
   look.game = content.game;
@@ -55,7 +53,7 @@ FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film
     out.refresh_s = gate.refresh_s;
     return out;
   }
-  if (!made) {
+  if (state == FilmState::failed) {
     out.draws = false;
     out.html =
         loading_stop(spec, look, "The film cannot be drawn here: " + html_escape(why) + ".", "");
