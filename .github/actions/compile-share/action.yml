@@ -55,7 +55,7 @@ runs:
         if [ -z "$run" ] || ! gh run download "$run" -R "$REPO" -p 'linux-compile-*' -D "$out"; then
           echo "no queue run's entries for $SHA; compiling what main's cache lacks"
         fi
-        find "$out" -name '*.tar' | while read -r t; do tar -xf "$t" -C .cache/ccache; rm "$t"; done
+        tools/queue-build.sh unpack "$out"
     - shell: bash
       env:
         PRESET: ${{ inputs.preset }}
