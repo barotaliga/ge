@@ -198,7 +198,7 @@ These reach a game by themselves once the steps before them are done. Open each 
 - Theatre and full screen on the hub's pages (M179).
 - The hub's own sliders, checkboxes and dropdowns (M226); a game's choices picked by their pictures
   come with its rows (`HubSpec::setting_pictures`). The game standing beside the settings as they
-  change: `HubSpec::preview_map` and a viewer that knows `--preview` (`docs/hub.md`).
+  change: `HubSpec::preview_map`, `preview_files` (what it draws, so a visitor does not wait for a whole match's files) and a viewer that knows `--preview` (`docs/hub.md`).
 - The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).

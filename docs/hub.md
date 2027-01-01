@@ -777,7 +777,7 @@ stands on one of its maps, and each change shows in it at once; on a phone it st
 | Piece | How |
 | --- | --- |
 | Which game, which map | The ones of the picture the visitor came from (`/settings?game=<id>&map=<map>`), else the first game whose files are open and whose `HubSpec::preview_map` names a map. A game for which it names none has its rows alone |
-| The game | Its viewer told `--preview --map=<map>` (`web/viewer_args.hpp`) with that map's pack, nothing more to download than a match there. It takes no key and no mouse: the page has boxes to write in |
+| The game | Its viewer told `--preview --map=<map>` (`web/viewer_args.hpp`) with a pack of what it draws (`HubSpec::preview_files`: the map, the status bar, the weapon in hand; unset, the match's own pack). What the browser holds from a match is not fetched again. It takes no key and no mouse: the page has boxes to write in |
 | When it starts | Once the page is in view, in a browser that can draw it and is not set to save data. Until then, and where it cannot, the picture of the chosen HUD (the first row with `pictures`) stands there |
 | A change | Each row whose value moved is a line on `Module.geCommands` (`page_commands`); the upscaled graphics go by `web::page_finer` |
 | A choice pointed at in a pick window | Shown and not kept; leaving it brings the kept one back. The window opens over the rows and leaves the game in sight |

@@ -53,10 +53,11 @@ std::string preview_html(const HubSpec& spec, const Site& site, const PreviewOf&
   std::string why, map = of.map;
   bool packed = false;
   if (viewer_built(site, spec)) {
-    packed = map_content(site, spec, map, pack, why, of.game);
+    packed = map_content(site, spec, map, pack, why, of.game, PackUse::preview);
     // A map the visitor came from that this hub has not got (a match elsewhere): the game's own.
     const std::string own = packed ? map : spec.preview_map(site.content, of.game);
-    if (own != map) packed = map_content(site, spec, map = own, pack, why, of.game);
+    if (own != map)
+      packed = map_content(site, spec, map = own, pack, why, of.game, PackUse::preview);
   }
   if (!packed && row.empty()) return "";
   h += "<img class=\"sample\" alt=\"\" hidden>";

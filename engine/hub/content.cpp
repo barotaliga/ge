@@ -376,10 +376,12 @@ void say_once(const HubSpec& spec, const std::string& line) {
 }  // namespace
 
 bool map_content(const Site& site, const HubSpec& spec, std::string_view map, ContentPack& out,
-                 std::string& error, std::string_view game) {
+                 std::string& error, std::string_view game, PackUse use) {
   out = {};
   const HubGame* of = several_games(site) ? site.games->find(game) : nullptr;
-  const auto& map_files = of != nullptr ? of->map_files : spec.map_files;
+  const auto& less = of != nullptr ? of->preview_files : spec.preview_files;
+  const bool preview = use == PackUse::preview && less;
+  const auto& map_files = preview ? less : of != nullptr ? of->map_files : spec.map_files;
   if (!map_files) {
     error = "the game names no map's files";
     return false;
@@ -393,7 +395,8 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
     return false;
   }
   const fs::path index = fs::path(content_dir(site)) / "content" /
-                         ("map-" + (of != nullptr ? of->id + "-" : "") + std::string(map) + ".txt");
+                         (std::string(preview ? "preview-" : "map-") +
+                          (of != nullptr ? of->id + "-" : "") + std::string(map) + ".txt");
   const std::string of_game = of != nullptr ? of->id : "";
   if (read_index(site, index, out)) {
     note_pack_game(content_dir(site), out.sha, of_game);
@@ -422,8 +425,8 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
   std::vector<std::string> names;
   if (!map_files(map, *files, names, error) ||
       !make_pack(site, spec, *files, names, index, out, error)) {
-    say_once(spec, "content pack for the map " + (of_game.empty() ? "" : of_game + "/") +
-                       std::string(map) + ": " + error);
+    say_once(spec, (preview ? "preview pack for the map " : "content pack for the map ") +
+                       (of_game.empty() ? "" : of_game + "/") + std::string(map) + ": " + error);
     return false;
   }
   note_pack_game(content_dir(site), out.sha, of_game);

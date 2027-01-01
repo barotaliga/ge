@@ -76,7 +76,8 @@ TEST(the_viewer_waits_aside_with_the_map_s_own_pack) {
   std::ofstream(fs::path(site.viewer_dir) / "test_game_viewer.js") << "// the viewer\n";
   const std::vector<uint8_t> map = {'B', 'S', 'P'};
   std::vector<uint8_t> pak;
-  CHECK(ge::vfs::write_pak({{"maps/tower.bsp", map}, {"maps/yard.bsp", map}}, &pak, &error));
+  CHECK(ge::vfs::write_pak({{"maps/tower.bsp", map}, {"maps/yard.bsp", map}, {"gfx/bar.lmp", {1}}},
+                           &pak, &error));
   std::ofstream(fs::path(site.viewer_dir) / "pak0.pak", std::ios::binary)
       .write(reinterpret_cast<const char*>(pak.data()), static_cast<std::streamsize>(pak.size()));
   HubSpec s = spec();
@@ -95,5 +96,16 @@ TEST(the_viewer_waits_aside_with_the_map_s_own_pack) {
   CHECK(a.body.find("<template>") < a.body.find(words));  // nothing starts by itself
   CHECK(settings_answer(s, "/settings?map=elsewhere", a, site));
   CHECK(has(a.body, "--map=yard"));  // a map this hub has not got: the game's own
+  // A game that names the preview's files has a pack of their own made; the match's stays.
+  s.preview_files = [](std::string_view m, const ge::vfs::SearchPath&,
+                       std::vector<std::string>& names, std::string&) {
+    names = {"maps/" + std::string(m) + ".bsp", "gfx/bar.lmp"};
+    return true;
+  };
+  ContentPack less, match;
+  CHECK_MSG(map_content(site, s, "tower", less, error, "", PackUse::preview), error);
+  CHECK(map_content(site, s, "tower", match, error) && match.sha == pack.sha);
+  CHECK(less.sha != pack.sha && settings_answer(s, "/settings?map=tower", a, site));
+  CHECK(has(a.body, "--pack=/" + content_path(less.sha)));
   ge::test::clear_dir(dir);
 }

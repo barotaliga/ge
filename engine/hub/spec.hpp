@@ -135,6 +135,10 @@ struct HubGame {
   std::function<bool(std::string_view map, const vfs::SearchPath& files,
                      std::vector<std::string>& names, std::string& error)>
       map_files;
+  // As `HubSpec::preview_files`, for this game's maps.
+  std::function<bool(std::string_view map, const vfs::SearchPath& files,
+                     std::vector<std::string>& names, std::string& error)>
+      preview_files;
   std::function<bool(std::string_view map)> map_shown;
   // Whether a match of this game can be played in a page. False (only watched): the Play page and
   // its form for a visitor's own map leave the game out.
@@ -269,6 +273,12 @@ struct HubSpec {
   // for a visitor who comes from none: a name among `game`'s maps ("" on a hub of one game), one
   // that shows much at a small download. "": that game's viewer draws no preview. Unset: none does.
   std::function<std::string(std::string_view content, std::string_view game)> preview_map;
+  // The content paths that preview draws from, named as `map_files` names a match's: the map and
+  // what stands in the picture, without the other players, their sounds and the rest. Unset: the
+  // match's own (`map_files`), which a visitor may find a long wait for a settings page.
+  std::function<bool(std::string_view map, const vfs::SearchPath& files,
+                     std::vector<std::string>& names, std::string& error)>
+      preview_files;
   std::string page_add_bot;            // adds a bot to the visitor's own match
   std::string page_ready, page_break;  // the player is ready, is not (both or neither)
   // Whether a map the packs hold is one to play (a game keeps some models as maps). Unset: all.
