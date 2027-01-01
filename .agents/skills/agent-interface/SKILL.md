@@ -148,7 +148,8 @@ bug), `sim-system`, `labs`, `skill-reflection` and `commit`, plus one per plugin
 Each is a `SKILL.md` alone: lessons accumulate in each game
 repo, and a lesson that would hold for every game is promoted upstream into the skill's text.
 One that a PLAYER's agent can follow with only the built programs also goes into
-`<game>_cli install-skills` (`docs/gamecli.md` § The player's skills): today `movie` and `move-scripts`.
+`<game>_cli install-skills` (`docs/gamecli.md` § The player's skills): today `movie`,
+`player-config` and `move-scripts`.
 A new consumer skill is a directory with its `SKILL.md`; `tests/cli_skills_test.cpp` checks
 its front matter, and the scaffold's `AGENTS.md` routes it through the block sync writes.
 
