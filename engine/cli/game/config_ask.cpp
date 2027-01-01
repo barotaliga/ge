@@ -123,6 +123,10 @@ int work_out(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
   for (const Player::File& f : p.files)
     if (f.there && !(p.have_config && f.path == p.dir / beside))
       order.push_back({Kind::file, f.path.string(), {}});
+  // With no config.cfg there it is read all the same.
+  if (std::error_code ec;
+      !beside.empty() && !p.have_config && ctx.places.own.empty() && fs::exists(p.dir / beside, ec))
+    order.push_back({Kind::file, (p.dir / beside).string(), {}});
   order.push_back({Kind::file, std::string(con::kAutoexecFile), {}});
   order.push_back({Kind::command_line, {}, {}});
   con::start(c, order, con::tokenize(ctx.flag("args")));

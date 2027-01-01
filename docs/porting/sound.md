@@ -11,7 +11,8 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Engine | `engine/audio/channels.hpp` | Sounds in a world: distance gain and pan, entity channels, the channel limit and stealing |
 | Engine | `engine/audio/ambient.hpp`, `rack.hpp` | Ambient beds: looped layers whose levels walk to targets (`Loop::whole`) |
 | Engine | `engine/audio/room.hpp`, `reverb.hpp` | The room round the listener probed by rays (mean free path, open share, RT60), the reverb it makes |
-| Engine | `engine/audio/music.hpp`, `music_console.hpp`, `flac.hpp` | The soundtrack: a stereo track off the game thread, `cd` and `bgmvolume` |
+| Engine | `engine/audio/sound_file.hpp` | Any sound file, WAV, FLAC, OGG or MP3, told by content: whole (`read_sound_mono`) or as it plays (`open_sound`); the names one may be kept under (`sound_names`, with `vfs::find_any`) |
+| Engine | `engine/audio/music.hpp`, `music_console.hpp`, `flac.hpp` | The soundtrack in any of the four: a stereo track decoded as it plays, off the game thread, its loop tags kept; `cd` and `bgmvolume` |
 | Engine | `engine/net/voice.hpp`, `voice_codec.hpp`, `engine/console/talk.hpp` | Voice chat: Opus, the gate and push-to-talk, the host's relay by route, the jitter buffer, the mix; the talk commands |
 | Engine | `engine/audio/faders.hpp` | The buses by what a sound is: effects, music, ambience; `volume` the master over effects and ambience, `s_effectsvolume`, `s_ambientvolume`, `bgmvolume` (`s_musicvolume`) |
 | Engine | `engine/audio/meter.hpp` | A sound checked by its meters when nobody can listen |
@@ -40,7 +41,8 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 
 ## Adding a game
 
-1. `open_sound` in the adapter; every sound by the game's own names. Loops: a file looped whole
+1. `open_sound` in the adapter; every sound by the game's own names, each read through
+   `engine/audio/sound_file.hpp` so a player's FLAC, OGG or MP3 stands in for the WAV. Loops: a file looped whole
    needs `Loop::whole` (`Loop::file` loops only with a cue point).
 2. Its ambience and entity loop sounds through the shared beds, and the distances its loops carry in
    the adapter (`GameAdapter::loops`): measure them at the original's mixer, since a game that

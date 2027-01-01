@@ -58,8 +58,12 @@ int change_line(Ctx& ctx, Player& p, Says says, With with, const std::string& wh
   if (ctx.has("file") || one_game) {
     if (ctx.has("file"))
       file.path = config_to_write(ctx, p, ctx.flag("file"));
+    else if (!ctx.places.own.empty())
+      file.path = ctx.places.own;
+    else if (ctx.side == Side::client)  // beside the game's own config.cfg, not the shared one
+      file.path = p.dir / con::kConfigFile;
     else
-      file.path = ctx.places.own.empty() ? p.files[p.written].path : fs::path(ctx.places.own);
+      file.path = p.files[p.written].path;
     if (file.path.empty())
       return refuse(ctx, 2, "--file=" + ctx.flag("file") + " leads out of the configs' folder",
                     "name a config (--file=duel), or give its whole path");
