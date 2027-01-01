@@ -27,6 +27,8 @@ int slot_of(const NetHistory& h, int i) {
   return static_cast<int>((h.count - 1 - static_cast<uint32_t>(i)) % kNetPackets);
 }
 
+bool came(PacketMark m) { return m == PacketMark::arrived || m == PacketMark::stale; }
+
 }  // namespace
 
 void net_arrived(NetHistory& h, double round_trip_ms, bool stale) {
@@ -36,6 +38,10 @@ void net_arrived(NetHistory& h, double round_trip_ms, bool stale) {
 
 void net_lost(NetHistory& h, uint32_t n) {
   for (uint32_t i = 0; i < std::min<uint32_t>(n, kNetPackets); i++) put(h, 0, PacketMark::lost);
+}
+
+void net_choked(NetHistory& h, uint32_t n) {
+  for (uint32_t i = 0; i < std::min<uint32_t>(n, kNetPackets); i++) put(h, 0, PacketMark::choked);
 }
 
 PacketMark net_mark(const NetHistory& h, int i) {
@@ -50,15 +56,14 @@ float net_round_trip(const NetHistory& h, int i) {
 
 double net_ping_ms(const NetHistory& h) {
   double sum = 0;
-  int came = 0;
+  int n = 0;
   for (int i = 0; i < kept(h); i++) {
-    const PacketMark m = net_mark(h, i);
-    if ((m == PacketMark::arrived || m == PacketMark::stale) && net_round_trip(h, i) >= 0) {
+    if (came(net_mark(h, i)) && net_round_trip(h, i) >= 0) {
       sum += net_round_trip(h, i);
-      came++;
+      n++;
     }
   }
-  return came > 0 ? sum / came : 0;
+  return n > 0 ? sum / n : 0;
 }
 
 int net_loss_percent(const NetHistory& h) {
@@ -72,7 +77,7 @@ int net_loss_percent(const NetHistory& h) {
 std::string net_words(const NetHistory& h) {
   bool measured = false;
   for (int i = 0; i < kept(h) && !measured; i++)
-    measured = net_mark(h, i) != PacketMark::lost && net_round_trip(h, i) >= 0;
+    measured = came(net_mark(h, i)) && net_round_trip(h, i) >= 0;
   const std::string ping = measured ? core::num::to_fixed(net_ping_ms(h), 0) : "--";
   return "PING " + ping + "  LOSS " + std::to_string(net_loss_percent(h)) + "%";
 }
@@ -98,18 +103,20 @@ float draw_net_graph(ui::DrawList& dl, const Frame& frame, const Style& style, c
   const float right = box.right() - pad;
   const float per_ms = graph_h / kNetGraphMs;
   const ui::Color late = ui::hex(0xf2c94c);  // a frame no longer held: the picture waited
+  const ui::Color held = ui::hex(0x8fb3d9);  // held back by the server: the rate was used up
   for (int i = 0; i < kNetPackets; i++) {
     const PacketMark m = net_mark(h, i);
     if (m == PacketMark::none) break;
     const float x = right - bar * static_cast<float>(i + 1);
-    const float tall = m == PacketMark::lost ? graph_h
-                                             : std::clamp(net_round_trip(h, i) * per_ms,
-                                                          std::max(1.0f, frame.px(1)), graph_h);
-    const bool unknown = m != PacketMark::lost && net_round_trip(h, i) < 0;
-    const ui::Color c = m == PacketMark::lost    ? style.bad
-                        : unknown                ? style.track
-                        : m == PacketMark::stale ? late
-                                                 : style.good;
+    const float tall =
+        came(m) ? std::clamp(net_round_trip(h, i) * per_ms, std::max(1.0f, frame.px(1)), graph_h)
+                : graph_h;
+    const bool unknown = came(m) && net_round_trip(h, i) < 0;
+    const ui::Color c = m == PacketMark::lost     ? style.bad
+                        : m == PacketMark::choked ? held
+                        : unknown                 ? style.track
+                        : m == PacketMark::stale  ? late
+                                                  : style.good;
     dl.rect({x, base - tall, std::max(1.0f, bar - 1), tall}, c);
   }
   return h_box;

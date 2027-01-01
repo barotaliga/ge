@@ -2,17 +2,20 @@
 // corner under the other readouts. One bar a packet, newest on the right: its height is the round
 // trip the client measured when it came (the newest move it acknowledged), green when it came
 // whole, yellow when it named a frame the client no longer held (the picture waited for a full
-// one), and a red bar to the top for each packet that never came. Above the bars, the ping (the
-// mean round trip of the packets that came) and the loss (the share that never came), over the
-// last `kNetPackets`.
+// one), a red bar to the top for each packet that never came, and a grey-blue one for each packet
+// the server held back to keep within the player's rate. Above the bars, the ping (the mean round
+// trip of the packets that came) and the loss (the share that never came), over the last
+// `kNetPackets`.
 //
 // ANY GAME'S CLIENT records into a `NetHistory` as it reads its packets (`net_arrived`,
-// `net_lost`) and the kit draws it; the setting is registered with the corner readouts
-// (corner_readouts.hpp's `add_readout_cvars`).
+// `net_lost`, `net_choked`) and the kit draws it; the setting is registered with the corner
+// readouts (corner_readouts.hpp's `add_readout_cvars`). Its value 2 draws the sign that shows only
+// while the connection is poor instead (net_sign.hpp).
 //
 // ge:summary The net graph (scr_netgraph): each packet's round trip, the lost ones, ping and loss
 // ge:keywords hud net-graph netgraph scr_netgraph ping packet-loss lost-packets round-trip
-// ge:keywords net-history net_arrived net_lost net_ping_ms net_loss_percent draw_net_graph
+// ge:keywords net-history net_arrived net_lost net_choked
+// ge:keywords net_ping_ms net_loss_percent draw_net_graph
 // ge:skill ui net
 // ge:test tests/hud_net_graph_test.cpp
 #pragma once
@@ -33,6 +36,7 @@ enum class PacketMark : uint8_t {
   arrived,  // came whole
   stale,    // came, but named a frame the client no longer held
   lost,     // never came
+  choked,   // held back by the server: the player's rate was used up
 };
 
 // The last packets, oldest overwritten. Allocation-free.
@@ -48,6 +52,9 @@ struct NetHistory {
 void net_arrived(NetHistory& h, double round_trip_ms, bool stale = false);
 // `n` packets never came (a gap in the sequence before the one that did).
 void net_lost(NetHistory& h, uint32_t n);
+// `n` packets the server held back before the one that came, as it says in that packet. They are
+// not lost: they were never sent.
+void net_choked(NetHistory& h, uint32_t n);
 // The `i`th newest packet (0 the newest); `none` past what was recorded.
 PacketMark net_mark(const NetHistory& h, int i);
 float net_round_trip(const NetHistory& h, int i);

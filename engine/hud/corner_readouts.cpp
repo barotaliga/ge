@@ -41,12 +41,13 @@ void add_readout_cvars(gc::Cvars& cvars, ReadoutSettings& s) {
   cvars.bind({.name = "scr_netgraph",
               .fallback = std::to_string(s.net),
               .flags = gc::kArchive,
-              .help = "Whether a graph of the packets from the server is shown in a corner.",
+              .help = "Whether a corner shows how the packets from the server arrive.",
               .kind = gc::CvarKind::integer,
               .min = 0,
-              .max = 1,
-              .values = "0: off; 1: each packet's round trip, the lost ones in red, with the "
-                        "ping and the loss",
+              .max = 2,
+              .values = "0: off; 1: always, a graph of each packet's round trip, the lost ones in "
+                        "red, with the ping and the loss; 2: only a small sign, and only while "
+                        "the connection is poor: packet loss, a high or uneven delay, a full link",
               .related = "scr_showfps netstatus"},
              &s.net);
 }
