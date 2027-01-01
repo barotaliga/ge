@@ -50,10 +50,6 @@ void every_field(Io& io, Kept& k, uint64_t version) {
     field(io, t.name);
     field(io, t.score);
   }
-  if (version > 2) {
-    field(io, f.event);
-    field(io, f.folder);
-  }
 }
 
 }  // namespace

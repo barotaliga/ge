@@ -147,57 +147,6 @@ TEST(an_item_lists_recordings_and_archives_to_look_into) {
   CHECK(got.recordings[1].facts.name == "all.pack" && got.recordings[1].archive == -1);
 }
 
-// As archive.org's own page for an archive: a heading, folders without a link, a cell for a
-// picture.
-TEST(an_archive_that_is_no_zip_is_listed_by_its_page) {
-  SiteReading how = reading();
-  how.archives = {zip_archives()};
-  SiteListing out;
-  std::string why;
-  RecordingSite site;
-  CHECK(read_site("archive:old", site, why));
-  const SiteQuestion ask = site_questions(site, how)[0];
-  CHECK(read_site_list(site, ask, R"({"files":[{"name":"a/all.tar","size":"17269207040"},
-    {"name":"big.zip","size":"5000000000"},{"name":"small.zip","size":"900"},
-    {"name":"all.tar.log","size":"12"}]})",
-                       how, out, why));
-  CHECK(out.archives.size() == 3 && out.recordings.empty());
-  CHECK(out.archives[0].kind == kListedByPage && out.archives[1].kind == kListedByPage);
-  CHECK(out.archives[2].kind == 0);
-  const SiteArchive tar = out.archives[0];
-  CHECK_MSG(archive_page(tar) == how.archive_org + "/download/old/a/all.tar/", archive_page(tar));
-  const std::string page =
-      "<html><table class=\"archext\"><caption>listing of all.tar</caption>\n"
-      "<tr><th>file<th>as jpg<th>timestamp<th>size</tr>\n"
-      "<tr><td>site/store/9vsdr<td><td>2013-05-02 19:37:07<td id=\"size\"></tr>\n"
-      "<tr><td><a href=\"//elsewhere/x\">site/store/9vsdr/x9 &amp; dr.zip</a><td>"
-      "<td>1998-08-22 15:02:46<td id=\"size\">2795667</tr>\n"
-      "<tr><td><a href=\"//elsewhere/y\">site/store/9vsdr/dm3.rec</a><td><a href=\"z\">jpg</a>"
-      "<td>1998-08-23 00:00:00<td id=\"size\">12</tr>\n"
-      "<tr><td><a href=\"//elsewhere/r\">site/store/readme.txt</a><td><td>x<td>5</tr>\n"
-      "<tr><td><a href=\"//elsewhere/e\">site/store/none.rec</a><td><td>x<td></tr>\n"
-      "<tr><td><a href=\"//elsewhere/u\">../../up.rec</a><td><td>x<td>7</table></html>";
-  SiteListing got;
-  CHECK_MSG(read_archive_page(tar, page, how, got, why), why);
-  CHECK(got.recordings.size() == 3);
-  const SiteRecording& zip = got.recordings[0];
-  CHECK(zip.opens == 0 && zip.archive < 0 && zip.facts.name == "x9 _ dr.zip");
-  // The address is made of the name, never the page's own link.
-  CHECK_MSG(zip.url == archive_page(tar) + "site%2Fstore%2F9vsdr%2Fx9%20%26%20dr.zip", zip.url);
-  CHECK(zip.facts.bytes == 2795667 && zip.facts.written_s == 903798166);
-  CHECK(got.recordings[1].opens < 0 && got.recordings[1].facts.bytes == 12);
-  // A name that climbs stays in the folder: it is one word there.
-  CHECK_MSG(kept_at(site, got.recordings[2]) == "old/a_all.tar_.._/up.rec",
-            kept_at(site, got.recordings[2]));
-  CHECK(kept_at(site, zip) == "old/a_all.tar_site_store_9vsdr/x9 _ dr");
-  // Folders every one lies in are left out, but for the last.
-  SiteListing one;
-  CHECK(read_archive_page(tar, page.substr(0, page.find("<tr><td><a href=\"//elsewhere/r")), how,
-                          one, why));
-  CHECK(one.recordings[0].folder == "a_all.tar_9vsdr");
-  CHECK(!read_archive_page(tar, "<html>Please wait</html>", how, one, why) && !why.empty());
-}
-
 TEST(a_repository_lists_its_files_at_the_version_asked_for) {
   const SiteListing out = list(site("github:someone/demos"), R"({"sha":"x","tree":[
     {"path":"finals","type":"tree"},{"path":"finals/x_dm3.rec","type":"blob","size":9,"sha":"ab"}]})");

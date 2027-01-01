@@ -44,10 +44,6 @@ RecordingFacts facts_of(const Demo& demo) {
   RecordingFacts f;
   if (demo.recording) f.format = demo.recording->type.value_or("");
   f.game = demo.game.value_or("");
-  if (demo.event) {
-    f.event = demo.event->name.value_or("");
-    if (demo.event->stage) f.event += (f.event.empty() ? "" : " ") + *demo.event->stage;
-  }
   if (demo.server) f.server = demo.server->name.value_or("");
   if (demo.start) f.start_s = date_seconds(*demo.start).value_or(0);
   f.duration_ms = demo.duration_ms.value_or(-1);

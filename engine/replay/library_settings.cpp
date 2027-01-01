@@ -83,10 +83,7 @@ void find_typed(console::Console& c, const LibrarySettings& s, const std::string
     c.print("No demos found.");
   else
     c.print(std::to_string(hits.size()) + (hits.size() == 1 ? " demo" : " demos") +
-            (hits.size() > kLines
-                 ? std::string(", the ") + (hits[0].how != 0 ? "best " : "newest ") +
-                       std::to_string(kLines) + " shown."
-                 : "."));
+            (hits.size() > kLines ? ", the newest " + std::to_string(kLines) + " shown." : "."));
   if (library.state().at_work) c.print("Your folders are still being read, so there may be more.");
 }
 

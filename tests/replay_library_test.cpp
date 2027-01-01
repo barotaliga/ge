@@ -166,10 +166,9 @@ TEST(an_index_from_before_the_numbers_is_still_read) {
   const std::vector<uint8_t> now = write_library_index("r", all);
   // Today's: the mark (5 bytes), the version, "r" (2), the count, two empty texts, bytes,
   // written_s, stamp and beside at 0 (6), then the rest, then the seal the writer adds.
-  // Its last two bytes are the event and the folder, both empty.
   std::span<const uint8_t> body;
   CHECK(ge::save::sealed_body(now, body));
-  old.bytes.insert(old.bytes.end(), body.begin() + 15, body.end() - 2);
+  old.bytes.insert(old.bytes.end(), body.begin() + 15, body.end());
   old.seal();
   std::vector<KeptRecording> back;
   CHECK(read_library_index(old.bytes, "r", back) && back.size() == 1);

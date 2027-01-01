@@ -128,7 +128,7 @@ std::vector<RecordingsPage::State::Found> RecordingsPage::State::find_in(Found::
     } else if (!in_place(row)) {
       continue;
     }
-    out.push_back({row, in, h.row, h.how});
+    out.push_back({row, in, h.row});
   }
   return out;
 }
@@ -146,7 +146,6 @@ void RecordingsPage::State::find() {
   const auto row = [&](const Found& f) -> const Recording& { return *rows_of(f).list[f.by]; };
   std::merge(here.begin(), here.end(), theirs.begin(), theirs.end(), std::back_inserter(found),
              [&](const Found& a, const Found& b) {
-               if (a.how != b.how) return a.how < b.how;
                const auto x = mark(a), y = mark(b);
                return stands_before(row(a), row(b), order, x.get(), y.get());
              });

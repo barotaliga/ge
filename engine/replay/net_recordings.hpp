@@ -16,18 +16,12 @@
 // A FETCH is one at a time, the others wait for it. The file is `.part` until its size, its digest
 // (a site that gives one) and its packing are right. An archive at an item or in a repository is
 // looked into where it lies, and one recording taken out of it, by asking for those bytes alone.
-// One that can only come whole is a folder here, with each of its recordings in it.
-//
-// WHAT A SITE LISTED IS KEPT in `cache`, so a list that takes the site a minute is not asked for
-// again the same day: an item's and a repository's for a day, a hub's and a relay's, which gain a
-// match any minute, for ten minutes. `ask_again` passes over it. Lists alone are in it, named by
-// a digest of their address, and one past its time is deleted.
 //
 // ge:summary The player's sites with recordings: asked for their lists, one fetched and checked
 // ge:keywords demo_sources net-demos demos-from-the-net fetch download progress sites hub relay
-// ge:keywords internet-archive github part-file http-proxy remote-archive ranges list-cache
+// ge:keywords internet-archive github part-file http-proxy remote-archive ranges
 // ge:skill replay net
-// ge:test tests/replay_recordings_page_net_test.cpp tests/replay_net_archive_test.cpp
+// ge:test tests/replay_recordings_page_net_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -49,7 +43,6 @@ struct NetRecordingsSetup {
   std::string agent = "ge";             // who asks, as a site sees it
   std::function<std::string()> proxy;   // "host:port"; none or "": straight to the sites
   std::function<void(const std::string& line)> say;  // the console: why a site did not answer
-  std::string cache{};  // a folder of its own for the lists; "": asked each time
 };
 
 struct NetSite {
@@ -79,13 +72,11 @@ class NetRecordings {
   void set(NetRecordingsSetup setup);
 
   void open(double now_s);
-  void ask_again();  // every site, whatever is kept of its list
+  void ask_again();  // those that did not answer
   void step();
 
   const std::vector<NetSite>& sites() const;
   bool asking() const;
-  // Nothing is asked and `rows()` has all that came. `step` must go on until then.
-  bool settled() const;
   std::shared_ptr<const RecordingRows> rows() const;  // never null; `number` tells a new list
   // Whether `path` is one of theirs, the site it is from (its place in `sites()`), or -1.
   int site_of(const std::string& path) const;
@@ -93,9 +84,7 @@ class NetRecordings {
   void fetch(const std::string& path);
   NetFetch fetching(const std::string& path) const;
   std::string file_of(const std::string& path) const;  // once it is here; "" before
-  // The same, of an archive with several: each, by name, `file_of`'s first.
-  std::vector<std::string> files_of(const std::string& path) const;
-  size_t coming() const;  // on their way or waiting
+  size_t coming() const;                               // on their way or waiting
 
   // The setting changed as if typed; an `i` past the last adds one. False with `why`, a line for
   // the player.
