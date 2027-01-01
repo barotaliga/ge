@@ -5,6 +5,18 @@ It works the same way in Quake, QuakeWorld, Quake II, Quake III and Return to Ca
 Each texture can also bring its bumps, its shine and its glow. Whatever you leave out is made from
 your picture.
 
+The quick way, for a pack you downloaded:
+
+```
+secli files check quake ~/Downloads/textures.zip        what it holds that your game has; writes nothing
+secli files add quake ~/Downloads/textures.zip --yes    puts it in the right place
+secli files which quake city4_2                         which file is drawn, and what lies behind it
+secli files remove quake textures                       takes it out again
+```
+
+It copies pictures, sounds and models, whichever way the pack was packed, and never runs or changes
+anything of yours. The rest of this page is for doing it by hand, or for making your own.
+
 ## Where
 
 Everything goes under the game's own folder in the data folder (type `path` in the console to see
@@ -23,6 +35,11 @@ q1/id1/                          Quake and QuakeWorld
     #lava1.png                   a name with * in it is written with #
     models/
       player_0.png               a model's first skin
+    charsets/
+      conchars.png               the letters: the console, chat and menus
+    wad/
+      num_0.png                  the status bar's pictures, by the names in the game's gfx.wad
+      sbar.png
     my-textures.pk3              a whole pack, left as you got it
     dm3.pk3                      any name works
   progs/
@@ -35,6 +52,9 @@ q2/baseq2/
     base1/
       e1u1/
         floor1_1.png             on the map base1 only
+  pics/
+    conchars.png                 the letters
+    num_0.png                    the status bar's pictures
 q3/baseq3/
   textures/
     base_wall/
@@ -60,6 +80,9 @@ rtcw/main/
     skull.png                    a model's skin
 ```
 
+- **Letters** (a charset) are one square picture of 16 by 16 letters. Makers name it after themselves:
+  name yours `conchars.png`, or `secli files add quake povo5.png --charset --yes`. The bars and the letters
+  are read when the game starts.
 - Quake III's and Wolfenstein's menus, letters and status bars work the same way, under the names
   their packs give them (`q3/baseq3/menu/art/fight_0.png`, `q3/baseq3/gfx/2d/bigchars.png`).
 - A picture is `.png`, `.tga` or `.jpg`. It may be up to 8 times as wide and tall as the game's own;
@@ -108,7 +131,9 @@ take them all.
 
 ## For agents
 
-`games/shooters_edge/classic/content/own_pictures.hpp` finds the files, `own_maps.hpp` beside it reads
+`secli files` is `games/shooters_edge/cli/files.cpp` over `classic/content/own_packs.hpp` (a pack sorted, put in and
+taken out) and `known_pictures.hpp` (every picture name a game has, with its size); the players' agents read
+`games/shooters_edge/cli/skills/files/` (M228). `games/shooters_edge/classic/content/own_pictures.hpp` finds the files, `own_maps.hpp` beside it reads
 the maps, `kits/bsp/surface_maps.hpp` lays them into a map's atlas, `client/world/own_thing_maps.hpp` puts
 them on the models of a game drawn by materials, and `enhance/own_maps.hpp` makes the missing ones (`client/world/own_maps_job.hpp` runs it beside the
 game). The rows are in [`docs/goals/M152.md`](goals/M152.md).

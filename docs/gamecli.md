@@ -138,6 +138,31 @@ secli games add ~/Downloads --only=quake2 --yes
 The code: `games/shooters_edge/cli/games.cpp` over `classic/content/find_games.hpp`. The player's
 skill (`secli skill`, `secli install-skills`) tells an agent the same.
 
+## Textures, charsets and packs
+
+`secli files` answers where a game's files are, which of two wins, and puts a downloaded pack in so that it
+comes out again ([`own-textures.md`](own-textures.md) is the player's page).
+
+```sh
+secli files quake                             # the folders and packs in the order they win, and what was added
+secli files which quake city4_2 --map=dm3     # the file drawn, those behind it, where the player's own may lie
+secli files check quake pack.zip              # what would go where, and how much of it this game has
+secli files add quake pack.zip --yes          # put in; without --yes the plan
+secli files remove quake pack                 # out again
+```
+
+- **Nothing of the game's is written.** A pack becomes one `.pk3` of its own in the folder we keep for that game
+  (`se/<folder>` in an install of the player's), named in `files-added.txt` beside it; `remove` takes only those
+  files, and leaves one that changed since.
+- **A download is not trusted:** only pictures, sounds and models are taken, sizes and names are checked before
+  anything is unpacked, and configs are named to be read, never copied.
+- A pack that fits no name of the game is refused (`--anyway`), with its charsets named
+  (`--charset=<name>`).
+- `known` is counted against the maps, models and pictures the player has, so a wall of a map he lacks counts as
+  not known.
+
+The code: `cli/files.cpp` over `classic/content/own_packs.hpp` and `known_pictures.hpp`.
+
 ## Settings
 
 - **The player's config** is the game's own `config.cfg`, read on a console of the CLI's own. A

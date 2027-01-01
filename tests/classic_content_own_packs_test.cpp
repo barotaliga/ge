@@ -20,6 +20,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/known_pictures.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/own_art.hpp"
 #include "shooters_edge/classic/content/own_packs.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
@@ -191,6 +192,21 @@ TEST(letters_under_any_name_are_told_and_used_when_named) {
   as.as = "../dot";
   q.check(q.root / "dot.tga", as);
   CHECK(!q.ok);
+}
+
+// A pack keeps what it likes in a picture's alpha: only a wall the game itself has holes in
+// (`{fence`) is open there.
+TEST(a_players_wall_is_solid_whatever_its_alpha) {
+  Quake q("ge_own_packs_solid");
+  write(q.keeps / "textures/plat.tga", picture(128, 128, 0));
+  write(q.keeps / "textures/{fence.tga", picture(128, 128, 0));
+  q.open();
+  for (const char* name : {"plat", "{fence"}) {
+    Bytes store;
+    const auto walls = ct::map_textures(q.files, "dm3", map_with(name), store, false);
+    CHECK(walls.size() == 1 && walls[0].own && walls[0].rgba.size() == size_t(128) * 128 * 4);
+    CHECK(walls[0].rgba[3] == (name[0] == '{' ? 0 : 255) && walls[0].rgba[0] == 0);
+  }
 }
 
 TEST(a_pack_is_put_in_read_by_the_game_and_taken_out) {

@@ -20,6 +20,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -28,6 +29,7 @@ namespace ge::classic::content {
 
 struct PictureSize {
   int width = 0, height = 0;  // 0: not looked at (a game whose pictures are full-colour files)
+  std::vector<std::string> maps{};  // the maps that hold it, where a map holds its textures
 };
 using KnownPictures = std::map<std::string, PictureSize, std::less<>>;
 

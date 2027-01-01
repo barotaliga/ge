@@ -193,6 +193,15 @@ void take_wrappers_off(const SearchPath& files, const KnownPictures& known, cons
   }
 }
 
+// The map `textures/<map>/x` is for alone; "" when the game has no map of that name.
+std::string map_of(const SearchPath& files, std::string_view to) {
+  if (!to.starts_with("textures/")) return {};
+  const size_t cut = to.find('/', 9);
+  if (cut == std::string_view::npos) return {};
+  std::string folder(to.substr(9, cut - 9));
+  return vfs::find(files.vfs, "maps/" + folder + ".bsp") != nullptr ? folder : std::string();
+}
+
 // Whether the picture `to` stands for one the game has: itself, a map's own copy of it
 // (textures/dm3/x), or a map of its surface (x_norm).
 bool stands_for(const SearchPath& files, const KnownPictures& known, std::string_view to) {
@@ -308,6 +317,10 @@ class Checker {
       e.to = place_of_file(name);
       if (e.to.empty() && ask_.as.empty())
         return leave(l, "nothing says where it goes: its folder is missing");
+    } else if (std::ranges::any_of(out_->source.sources, [&](const vfs::Source& s) {
+                 return own_key(s.path).ends_with(name);
+               })) {
+      return;  // an archive in the archive, looked into: its files stand in the list themselves
     } else {
       return leave(l, not_read(ending));
     }
@@ -402,7 +415,7 @@ class Checker {
         out_->clashes.push_back({e.from, e.to});
         continue;
       }
-      std::vector<uint8_t> store;
+      if (const std::string map = map_of(files_, e.to); !map.empty()) ++out_->maps[map];
       e.known = e.picture && e.to.find("levelshots/") == std::string::npos
                     ? stands_for(files_, known_, e.to)
                 : e.picture || beside_the_packs(e.to) || e.to.starts_with("maps/") ||
@@ -551,14 +564,17 @@ bool check_pack(const SearchPath& files, const Profile& content, const PackAsk& 
 std::string pack_name(std::string_view text) {
   std::string out;
   for (const char c : own_key(text)) {
-    const bool plain = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
-    if (plain && !(out.empty() && (c == '_' || c == '-')))
+    const bool letter = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    const bool gap = !out.empty() && (out.back() == '-' || out.back() == '_');
+    if (letter)
       out += c;
-    else if (!plain && !out.empty() && out.back() != '-')
-      out += '-';
+    else if (gap)
+      out.back() = '-';
+    else if (!out.empty())
+      out += c == '_' ? '_' : '-';
     if (out.size() == 48) break;
   }
-  while (!out.empty() && out.back() == '-') out.pop_back();
+  while (!out.empty() && (out.back() == '-' || out.back() == '_')) out.pop_back();
   return out.empty() ? "pack" : out;
 }
 
@@ -637,8 +653,9 @@ bool remove_pack(const fs::path& keeps, const std::string& name, std::vector<std
     }
   }
   packs.erase(it);
+  std::error_code ec;
+  if (const fs::path dir = keeps / "textures"; fs::is_empty(dir, ec) && !ec) fs::remove(dir, ec);
   if (packs.empty()) {
-    std::error_code ec;
     fs::remove(keeps / kList, ec);
     return true;
   }

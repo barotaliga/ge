@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <map>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -94,6 +96,19 @@ bool open_named(gc::Ctx& ctx, const char* usage, Opened* out, int* exit) {
   return true;
 }
 
+// A word of the line offered next. A name from a download may hold what a shell would run: then it
+// stands in single quotes, where nothing is.
+std::string in_quotes(const std::string& s) {
+  if (s.find_first_of("\"$`\\!") == std::string::npos) return "\"" + s + "\"";
+  std::string out = "'";
+  for (const char c : s)
+    if (c == '\'')
+      out += "'\\''";
+    else
+      out += c;
+  return out + "'";
+}
+
 // WHICH FILE.
 
 constexpr std::array<std::string_view, 3> kEndings = {".png", ".tga", ".jpg"};
@@ -145,7 +160,14 @@ struct Holder {
   uint64_t size = 0;
   int width = 0, height = 0;
   bool wins = false;
-  bool operator==(const Holder& h) const { return name == h.name && at == h.at; }
+  // A texture pack answers with and without `textures/`: one file under two names is one holder.
+  bool operator==(const Holder& h) const {
+    const auto bare = [](std::string_view n) {
+      return n.starts_with("textures/") ? n.substr(9) : n;
+    };
+    return at == h.at && (name == h.name ||
+                          (kind == "texture_pack" && h.kind == kind && bare(name) == bare(h.name)));
+  }
 };
 
 void measure(Holder* h, std::span<const uint8_t> bytes) {
@@ -229,6 +251,45 @@ Which which(const Opened& o, const std::string& stem, const std::string& map) {
   return w;
 }
 
+// Each wall the player has a picture of for some maps alone, by its name for every map, with those
+// maps: there that picture goes before the one for every map.
+using MapsOwn = std::map<std::string, std::set<std::string>>;
+MapsOwn maps_own(const Opened& o) {
+  MapsOwn out;
+  const auto one = [&](std::string_view name) {
+    const std::string key = content::own_key(name);
+    if (!key.starts_with("textures/")) return;
+    const size_t cut = key.find('/', 9), dot = key.rfind('.');
+    if (cut == std::string::npos || dot == std::string::npos || dot < cut) return;
+    const std::string folder = key.substr(9, cut - 9);
+    if (vfs::find(o.files.vfs, "maps/" + folder + ".bsp") == nullptr) return;
+    const std::string_view ending = std::string_view(key).substr(dot);
+    if (std::ranges::find(kEndings, ending) == kEndings.end() && ending != ".link") return;
+    out["textures/" + key.substr(cut + 1, dot - cut - 1)].insert(folder);
+  };
+  if (const auto own = content::own_listing(o.files); own != nullptr) {
+    for (const auto& [name, at] : own->loose) one(name);
+    for (const auto& [name, at] : own->packed) one(name);
+    for (const auto& [name, at] : own->loosely) one(name);
+  }
+  for (const vfs::Source& src : o.files.vfs.sources) {
+    for (const std::string& f : src.files) one(f);
+    for (const auto& e : src.pak.entries) one(e.path);
+    for (const auto& e : src.zip.entries) one(e.name);
+  }
+  return out;
+}
+
+std::string joined(const auto& words, size_t most = 12) {
+  std::string out;
+  size_t n = 0;
+  for (const std::string& w : words) {
+    if (n++ == most) return out + " and " + std::to_string(words.size() - most) + " more";
+    out += (out.empty() ? "" : ", ") + w;
+  }
+  return out;
+}
+
 std::string size_text(const Holder& h) {
   return h.width > 0 ? std::to_string(h.width) + " x " + std::to_string(h.height)
                      : std::to_string(h.size) + " bytes";
@@ -274,12 +335,14 @@ int which_file(gc::Ctx& ctx, const Opened& o, const std::string& name) {
     rows.push_back(holder_json(h));
     text += (h.wins ? "Used: " : "Behind it: ") + holder_text(h) + "\n";
   }
+  // Loose, it would lose to the packs in some games; `files add` puts it where it wins.
+  const std::string yours = "secli files add " + o.word + " <your file> --as=" + in_quotes(name);
   return gc::answer(ctx,
                     json_obj({{"name", json_str(name)},
                               {"known", json_bool(true)},
                               {"files", json_arr(rows)},
-                              {"put_yours_at", json_str((o.keeps / name).string())}}),
-                    text + "Yours would go at " + (o.keeps / name).string() + "\n",
+                              {"put_yours_with", json_str(yours)}}),
+                    text + "To put yours before it: " + yours + "\n",
                     name + " comes from " + all.front().at, "");
 }
 
@@ -338,10 +401,19 @@ int cmd_which(gc::Ctx& ctx) {
     text += "The game's own is " + std::to_string(size.width) + " x " +
             std::to_string(size.height) + "; yours may be up to 8 times as wide and tall\n";
   if (!there) text += std::string(o.game->what) + " has no picture of this name of its own\n";
-  text += "Yours may lie in any of these, the first that has one wins:\n";
+  std::set<std::string> others;
+  if (ctx.flag("map").empty())
+    if (const MapsOwn all = maps_own(o); all.contains(stem)) others = all.at(stem);
+  if (!others.empty())
+    text += "On these maps a picture for that map alone is drawn instead (--map=<map> names it): " +
+            joined(others, 40) + "\n";
+  const std::vector<std::string> on =
+      it == o.known.end() ? std::vector<std::string>{} : it->second.maps;
+  if (!on.empty()) text += "Seen on: " + joined(on) + "\n";
+  text += "A loose picture may lie in any of these, the first that has one wins:\n";
   for (const std::string& p : w.places)
     text += "  " + (o.keeps / p).string() + "  (.png, .tga or .jpg)\n";
-  short_text = mine ? stem + " is yours, from " + w.player.front().at : stem + " is the game's own";
+  short_text = mine ? stem + " is drawn from " + w.player.front().at : stem + " is the game's own";
   return gc::answer(
       ctx,
       json_obj({{"name", json_str(stem)},
@@ -350,6 +422,8 @@ int cmd_which(gc::Ctx& ctx) {
                 {"game_size", json_arr({json_num(size.width), json_num(size.height)})},
                 {"yours", json_arr(rows)},
                 {"game", json_arr(own)},
+                {"other_on_maps", strings({others.begin(), others.end()})},
+                {"seen_on_maps", strings(on)},
                 {"places", strings(w.places)},
                 {"folder", json_str(o.keeps.string())}}),
       text, short_text, "");
@@ -386,7 +460,13 @@ int cmd_files(gc::Ctx& ctx) {
   for (size_t i = all.size(); i-- > 0;) {
     const vfs::Source& s = all[i];
     const bool folder = s.kind == vfs::SourceKind::directory;
-    const size_t n = folder                            ? s.files.size()
+    // Packs, and what this program keeps there, are no loose files of the game's.
+    const auto loose = [](const std::string& f) {
+      const std::string key = content::own_key(f);
+      return !is_archive(key) && key != "files-added.txt" && !key.starts_with("settings/") &&
+             !key.starts_with("screenshots/") && !key.starts_with("saves/");
+    };
+    const size_t n = folder ? size_t(std::ranges::count_if(s.files, loose))
                      : s.kind == vfs::SourceKind::pack ? s.pak.entries.size()
                                                        : s.zip.entries.size();
     sources.push_back(json_obj({{"path", json_str(s.path)},
@@ -478,7 +558,10 @@ std::vector<std::pair<std::string, std::string>> check_json(const Looked& l) {
                              {"known", json_bool(e.known)},
                              {"width", json_num(e.width)},
                              {"height", json_num(e.height)}}));
+  std::vector<std::string> maps;
+  for (const auto& [map, n] : l.check.maps) maps.push_back(map);
   return {{"game", json_str(l.o.game->id)},
+          {"for_maps_alone", strings(maps)},
           {"source", json_str(l.ask.source)},
           {"files", number(l.check.take.size())},
           {"known", number(l.check.known)},
@@ -493,9 +576,19 @@ std::vector<std::pair<std::string, std::string>> check_json(const Looked& l) {
 
 std::string check_text(const Looked& l) {
   const content::PackCheck& c = l.check;
-  std::string text = std::to_string(c.take.size()) + " files would be used, " +
-                     std::to_string(c.known) + " of them for something " +
-                     std::string(l.o.game->what) + " has\n";
+  std::string text;
+  if (c.known > 0 || c.charsets.size() < c.take.size())
+    text = std::to_string(c.take.size()) + " files would be used, " + std::to_string(c.known) +
+           " of them for something " + std::string(l.o.game->what) + " has\n";
+  size_t for_maps = 0;
+  std::vector<std::string> maps;
+  for (const auto& [map, n] : c.maps) {
+    for_maps += n;
+    maps.push_back(map + " (" + std::to_string(n) + ")");
+  }
+  if (!maps.empty())
+    text += std::to_string(for_maps) +
+            " are each for one map alone, and not seen on any other: " + joined(maps, 40) + "\n";
   const auto some = [&](const std::string& head, size_t n, const auto& line) {
     if (n == 0) return;
     text += head + "\n";
@@ -503,14 +596,18 @@ std::string check_text(const Looked& l) {
     if (n > 8) text += "  and " + std::to_string(n - 8) + " more\n";
   };
   std::vector<const content::PackEntry*> good, unknown;
-  for (const content::PackEntry& e : c.take) (e.known ? good : unknown).push_back(&e);
+  for (const content::PackEntry& e : c.take) {
+    const std::string file = fs::path(stem_of(e.from)).filename().string();
+    if (!e.known && std::ranges::find(c.charsets, file) != c.charsets.end()) continue;
+    (e.known ? good : unknown).push_back(&e);
+  }
   const auto entry = [](const content::PackEntry* e) {
     return e->from + " -> " + e->to +
            (e->width > 0 ? " (" + std::to_string(e->width) + " x " + std::to_string(e->height) + ")"
                          : "");
   };
   some("Where they go:", good.size(), [&](size_t i) { return entry(good[i]); });
-  some("Names the game does not have (another map's or mod's, or nothing uses them):",
+  some("Names the game does not have (another map's or mod's, or a new model's in it):",
        unknown.size(), [&](size_t i) { return entry(unknown[i]); });
   some("Two for one place, the second left out (--from=<folder> chooses):", c.clashes.size(),
        [&](size_t i) { return c.clashes[i].from + " -> " + c.clashes[i].why; });
@@ -524,29 +621,50 @@ std::string check_text(const Looked& l) {
   return text;
 }
 
-std::string quoted(const std::string& s) { return "\"" + s + "\""; }
-
 std::string add_line(const gc::Ctx& ctx, const Looked& l) {
-  std::string line = "secli files add " + l.o.word + " " + quoted(l.ask.source);
+  std::string line = "secli files add " + l.o.word + " " + in_quotes(l.ask.source);
   for (const char* f : {"from", "as", "name"})
-    if (!ctx.flag(f).empty()) line += std::string(" --") + f + "=" + quoted(ctx.flag(f));
+    if (!ctx.flag(f).empty()) line += std::string(" --") + f + "=" + in_quotes(ctx.flag(f));
   if (l.ask.letters)
-    line += l.ask.charset.empty() ? " --charset" : " --charset=" + quoted(l.ask.charset);
+    line += l.ask.charset.empty() ? " --charset" : " --charset=" + in_quotes(l.ask.charset);
   return line;
+}
+
+// Whether the source is one picture on its own.
+bool one_picture(const Looked& l) {
+  const std::string key = content::own_key(l.ask.source);
+  return std::ranges::any_of(kEndings, [&](std::string_view e) { return key.ends_with(e); });
+}
+
+// Nothing in it has a name of the game's: why, and the line that says what it is for.
+std::string no_name(const gc::Ctx& ctx, const Looked& l, std::string* next) {
+  const std::string game(l.o.game->what);
+  if (one_picture(l)) {
+    *next = add_line(ctx, l) + " --as=textures/<name of a wall>";
+    return game +
+           " has no picture of that name: say what it replaces (--as=<name>), or that it "
+           "is the letters (--charset)";
+  }
+  const auto& sets = l.check.charsets;
+  if (sets.empty()) {
+    *next = "secli files check " + l.o.word + " " + in_quotes(l.ask.source);
+    return "nothing in it is for a name " + game + " has";
+  }
+  *next =
+      add_line(ctx, l) + " --charset=" + (sets.size() == 1 ? in_quotes(sets[0]) : "<one of them>");
+  return "it holds " + std::to_string(sets.size()) + (sets.size() == 1 ? " set" : " sets") +
+         " of letters: " + joined(sets) +
+         (sets.size() == 1 ? "" : "; look at the pictures and choose one");
 }
 
 int cmd_check(gc::Ctx& ctx) {
   Looked l;
   int exit = 0;
   if (!look(ctx, "secli files check quake textures.zip", &l, &exit)) return exit;
-  const bool none = l.check.known == 0;
-  std::string next = add_line(ctx, l);
-  if (none && !l.check.charsets.empty()) next += " --charset=" + quoted(l.check.charsets[0]);
-  return gc::answer(ctx, json_obj(check_json(l)), check_text(l),
-                    none ? "nothing in it is for a name " + std::string(l.o.game->what) + " has"
-                         : std::to_string(l.check.known) + " of " +
-                               std::to_string(l.check.take.size()) + " files fit",
-                    next);
+  std::string next = add_line(ctx, l), sum = std::to_string(l.check.known) + " of " +
+                                             std::to_string(l.check.take.size()) + " files fit";
+  if (l.check.known == 0) sum = no_name(ctx, l, &next);
+  return gc::answer(ctx, json_obj(check_json(l)), check_text(l), sum, next);
 }
 
 int cmd_add(gc::Ctx& ctx) {
@@ -557,17 +675,15 @@ int cmd_add(gc::Ctx& ctx) {
   const std::string given = l.ask.letters && !l.ask.charset.empty() ? l.ask.charset : file;
   const std::string name = content::pack_name(
       !ctx.flag("name").empty() ? ctx.flag("name")
-                                : std::string_view(given).substr(0, given.find('.')));
+                                : std::string_view(given).substr(0, given.find_first_of(".[(", 1)));
   auto fields = check_json(l);
   fields.emplace_back("name", json_str(name));
   fields.emplace_back("folder", json_str(l.o.keeps.string()));
-  if (l.check.known == 0 && !ctx.has("anyway"))
-    return gc::refuse(ctx, 1,
-                      "nothing in " + file + " is for a name " + std::string(l.o.game->what) +
-                          " has, so nothing would change (--anyway puts it in all the same)",
-                      l.check.charsets.empty()
-                          ? "secli files check " + l.o.word + " " + quoted(l.ask.source)
-                          : add_line(ctx, l) + " --charset=" + quoted(l.check.charsets[0]));
+  if (l.check.known == 0 && !ctx.has("anyway")) {
+    std::string next;
+    const std::string why = no_name(ctx, l, &next);
+    return gc::refuse(ctx, 1, why + ". --anyway puts it in under its own name", next);
+  }
   if (!ctx.has("yes")) {
     fields.emplace_back("done", json_bool(false));
     return gc::answer(
@@ -587,26 +703,35 @@ int cmd_add(gc::Ctx& ctx) {
   now.game = l.o.game;
   now.root = l.o.root;
   now.keeps = l.o.keeps;
-  if (open_files(ctx, now, &error))
+  std::set<std::string> others;  // maps with a picture of their own before one of these
+  if (open_files(ctx, now, &error)) {
+    const MapsOwn on_maps = maps_own(now);
     for (const content::PackEntry& e : l.check.take) {
       if (!e.picture || e.to.ends_with(".link")) continue;
+      if (const auto at = on_maps.find(stem_of(e.to)); at != on_maps.end())
+        others.insert(at->second.begin(), at->second.end());
       const Which w = which(now, stem_of(e.to), "");
       const auto ours = std::ranges::find_if(w.player, &Holder::wins);
       if (ours == w.player.end() || ours->at != (now.keeps / put.files[0].path).string())
         hidden.push_back(e.to + (ours == w.player.end() ? "" : " behind " + ours->at));
     }
-  std::string text = name + " was put in:\n";
+  }
+  std::string text;
   for (const auto& f : put.files) {
     files.push_back((l.o.keeps / f.path).string());
     text += "  " + files.back() + "\n";
   }
   for (size_t i = 0; i < hidden.size() && i < 8; ++i)
     text += (i == 0 ? "Not drawn, another file of yours wins:\n  " : "  ") + hidden[i] + "\n";
+  if (!others.empty())
+    text +=
+        "On these maps a picture for that map alone is drawn instead: " + joined(others, 40) + "\n";
   text += "Textures show at the next map; letters and the status bar when the game starts.\n";
   text += "To take it out: secli files remove " + l.o.word + " " + name + "\n";
   fields.emplace_back("done", json_bool(true));
   fields.emplace_back("files_written", strings(files));
   fields.emplace_back("hidden", strings(hidden));
+  fields.emplace_back("hidden_on_maps", strings({others.begin(), others.end()}));
   return gc::answer(ctx, json_obj(fields), text, name + " was put in", "");
 }
 
@@ -620,7 +745,7 @@ int cmd_remove(gc::Ctx& ctx) {
   std::string why;
   if (!content::remove_pack(o.keeps, ctx.words[0], &kept, &why))
     return gc::refuse(ctx, 1, why, "secli files " + o.word);
-  std::string text = ctx.words[0] + " was taken out\n";
+  std::string text;
   for (const std::string& k : kept) text += "Changed since, so it stays: " + k + "\n";
   return gc::answer(ctx, json_obj({{"removed", json_str(ctx.words[0])}, {"kept", strings(kept)}}),
                     text, ctx.words[0] + " was taken out", "");

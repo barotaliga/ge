@@ -272,6 +272,10 @@ void replace_picture(const SearchPath& files, std::string_view map, bsp::MapPict
     p.rgba_width = static_cast<uint32_t>(mine->image.width);
     p.rgba_height = static_cast<uint32_t>(mine->image.height);
     p.rgba = std::move(mine->image.rgba);
+    // Only a wall the game has holes in (`{fence`) is open where the picture is: a pack may keep
+    // anything else in its alpha (the big Quake II one a shine), and its walls are solid.
+    if (!p.name.starts_with('{'))
+      for (size_t i = 3; i < p.rgba.size(); i += 4) p.rgba[i] = 255;
     p.own = true;
     places.insert(places.begin(), std::move(mine->stem));
   }

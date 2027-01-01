@@ -89,7 +89,7 @@ TEST(a_pack_is_checked_added_named_and_removed) {
   CHECK(p.run({"files", "add", "quake", set, "--yes"}) == 1 && p.says("--charset="));
   CHECK(p.run({"files", "add", "quake", set, "--charset=fine"}) == 0);
   CHECK(p.says("nothing was put in yet"));
-  const fs::path keeps = p.root / "Quake/se/id1";
+  const fs::path keeps = p.root / "Quake/id1";
   CHECK(!fs::exists(keeps / "textures"));
 
   CHECK(p.run({"files", "add", "quake", set, "--charset=fine", "--yes"}) == 0);
@@ -101,6 +101,16 @@ TEST(a_pack_is_checked_added_named_and_removed) {
   CHECK(p.run({"files", "add", "quake", set, "--charset=bold", "--yes"}) == 0);
   CHECK(p.says("another file of yours wins"));
   CHECK(p.run({"files", "quake"}) == 0 && p.says("fine (from set.zip)"));
+
+  // A picture for every map, where one for a map alone goes before it.
+  write(keeps / "textures/start/wall.tga", picture(64));
+  write(p.root / "dl/wall.tga", picture(64));
+  const std::string wall = (p.root / "dl/wall.tga").string();
+  CHECK(p.run({"files", "add", "quake", wall}) == 1 && p.says("--as=textures/"));
+  CHECK(p.run({"files", "add", "quake", wall, "--as=textures/wall", "--anyway", "--yes"}) == 0);
+  CHECK(p.says("for that map alone is drawn instead: start"));
+  CHECK(p.run({"files", "which", "quake", "textures/wall", "--json"}) == 0);
+  CHECK(p.says("\"other_on_maps\":[\"start\"]"));
 
   CHECK(p.run({"files", "remove", "quake", "fine"}) == 0);
   CHECK(!fs::exists(keeps / "textures/fine.pk3") && fs::exists(keeps / "textures/bold.pk3"));

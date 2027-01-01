@@ -22,7 +22,9 @@ description: "The folders, file names and formats of every kind of replacement i
   as the game's folder, and both are read.
 - A mod or mission pack is a folder beside it (`Quake/hipnotic/`), and its files win over the game's while it is played.
   Files put in `id1` still show under a mod, where the mod has none of its own.
-- To use a game that is somewhere else, for one command: `--fs_basedir_q1=<the folder that holds id1>` (`_q2`, `_q3`, `_rtcw`).
+- To use a game that is somewhere else, for one command: `--fs_basedir_q1=<the folder that holds id1>` (`_q2`, `_q3`, `_rtcw`); new files then
+  go in that folder's own `id1/`. To keep it: `secli games add`, or `fs_data_game` in the game's console with
+  `cfg_save`.
 
 ## What a pack is
 
@@ -35,10 +37,10 @@ Within each game folder; the mod's folder comes before the game's, and `se/` bef
 
 | | Quake | Quake II | Quake III, Wolfenstein |
 | --- | --- | --- | --- |
-| 1 | loose files | packs with other names, last by name first | packs, last by name first |
+| 1 | loose files | packs with other names, last by name first | packs, last by name first (`zz-mine.pk3` is before `pak0.pk3`) |
 | 2 | packs with other names, last by name first | `pak9` down to `pak0` | loose files |
 | 3 | `pak9` down to `pak0` | loose files | |
-| Archives read | `.pak .pk3 .pkz`, `.pk3dir` folders | `.pak .pk3 .pkz` | `.pk3` only |
+| Archives read | `.pak .pk3 .pkz`, `.pk3dir` folders | `.pak .pk3 .pkz` | `.pk3 .pak` |
 | `_` before its name | turned off | turned off | no meaning |
 
 **Pictures are kinder.** For textures, skins, letters and status bar pictures, in every game:
@@ -68,7 +70,7 @@ written `#`.
 | Menu | `gfx/qplaque`, `gfx/ttl_main` | `pics/m_banner_main` | `menu/art/fight_0` |
 | A model's skin | `textures/models/player_0` or `progs/player.mdl_0` | `players/male/grunt`, `models/monsters/soldier/skin` | `models/players/sarge/blue` |
 | Crosshair | `crosshairs/<name>`, then `crosshair_image <name>` in the console | the same | the same |
-| A sky | `env/<name>rt` and `lf ft bk up dn`, then `sky <name>` | `env/<name>rt` ... | in the map's own shader |
+| A sky | `env/<name>rt` and `lf ft bk up dn`, then `r_skyname <name>` | `env/<name>rt` ... | in the map's own shader |
 | A map's picture | `levelshots/dm3` | `levelshots/base1` | `levelshots/q3dm17` |
 
 Wolfenstein is as Quake III, with its own names: ask `secli files which wolfenstein <part of a name>`.
@@ -86,7 +88,7 @@ glows (on black). Each is optional; bumps and shine left out are made from the p
 | A map | `maps/<name>.bsp`, or `maps/<name>.pak` with all its files | `secli map pack` makes one |
 | Coloured light (Quake) | `maps/lits/<map>.lit` | `.lit` |
 | Place names (Quake) | `locs/<map>.loc` | text |
-| Music | `music/track02.ogg` ... | `.ogg .flac .mp3 .wav` |
+| Music | `music/track02.flac` ... | `.flac`; `secli import <folder or disc>` makes them from `.ogg`, `.wav` or a disc |
 
 ## Make one yourself
 

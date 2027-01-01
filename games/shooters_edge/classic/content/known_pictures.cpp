@@ -39,7 +39,7 @@ std::string name_in(Bytes b, size_t at, size_t most) {
 }
 
 // The textures inside a map of the first family: its third lump, a table of offsets to each.
-void map_textures_of(Bytes map, KnownPictures& out) {
+void map_textures_of(Bytes map, const std::string& of, KnownPictures& out) {
   constexpr size_t kLump = 4 + 2 * 8;
   const size_t from = u32(map, kLump), size = u32(map, kLump + 4);
   if (from > map.size() || size > map.size() - from) return;
@@ -50,8 +50,10 @@ void map_textures_of(Bytes map, KnownPictures& out) {
     if (at >= lump.size() || lump.size() - at < 24) continue;
     const std::string name = own_key(name_in(lump, at, 16));
     if (name.empty()) continue;
-    out.try_emplace("textures/" + name,
-                    PictureSize{int(u32(lump, at + 16)), int(u32(lump, at + 20))});
+    PictureSize& p = out.try_emplace("textures/" + name,
+                                     PictureSize{int(u32(lump, at + 16)), int(u32(lump, at + 20))})
+                         .first->second;
+    if (p.maps.empty() || p.maps.back() != of) p.maps.push_back(of);
   }
 }
 
@@ -106,7 +108,7 @@ void one_file(const SearchPath& files, const Profile& content, const vfs::FileRe
   };
   const std::string stem = stem_of(key);
   if (key.ends_with(".bsp") && key.starts_with("maps/")) {
-    if (!content.wad.empty()) map_textures_of(bytes_of(), out);
+    if (!content.wad.empty()) map_textures_of(bytes_of(), std::string(last_part(stem)), out);
   } else if (!content.wad.empty() && key == content.wad) {
     wad_pictures(bytes_of(), out);
   } else if (key.ends_with(".lmp") && key.starts_with("gfx/")) {

@@ -26,6 +26,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -70,7 +71,8 @@ struct PackCheck {
   std::vector<std::string> configs;     // settings files, never installed
   std::vector<LeftOut> clashes;       // two of its files for one place: the one left out, the place
   std::vector<std::string> charsets;  // pictures that look like letters under other names
-  size_t known = 0;                   // of `take`
+  std::map<std::string, size_t> maps;  // how many are for one map of the game's alone
+  size_t known = 0;                    // of `take`
   uint64_t bytes = 0;
 };
 
