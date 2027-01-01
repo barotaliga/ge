@@ -158,7 +158,9 @@ std::optional<lab::Picture> decode_still(std::span<const uint8_t> bytes, std::st
   std::vector<uint8_t> i420;
   int w = 0, h = 0;
   bool got = false;
-  if (!dec.decode(s.data, i420, w, h, got, error)) return std::nullopt;
+  if (!dec.decode(s.data, i420, w, h, got, error) ||
+      (!got && !dec.decode({}, i420, w, h, got, error)))
+    return std::nullopt;
   if (!got) {
     error = "the decoder gave no picture";
     return std::nullopt;

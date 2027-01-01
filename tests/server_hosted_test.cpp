@@ -216,3 +216,33 @@ TEST(a_hosted_run_plays_the_same_frames_as_the_server_driven_by_hand) {
   server_close(s);
   std::filesystem::remove_all(root);
 }
+
+// `--keep`: what a server writes lands in that folder, none of it beside the game; without it, in
+// the game's own folder.
+TEST(what_a_server_writes_goes_in_the_folder_it_is_told_to_keep) {
+  namespace fs = std::filesystem;
+  for (const bool apart : {true, false}) {
+    const fs::path root = empty_root("ge_hosted_keep");
+    const fs::path keep = root / "se";
+    const fs::path mine = (apart ? keep : root) / "base";
+    std::vector<std::string> args{"--offline", "--root=" + root.string(), "+set", "sv_demo_master",
+                                  "127.0.0.1:9"};
+    if (apart) args.insert(args.begin(), "--keep=" + keep.string());
+    Printed out;
+    HostedRun run;
+    std::string error;
+    CHECK_MSG(run.open(args, sample_game(), out.sink(), error), error);
+    const Clock::time_point t0 = Clock::now();
+    CHECK(run.step(t0));
+    CHECK(run.console("serverrecord kept"));
+    CHECK(run.step(after(t0, 1.0)));
+    CHECK(run.console("serverstop"));
+    CHECK(run.console("quit"));
+    CHECK(!run.step(after(t0, 2.0)));
+    run.close();
+    CHECK(fs::exists(mine / "demos" / "kept.ged"));
+    CHECK(fs::exists(mine / "server.key") && fs::exists(mine / "demo-outbox"));
+    if (apart) CHECK(fs::is_empty(root / "base"));
+    fs::remove_all(root);
+  }
+}

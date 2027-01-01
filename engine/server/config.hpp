@@ -12,6 +12,13 @@
 // 6. the COMMAND LINE: the flags (each a `+set`), then any `+commands`;
 // 7. at RUN TIME: the server's own console, never written back.
 //
+// A SECOND FOLDER (`--keep=<dir>`, `ServerCfg::root` and `keep`): a game in a folder of the
+// player's own, whose files are theirs, keeps what we write in another. Everything the server
+// writes goes under `<keep>/<base>` (`kept_dir`), and each `server.cfg` and port file is read
+// twice, the one under the root and then the one under `keep`, which wins; `exec` and a profile
+// look under `keep` first. These files are named by their whole path in `explain`, since both
+// have the same name from their folder.
+//
 // A file that is not there is skipped. The files are read through the console's reader
 // (`Console::read_file`: the search directories, or a host's own), by names relative to the root
 // ("base/server.cfg"), so a test serves them from memory.
@@ -55,6 +62,7 @@ struct ValueSource {
 
 struct ServerCfg {
   std::string base = "base";      // the base game directory, under the console's root
+  std::string root, keep;         // the folder read first and the one over it ("": no second)
   std::vector<std::string> mods;  // the mods' directories, lowest first
   std::string profile;            // a named profile (`duel` reads duel.cfg); "" none
   // The command line as `+commands` (the flags turned into `+set`), kept so a mod switch reads
