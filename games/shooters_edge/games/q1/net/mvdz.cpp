@@ -108,7 +108,9 @@ struct Bench {
 
   void clear() {
     models.reset();
-    *memory = {};
+    // Made anew where it stands: `*memory = {}` builds its 330 KB on the stack first, and a pool
+    // thread on macOS has 512 KB in all.
+    std::construct_at(memory.get());
   }
 };
 
