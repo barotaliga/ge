@@ -12,6 +12,7 @@
 #include <system_error>
 #include <utility>
 
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/put_file.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
@@ -81,7 +82,31 @@ bool same_place(const std::string& a, const std::string& b) {
   return a == b || fs::weakly_canonical(a, ec) == fs::weakly_canonical(b, ec);
 }
 
-// Whether files can be made in `dir`, or in the nearest folder above it that is there. Makes none.
+// The install a program was started in or is placed in that carries its own `se/`, with its game;
+// "" when it has none or the command line says otherwise. A folder that is the player's data folder
+// is none: its `se/` is Shooter's Edge's own game.
+std::string carried_install(const std::string& placed, const std::string& prefs,
+                            const FolderWords& said, std::string* game) {
+  if (!said.data.empty() || !said.game.empty() || !said.games.empty() || said.install) return "";
+  std::error_code ec;
+  const std::string data = whole(read_folders(folders_file(prefs)).data, placed);
+  for (const std::string& dir : {fs::current_path(ec).string(), placed}) {
+    if (dir.empty() || !there((fs::path(dir) / content::kHomeFolder).string())) continue;
+    if (!data.empty() && same_place(dir, data)) continue;
+    for (const content::Profile& p : content::kProfiles) {
+      std::string basedir, why;
+      if ((!said.plays.empty() && said.plays != p.id) || !plays(p) ||
+          !check_game_folder(dir, &basedir, &why, p) || !same_place(basedir, dir))
+        continue;
+      *game = std::string(p.id);
+      return basedir;
+    }
+  }
+  return "";
+}
+
+}  // namespace
+
 bool can_write(const std::string& dir) {
   fs::path at(dir);
   while (!there(at.string()) && at.has_relative_path()) at = at.parent_path();
@@ -92,8 +117,6 @@ bool can_write(const std::string& dir) {
   fs::remove(probe, ec);
   return ok;
 }
-
-}  // namespace
 
 std::string short_path(const std::string& path, size_t most) {
   std::string p = path;
@@ -149,6 +172,13 @@ FolderWords take_folder_words(std::vector<std::string>* plus) {
     else
       ++i;
   }
+  for (size_t i = 0; i < plus->size(); ++i) {
+    std::string name = lower((*plus)[i]);
+    if (name.starts_with("--root=")) w.install = true;
+    if (name.starts_with("+")) name.erase(0, 1);
+    if (name.starts_with(basedir_setting(""))) w.install = true;
+    if (name == kBaseGame && i + 1 < plus->size()) w.plays = (*plus)[i + 1];
+  }
   return w;
 }
 
@@ -166,14 +196,33 @@ bool DataFolders::holds(const std::string& path) const {
 }
 
 std::string DataFolders::out_of_reach(std::string_view id) const {
+  if (!only.empty() && id != only)
+    return "Shooter's Edge was started in " + what_of(only) +
+           "'s folder and plays that game alone." + " Start it from somewhere else to play " +
+           what_of(id) + ".";
   if (const auto own = games.find(id); own != games.end() && !own->second.empty())
     return there(own->second) ? "" : missing_words(what_of(id) + "'s", own->second);
   return missing.empty() ? "" : missing_words("Your", missing);
 }
 
+std::string carried_home(const std::string& placed, const std::string& prefs,
+                         const FolderWords& said) {
+  std::string game;
+  const std::string install = carried_install(placed, prefs, said, &game);
+  if (install.empty()) return "";
+  const std::string home = (fs::path(install) / content::kHomeFolder).string();
+  return can_write(home) ? home : "";  // a disc: what is written goes where it always does
+}
+
 DataFolders open_folders(const std::string& placed, const std::string& prefs,
                          const FolderWords& said) {
   DataFolders f;
+  if (const std::string install = carried_install(placed, prefs, said, &f.only); !install.empty()) {
+    const std::string home = carried_home(placed, prefs, said);
+    f.root = f.library = home.empty() ? data_root(placed, prefs) : home;
+    f.games[f.only] = install;
+    return f;
+  }
   f.file = folders_file(prefs);
   f.library = data_root(placed, prefs);
   if (!said.data.empty()) {  // this run's own, made when it is new
@@ -200,6 +249,11 @@ void place_game(DataFolders& folders, const FolderWords& said, const std::string
 
 void settle_installs(BaseGame& base, const DataFolders& folders,
                      const std::vector<std::string>& plus) {
+  if (!folders.only.empty()) {
+    base.game = folders.only;
+    for (auto& [id, dir] : base.dirs)
+      if (id != folders.only) dir.clear();
+  }
   for (const auto& [id, own] : folders.games) {
     const content::Profile* p = content::find_profile(id);
     const auto at = base.dirs.find(id);
@@ -233,7 +287,8 @@ std::string chosen_install(const DataFolders& folders, std::string_view game, st
 void settle_settings(ge::console::Cvars& cvars, const BaseGame& settled,
                      const DataFolders& folders) {
   for (const auto& [id, dir] : settled.dirs)
-    if (folders.games.contains(id) || (!folders.missing.empty() && dir.empty()))
+    if (folders.games.contains(id) || !folders.only.empty() ||
+        (!folders.missing.empty() && dir.empty()))
       cvars.set(basedir_setting(id), dir, ge::console::Source::code);
 }
 
@@ -340,6 +395,12 @@ FolderChange folder_change(const ge::console::Console& con, const DataFolders& f
     return c != nullptr && c->value != c->fallback ? c : nullptr;
   };
   const ge::console::Cvar* c = value_of(kDataSetting);
+  if (!folders.only.empty() && (c != nullptr || value_of(kGameDataSetting) != nullptr)) {
+    ch.error =
+        "Shooter's Edge was started in this game's own folder, where it keeps everything. "
+        "Start it from somewhere else to choose another.";
+    return ch;
+  }
   if (c != nullptr) {
     ch.from = folders.root;
     ch.own = !c->value.empty();

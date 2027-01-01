@@ -10,8 +10,10 @@
 
 #include "capture/screenshot.hpp"
 #include "console/view.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/client/content/data_switch.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/client/content/install_configs.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
@@ -95,11 +97,11 @@ void change_folders(MainRun& r, bool moved) {
                                "stays in " +
                                cl::short_path(ch.from) + ".");
   const std::string was_playing = r.args.basedir;
+  const std::string had_home = ge::classic::content::home_of(was_playing);
+  d.note = cl::use_folders(d.folders, d.placed);
   const std::string game = r.base.game;
   if (ch.game.empty()) {
-    shooters_edge::net::set_shared_data(d.folders.root);
-    r.early.game_menu.servers().game.folder = d.folders.root;
-    r.series = cl::series_settings_files(d.folders.root, d.placed);
+    follow_home(r, was_playing);
     if (own_settings) r.reload_global();
     console.cvars().set(std::string(cl::kBaseGame), game, ge::console::Source::code);
     follow_installs(r, ch, moved);
@@ -113,6 +115,7 @@ void change_folders(MainRun& r, bool moved) {
              (moved || cl::folder_size(ch.from).files == 0
                   ? ""
                   : " What was in " + cl::short_path(ch.from) + " is still there, unused."));
+  if (!d.note.empty()) say(r, d.note);
   // The game played from the new folder, when it was played from the old one.
   const bool own_game = ge::classic::content::find_profile(r.args.profile) == nullptr ||
                         cl::inside(was_playing, cl::own_game_folder(ch.from));
@@ -130,11 +133,33 @@ void change_folders(MainRun& r, bool moved) {
                  "ADD GAME on SELECT GAME. Until you do, you play on from " +
                  cl::short_path(was_playing) + ".");
     }
+  } else if (ge::classic::content::home_of(was_playing) != had_home) {
+    r.folder_ask = d.opening = was_playing;  // the same install, which keeps its own things now
   }
   r.save_settings();
 }
 
 }  // namespace
+
+std::string prefs_folder(const cl::Args& args) {
+  std::vector<std::string> plus = args.plus;
+  const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
+  const std::string home = cl::carried_home(cl::placed_folder(ge::platform::app_dir()), prefs,
+                                            cl::take_folder_words(&plus));
+  return home.empty() ? prefs : home;
+}
+
+bool follow_home(MainRun& r, const std::string& basedir) {
+  const cl::DataSwitch& d = r.early.data;
+  ge::classic::content::set_played_install(basedir);
+  const std::string servers = cl::shared_data_of(d.folders, basedir);
+  shooters_edge::net::set_shared_data(servers);
+  r.early.game_menu.servers().game.folder = servers;
+  std::vector<fs::path> files = cl::settings_files(d.folders, d.placed, basedir);
+  if (files == r.series) return false;
+  r.series = std::move(files);
+  return true;
+}
 
 std::string start_folders(cl::DataSwitch& d, cl::Args& args, const std::string& prefs,
                           const std::vector<cl::FoundInstall>& installs,
@@ -147,6 +172,7 @@ std::string start_folders(cl::DataSwitch& d, cl::Args& args, const std::string& 
   base.from = d.placed;
   cl::place_game(d.folders, said, base.game, d.placed);
   cl::settle_installs(base, d.folders, args.plus);
+  d.note = cl::use_folders(d.folders, d.placed);
   // A game pointed at is copied into the data folder and played from there.
   std::string first = cl::take_in_basedir(&base, d.folders, cl::played_live(args));
   constexpr std::string_view only = profiles::only_built_game();
@@ -156,11 +182,14 @@ std::string start_folders(cl::DataSwitch& d, cl::Args& args, const std::string& 
   cl::choose_folder(args, first.empty() ? base : cl::BaseGame{},
                     cl::own_game_folder(d.folders.root));  // Shooter's Edge's own: <folder>/se
   if (away) args.ask_install = false;  // its folder comes back with its drive: none is asked for
+  ge::classic::content::set_played_install(args.basedir);
+  series = cl::settings_files(d.folders, d.placed, args.basedir);
   return first;
 }
 
 std::string setup_note(MainRun& r) {
-  const std::string note = cl::folders_note(r.early.data.folders, r.args.profile);
+  std::string note = cl::folders_note(r.early.data.folders, r.args.profile);
+  if (!r.early.data.note.empty()) note += (note.empty() ? "" : " ") + r.early.data.note;
   return note.empty() ? cl::first_run_note() : note;
 }
 
@@ -194,7 +223,7 @@ void data_frame(MainRun& r) {
   }
   if (const std::string answer = game_menu.take_answer(); !answer.empty() && d.change.asked) {
     if (answer == "yes")
-      d.move.start(d.change.from, d.change.to);
+      d.move.start(d.change.from, d.change.to, cl::moved_place(d.folders, d.change));
     else if (answer == "no")
       change_folders(r, false);
     else

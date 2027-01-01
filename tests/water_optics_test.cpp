@@ -83,6 +83,17 @@ TEST(daylight_dims_with_depth_red_first) {
   CHECK(near[10] > far[10] && std::fabs(far[10] - veil[10]) < 0.02 * near[10]);
 }
 
+// A shaft is light the water throws back, never what it swallows: clear water swallows the red, and
+// a white beam in it must not come out red.
+TEST(a_white_beam_makes_no_red_shaft_in_any_water) {
+  for (const gw::NamedLook& l : gw::looks()) {
+    const gw::Optics o = gw::optics(l.water);
+    CHECK_MSG(o.shaft.r > 0 && o.shaft.r <= o.shaft.g && o.shaft.g <= o.shaft.b,
+              std::string(l.name) + " turns " + std::to_string(o.shaft.r) + ", " +
+                  std::to_string(o.shaft.g) + ", " + std::to_string(o.shaft.b));
+  }
+}
+
 TEST(every_look_is_found_and_seen_within_its_band) {
   CHECK(gw::find_look("no-such-water") == nullptr);
   CHECK(gw::looks().size() == 11);

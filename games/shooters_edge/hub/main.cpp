@@ -151,9 +151,9 @@ ge::hub::HubSpec spec() {
   s.local_demos = [] {
     std::vector<std::string> out;
     const std::string data = ge::gamecli::prefs_dir("gameengine2", "shooters_edge");
-    if (!data.empty()) out.push_back(data);
     // The folders the player chose instead (fs_data, fs_data_game).
     const shooters_edge::client::DataFolders f = shooters_edge::hub::hub_data_folders();
+    if (!data.empty() && f.only.empty()) out.push_back(data);
     if (f.root != f.library && !f.root.empty()) out.push_back(f.root);
     for (const auto& [id, dir] : f.games)
       if (!shooters_edge::client::inside(dir, f.root)) out.push_back(dir);

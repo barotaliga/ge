@@ -53,6 +53,7 @@ struct NativeHost {
   // writes, in the game's folder; the files it has open, by handle less 1 (null: free).
   std::vector<std::filesystem::path> folders;
   std::filesystem::path write_dir, base_dir;
+  std::vector<std::filesystem::path> game_dirs;  // where the mod reads: what it wrote, its folder
   struct OpenFile {
     std::FILE* file = nullptr;
     bool write = false;
