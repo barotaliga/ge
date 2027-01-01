@@ -37,6 +37,15 @@ std::string folder_of(std::string_view model) {
   return std::string(model.substr(from + 1, end - from - 1));
 }
 
+constexpr FilmFace kFaces[] = {
+    {"berserk", 31},  {"bitch", 50},    {"bitch2", 50},   {"blackwidow", 148}, {"boss1", 98},
+    {"boss2", 73},    {"jorg", 115},    {"rider", 110},   {"boss5", 98},       {"brain", 31},
+    {"carrier", 31},  {"commandr", 10}, {"fixbot", -3},   {"flipper", 3},      {"float", 30},
+    {"flyer", -13},   {"gekk", 25},     {"gladiatr", 37}, {"gladb", 37},       {"gunner", 34},
+    {"hover", 20},    {"infantry", 26}, {"insane", 23},   {"medic", 26},       {"mutant", 12},
+    {"parasite", -4}, {"soldier", 26},  {"soldierh", 26}, {"stalker", 1},      {"tank", 57},
+    {"turret", 0}};
+
 }  // namespace
 
 void q2_film_cast(FilmCast& cast) {
@@ -54,7 +63,7 @@ void q2_film_cast(FilmCast& cast) {
                             .model = k.model,
                             .walk = k.walk,
                             .run = k.run,
-                            .eyes = k.maxs.z * 0.7f,
+                            .eyes = film_eyes(kFaces, folder_of(k.model), k.maxs.z * 0.7f),
                             .skin = k.skin});
   }
   const DemoEffect blast = effect(DemoEffectKind::explosion, 7);
