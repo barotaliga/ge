@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 
 namespace ge::audio {
 
@@ -314,19 +315,25 @@ std::vector<uint8_t> flac_encode(std::span<const int32_t> samples, int channels,
 
 namespace {
 
+// The low 32 bits: a damaged file's sums pass what an int holds.
+int32_t wrap(int64_t v) { return int32_t(uint32_t(uint64_t(v))); }
+
 struct Reader {
   std::span<const uint8_t> b;
   uint64_t pos = 0;  // in bits
   bool bad = false;
   uint32_t get(int n) {
+    if (pos + uint64_t(n) > uint64_t(b.size()) * 8) {
+      pos = uint64_t(b.size()) * 8;
+      bad = true;
+      return 0;
+    }
     uint64_t v = 0;
-    for (int i = 0; i < n; i++) {
-      if ((pos >> 3) >= b.size()) {
-        bad = true;
-        return 0;
-      }
-      v = (v << 1) | ((b[size_t(pos >> 3)] >> (7 - (pos & 7))) & 1);
-      pos++;
+    while (n > 0) {
+      const int have = 8 - int(pos & 7), take = have < n ? have : n;
+      v = (v << take) | ((b[size_t(pos >> 3)] >> (have - take)) & ((1u << take) - 1));
+      pos += uint64_t(take);
+      n -= take;
     }
     return uint32_t(v);
   }
@@ -337,7 +344,19 @@ struct Reader {
   }
   uint32_t unary() {
     uint32_t z = 0;
-    while (!bad && get(1) == 0) z++;
+    while (pos < uint64_t(b.size()) * 8) {
+      const int have = 8 - int(pos & 7);
+      const auto rest = uint8_t(b[size_t(pos >> 3)] << (8 - have));  // the unread bits, at the top
+      if (rest == 0) {
+        z += uint32_t(have);
+        pos += uint64_t(have);
+        continue;
+      }
+      const int zeros = std::countl_zero(rest);
+      pos += uint64_t(zeros) + 1;
+      return z + uint32_t(zeros);
+    }
+    bad = true;
     return z;
   }
   void align() { pos = (pos + 7) & ~uint64_t(7); }
@@ -402,7 +421,7 @@ bool read_subframe(Reader& rd, int n, int bps, int32_t* x) {
         default:
           break;
       }
-      x[i] = int32_t(x[i] + p);
+      x[i] = wrap(x[i] + p);
     }
   } else if (type >= 32) {
     const int order = type - 31;
@@ -418,7 +437,7 @@ bool read_subframe(Reader& rd, int n, int bps, int32_t* x) {
     for (int i = order; i < n; i++) {
       int64_t s = 0;
       for (int j = 0; j < order; j++) s += int64_t(coef[j]) * x[i - 1 - j];
-      x[i] = int32_t(x[i] + (s >> shift));
+      x[i] = wrap(x[i] + (s >> shift));
     }
   } else {
     return false;
@@ -430,10 +449,11 @@ bool read_subframe(Reader& rd, int n, int bps, int32_t* x) {
 
 }  // namespace
 
-bool flac_decode(std::span<const uint8_t> bytes, std::vector<int32_t>* samples, FlacInfo* info,
-                 std::string* error) {
-  *info = FlacInfo();
-  samples->clear();
+FlacReader::FlacReader(std::span<const uint8_t> bytes) : bytes_(bytes) {}
+
+bool FlacReader::open(std::string* error) {
+  const std::span<const uint8_t> bytes = bytes_;
+  info_ = FlacInfo();
   const auto fail = [&](const std::string& why) {
     *error = why;
     return false;
@@ -454,10 +474,10 @@ bool flac_decode(std::span<const uint8_t> bytes, std::vector<int32_t>* samples, 
     if (type == 0 && len >= 34) {
       Reader rd{bytes.subspan(at, 34)};
       rd.get(16 + 16 + 24 + 24);
-      info->rate = int(rd.get(20));
-      info->channels = int(rd.get(3)) + 1;
-      info->bits = int(rd.get(5)) + 1;
-      info->frames = uint64_t(rd.get(4)) << 32 | rd.get(32);
+      info_.rate = int(rd.get(20));
+      info_.channels = int(rd.get(3)) + 1;
+      info_.bits = int(rd.get(5)) + 1;
+      info_.frames = uint64_t(rd.get(4)) << 32 | rd.get(32);
       streaminfo = true;
     } else if (type == 4 && len >= 8) {
       const auto le = [&](size_t o) {
@@ -474,26 +494,31 @@ bool flac_decode(std::span<const uint8_t> bytes, std::vector<int32_t>* samples, 
         const std::string f(reinterpret_cast<const char*>(p + o), fl);
         o += fl;
         const size_t eq = f.find('=');
-        if (eq != std::string::npos) info->tags.emplace_back(f.substr(0, eq), f.substr(eq + 1));
+        if (eq != std::string::npos) info_.tags.emplace_back(f.substr(0, eq), f.substr(eq + 1));
       }
     }
     at += len;
   }
   if (!streaminfo) return fail("the FLAC file has no STREAMINFO block");
+  at_ = first_ = at;
+  places_.assign(1, {0, at});
+  return true;
+}
+
+int FlacReader::next(std::vector<int32_t>& out, std::string* error) {
   static const int kBits[] = {0, 8, 12, 0, 16, 20, 24, 32};
-  std::vector<std::vector<int32_t>> ch;
-  uint64_t number = 0;
-  while (at + 2 <= bytes.size()) {
-    if (bytes[at] != 0xff || (bytes[at + 1] & 0xfe) != 0xf8) {
-      at++;  // trailing tags or padding
+  while (at_ + 2 <= bytes_.size()) {
+    if (bytes_[at_] != 0xff || (bytes_[at_ + 1] & 0xfe) != 0xf8) {
+      at_++;  // trailing tags or padding
       continue;
     }
-    const size_t start = at;
+    const size_t start = at_;
     const auto bad = [&](const std::string& why) {
-      return fail("FLAC frame " + std::to_string(number) + " (byte " + std::to_string(start) +
-                  "): " + why + "; the file is damaged, take it again from its source");
+      *error = "FLAC frame " + std::to_string(number_) + " (byte " + std::to_string(start) +
+               "): " + why + "; the file is damaged, take it again from its source";
+      return -1;
     };
-    Reader rd{bytes.subspan(at)};
+    Reader rd{bytes_.subspan(at_)};
     rd.get(16);
     const int bsc = int(rd.get(4)), rc = int(rd.get(4)), cc = int(rd.get(4)), sc = int(rd.get(3));
     rd.get(1);
@@ -522,43 +547,92 @@ bool flac_decode(std::span<const uint8_t> bytes, std::vector<int32_t>* samples, 
       rd.get(16);
     else if (rc == 15)
       return bad("an invalid sample rate");
-    const int bps = sc == 0 ? info->bits : kBits[sc];
+    const int bps = sc == 0 ? info_.bits : kBits[sc];
     if (bps == 0) return bad("a reserved sample size");
     const size_t hlen = size_t(rd.pos >> 3);
-    if (rd.bad || start + hlen >= bytes.size()) return bad("its header runs past the file's end");
-    if (crc8(&bytes[start], hlen) != bytes[start + hlen]) return bad("its header's CRC-8 fails");
+    if (rd.bad || start + hlen >= bytes_.size()) return bad("its header runs past the file's end");
+    if (crc8(&bytes_[start], hlen) != bytes_[start + hlen]) return bad("its header's CRC-8 fails");
     rd.get(8);
     const int nch = cc < 8 ? cc + 1 : 2;
-    if (cc > 10 || nch != info->channels) return bad("a channel layout the stream does not have");
-    ch.assign(size_t(nch), std::vector<int32_t>(size_t(n)));
+    if (cc > 10 || nch != info_.channels) return bad("a channel layout the stream does not have");
+    ch_.assign(size_t(nch), std::vector<int32_t>(size_t(n)));
     for (int c = 0; c < nch; c++) {
       const bool is_side = (cc == 8 && c == 1) || (cc == 9 && c == 0) || (cc == 10 && c == 1);
-      if (!read_subframe(rd, n, bps + (is_side ? 1 : 0), ch[size_t(c)].data()))
+      if (!read_subframe(rd, n, bps + (is_side ? 1 : 0), ch_[size_t(c)].data()))
         return bad("subframe " + std::to_string(c) + " does not read");
     }
     rd.align();
     const size_t flen = size_t(rd.pos >> 3);
-    if (start + flen + 2 > bytes.size()) return bad("it runs past the file's end");
-    const uint16_t want = uint16_t(bytes[start + flen] << 8 | bytes[start + flen + 1]);
-    if (crc16(&bytes[start], flen) != want) return bad("its CRC-16 fails");
-    at = start + flen + 2;
-    for (int i = 0; i < n; i++) {
-      int32_t a = ch[0][size_t(i)], b = nch > 1 ? ch[1][size_t(i)] : 0;
+    if (start + flen + 2 > bytes_.size()) return bad("it runs past the file's end");
+    const uint16_t want = uint16_t(bytes_[start + flen] << 8 | bytes_[start + flen + 1]);
+    if (crc16(&bytes_[start], flen) != want) return bad("its CRC-16 fails");
+    at_ = start + flen + 2;
+    const int from = int(std::min<uint64_t>(skip_, uint64_t(n)));  // a seek's: before its sample
+    for (int i = from; i < n; i++) {
+      int32_t a = ch_[0][size_t(i)], b = nch > 1 ? ch_[1][size_t(i)] : 0;
       if (cc == 8)
-        b = a - b;
+        b = wrap(int64_t(a) - b);
       else if (cc == 9)
-        a = a + b;
+        a = wrap(int64_t(a) + b);
       else if (cc == 10) {
         const int64_t m = (int64_t(a) << 1) | (b & 1);
         a = int32_t((m + b) >> 1);
         b = int32_t((m - b) >> 1);
       }
-      samples->push_back(a);
-      if (nch > 1) samples->push_back(b);
-      for (int c = 2; c < nch; c++) samples->push_back(ch[size_t(c)][size_t(i)]);
+      out.push_back(a);
+      if (nch > 1) out.push_back(b);
+      for (int c = 2; c < nch; c++) out.push_back(ch_[size_t(c)][size_t(i)]);
     }
-    number++;
+    number_++;
+    sample_ += uint64_t(n);
+    skip_ -= uint64_t(from);
+    if (places_.size() == number_) places_.push_back({sample_, at_});
+    if (from == n) continue;
+    return n - from;
   }
+  return 0;
+}
+
+bool FlacReader::seek(uint64_t frame, std::string* error) {
+  // The last frame met that starts at or before it, then on from there.
+  size_t k = places_.size() - 1;
+  while (k > 0 && places_[k].sample > frame) k--;
+  at_ = places_[k].byte;
+  sample_ = places_[k].sample;
+  number_ = k;
+  skip_ = 0;
+  std::vector<int32_t> met;
+  while (sample_ < frame) {
+    const uint64_t from = sample_;
+    const size_t byte = at_;
+    met.clear();
+    const int n = next(met, error);
+    if (n <= 0) return false;
+    if (sample_ <= frame) continue;
+    at_ = byte;  // inside this one: read again by the next `next`, less what comes before
+    sample_ = from;
+    number_--;
+    skip_ = frame - from;
+    break;
+  }
+  return true;
+}
+
+bool flac_decode(std::span<const uint8_t> bytes, std::vector<int32_t>* samples, FlacInfo* info,
+                 std::string* error) {
+  samples->clear();
+  FlacReader reader(bytes);
+  const bool opened = reader.open(error);
+  *info = reader.info();
+  if (!opened) return false;
+  int n = 0;
+  while ((n = reader.next(*samples, error)) > 0) {
+  }
+  if (n < 0) return false;
+  const auto fail = [&](const std::string& why) {
+    *error = why;
+    return false;
+  };
   if (info->frames == 0) info->frames = samples->size() / size_t(info->channels);
   if (samples->size() != info->frames * uint64_t(info->channels))
     return fail("the FLAC file holds " + std::to_string(samples->size() / size_t(info->channels)) +

@@ -34,9 +34,11 @@ struct SoundFile {
   std::vector<audio::Pcm> channels;
   double seconds() const { return channels.empty() ? 0 : channels[0].seconds(); }
 };
-// A .wav or a .flac.
+// A WAV, a FLAC, an OGG or an MP3, whatever its name says (audio/sound_file.hpp).
 bool read_sound(const std::vector<uint8_t>& bytes, const std::string& name, SoundFile& out,
                 std::string& error);
+// How long it is, without reading it all; -1 when it is no sound.
+double sound_seconds(const std::vector<uint8_t>& bytes, const std::string& name);
 // How loud it is, 30 times a second, for a speaker's mouth.
 Loudness loudness_of(const SoundFile& sound);
 

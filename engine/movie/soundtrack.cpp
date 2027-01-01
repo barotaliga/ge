@@ -10,7 +10,7 @@
 #include <cmath>
 
 #include "audio/channels.hpp"
-#include "audio/music.hpp"
+#include "audio/sound_file.hpp"
 #include "camera/pose.hpp"
 #include "core/math.hpp"
 
@@ -27,22 +27,27 @@ audio::Synth* stem_of(const Stems& s, SoundCue::Kind kind) {
                                          : s.effects;
 }
 
+// A sound that stands somewhere is heard from there: one channel, both sides of it mixed.
+bool stands(const SoundCue& c) { return c.actor >= 0 || c.placed; }
+std::string key_of(const SoundCue& c) { return (stands(c) ? "at:" : "") + c.file; }
+
+void mix_to_one(SoundFile& f) {
+  if (f.channels.size() < 2) return;
+  for (size_t i = 0; i < f.channels[0].samples.size(); i++)
+    f.channels[0].samples[i] = 0.5f * (f.channels[0].samples[i] + f.channels[1].samples[i]);
+  f.channels.resize(1);
+}
+
 }  // namespace
 
 bool read_sound(const std::vector<uint8_t>& bytes, const std::string& name, SoundFile& out,
                 std::string& error) {
-  out.channels.clear();
-  if (bytes.size() > 4 && bytes[0] == 'f' && bytes[1] == 'L' && bytes[2] == 'a') {
-    audio::MusicTrack track;
-    if (!audio::music_from_flac(bytes, name, &track, &error)) return false;
-    out.channels.push_back(std::move(track.left));
-    if (!track.right.samples.empty()) out.channels.push_back(std::move(track.right));
-    return true;
-  }
-  out.channels.resize(1);
-  if (audio::read_wav(bytes, name, &out.channels[0], &error)) return true;
-  out.channels.clear();
-  return false;
+  return audio::read_sound_channels(bytes, name, &out.channels, &error);
+}
+
+double sound_seconds(const std::vector<uint8_t>& bytes, const std::string& name) {
+  const auto sound = audio::open_sound(bytes, name, nullptr);
+  return sound ? sound->info().seconds() : -1.0;
 }
 
 Loudness loudness_of(const SoundFile& sound) {
@@ -78,12 +83,13 @@ double ducked(const Plan& plan, double t) {
 
 Soundtrack::Soundtrack(const Plan& plan, const ReadFile& read) : plan_(plan) {
   for (const SoundCue& c : plan.sounds) {
-    if (files_.contains(c.file)) continue;
+    if (files_.contains(key_of(c))) continue;
     std::vector<uint8_t> bytes;
     std::string error = "it is not among the film's or the game's files";
-    SoundFile& f = files_[c.file];
+    SoundFile& f = files_[key_of(c)];
     if (!read || !read(c.file, bytes) || !read_sound(bytes, c.file, f, error))
       missing_.push_back("line " + std::to_string(c.line) + ": " + c.file + ": " + error);
+    if (stands(c)) mix_to_one(f);
   }
 }
 
@@ -98,7 +104,7 @@ void Soundtrack::heard(const SoundCue& cue, float side, const Moment& now, float
     gain *= static_cast<float>(k * ducked(plan_, now.t));
     return;
   }
-  if (cue.actor < 0 && !cue.placed) return;
+  if (!stands(cue)) return;
   const Vec3 at = cue.actor >= 0 ? actor_place(plan_, cue.actor, now.t) : cue.at;
   audio::Listener ear;
   ear.at = now.pose.eye;
@@ -117,7 +123,7 @@ void Soundtrack::heard(const SoundCue& cue, float side, const Moment& now, float
 
 void Soundtrack::start(size_t cue, const Moment& now, double from, const Stems& stems) {
   const SoundCue& c = plan_.sounds[cue];
-  const SoundFile& f = files_[c.file];
+  const SoundFile& f = files_[key_of(c)];
   audio::Synth* synth = stem_of(stems, c.kind);
   if (f.channels.empty() || !synth) return;
   const bool stereo = f.channels.size() > 1;

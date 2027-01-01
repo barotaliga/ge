@@ -176,8 +176,8 @@ TEST(failures_name_the_byte_and_the_next_step) {
   CHECK(!read_wav(Bytes{'R', 'I', 'F', 'F'}, "a.wav", &p, &error));
   CHECK(error.find("a.wav") == 0 && error.find("at byte 0") != std::string::npos &&
         error.find("next:") != std::string::npos);
-  CHECK(!read_wav(wav(fmt_chunk(1, 1, 22050, 24), Bytes(6, 0)), "b.wav", &p, &error));
-  CHECK(error.find("24 bits") != std::string::npos &&
+  CHECK(!read_wav(wav(fmt_chunk(1, 1, 22050, 12), Bytes(6, 0)), "b.wav", &p, &error));
+  CHECK(error.find("12 bits") != std::string::npos &&
         error.find("at byte 20") != std::string::npos);
   Bytes no_data;
   put_id(no_data, "RIFF");

@@ -423,6 +423,7 @@ read (a lab's harness, a tool's `main`) marks itself `// voice: agent (why)`.
 | GPU | Dawn, native on every target (Metal, Vulkan, D3D12), through its `webgpu.h` header; no web build (`docs/rendering.md` § The backend) |
 | Shaders | WGSL, embedded at build |
 | Audio | Our own DSP graph on SDL3 audio: every sound is synthesized, so no middleware |
+| Sound files | WAV, FLAC, OGG (Vorbis) and MP3 through one reader, told apart by content (`engine/audio/sound_file.hpp`): WAV and FLAC are our own, Vorbis is libogg and libvorbis (BSD-3-Clause), MP3 is dr_mp3 (public domain or MIT-0), plain C compiled into `ge_audio` (`cmake/SoundCodecs.cmake`) |
 | UI | Our own immediate-mode 2D layer + SDF text; Dear ImGui for dev tools |
 | Assets | glTF 2.0 through cgltf (`engine/assets`) for the few authored models, made by Blender Python builders run headless offline (`ge asset`, M8g) and committed as .glb; everything else generated in code or baked to embedded blobs |
 | Built venues on a map | A venue whose features are finer than the 2 m grid (a ski jump's edge, its landing radius) answers `Level::ground_at` and `normal_at` off an ANALYTIC profile inside its width (`Level::venue`, one null check on the hot path), with the grid cut beneath it so a reader of the raw grid never sees ground above the surface |

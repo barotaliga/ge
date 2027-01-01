@@ -11,7 +11,7 @@
 //
 // ge:summary A film opened from a .ges or a .gesz, its files read, and the .gesz packed
 // ge:keywords movie pack gesz ges zip archive film-files open_film pack_film voices models share
-// ge:keywords checksum damaged missing made-with check differing
+// ge:keywords checksum damaged missing made-with check differing kept_as
 // ge:skill movie vfs
 // ge:test tests/movie_pack_test.cpp
 #pragma once
@@ -46,7 +46,10 @@ class FilmFiles {
   const std::string& text() const { return text_; }  // the .ges
   const std::string& name() const { return name_; }  // its name without the ending
   bool packed() const { return !bytes_.empty(); }
-  bool has(std::string_view file) const;
+  // The name `file` is kept under: itself, or a sound of the same name with another ending (the
+  // film says `theme.wav`, theme.flac is there); "" when there is neither.
+  std::string kept_as(std::string_view file) const;
+  bool has(std::string_view file) const { return !kept_as(file).empty(); }
   bool read(const std::string& file, std::vector<uint8_t>& out) const;
   // The path a file of the film can be opened at; "" in a pack, or when it is not the film's.
   std::filesystem::path path(std::string_view file) const;
@@ -59,6 +62,8 @@ class FilmFiles {
   bool changed();
 
  private:
+  bool holds(std::string_view file) const;  // under this very name
+
   std::filesystem::path file_, folder_;
   std::filesystem::file_time_type saved_{};
   std::string text_, name_;
@@ -76,7 +81,8 @@ struct Packed {
   uint64_t bytes = 0;
 };
 // The film at `ges` with every file of its own as the one file `out`. A model in a folder below
-// the film's brings that folder, where its pictures are.
+// the film's brings that folder, where its pictures are. A WAV is packed as the FLAC of the same
+// name when that is smaller: the same samples, and the film finds it by the name it says.
 //
 // `game` reads a file of the game's, for the checksums of what the film was made with: those it
 // names and has not beside it, and `also` (its maps). Null: none are noted.

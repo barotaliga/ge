@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/wav.hpp"
 #include "check.hpp"
 #include "movie/pack.hpp"
 
@@ -104,6 +105,24 @@ TEST(a_pack_held_to_its_list) {
   CHECK(f.open(at / "d.gesz", error) && !f.check().listed && f.check().whole());
   CHECK(!mv::read_pack_list("something else\n", list));
   CHECK(!mv::read_pack_list("# ge-film 1\nabc  x\n", list));
+  fs::remove_all(at);
+}
+
+// The film says `theme.flac` and `hm.wav`; the player has other kinds of both.
+TEST(a_sound_by_its_name_with_another_ending_and_a_wav_packed_smaller) {
+  const fs::path at = folder();
+  put(at / "night.ges", kFilm), put(at / "theme.ogg", "tune");
+  const std::vector<uint8_t> voice = ge::audio::wav_bytes(std::vector<float>(4800), 1, 48000);
+  put(at / "hm.wav", std::string(voice.begin(), voice.end()));
+  mv::Packed p;
+  mv::FilmFiles f;
+  std::string error;
+  CHECK(f.open(at / "night.ges", error) && f.has("theme.flac"));
+  CHECK(f.path("theme.flac") == at / "theme.ogg");
+  CHECK(mv::pack_film(at / "night.ges", at / "a.gesz", p, error));
+  CHECK(f.open(at / "a.gesz", error) && f.check().whole() && f.check().listed);
+  CHECK(text_of(f, "theme.flac") == "tune" && f.kept_as("hm.wav") == "hm.flac");
+  CHECK(text_of(f, "hm.wav").starts_with("fLaC") && p.bytes < 2000);
   fs::remove_all(at);
 }
 

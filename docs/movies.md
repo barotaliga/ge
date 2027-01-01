@@ -297,7 +297,8 @@ server's or a name's setting is left out, and the console says which.
 
 ## Sound
 
-Voices, sounds and music are `.wav` or `.flac` files, made in any program. A spoken line lasts as
+Voices, sounds and music are `.wav`, `.flac`, `.ogg` or `.mp3` files, made in any program. The film may
+say `theme.wav` where the folder has `theme.mp3`: a sound is found by its name with any of the four endings. A spoken line lasts as
 long as its voice, and the speaker's mouth moves by its loudness; without a file it stays up for a
 reader's time. The words are the subtitle (two lines at a time at most; `movie_save` writes them as
 an `.srt` too). Voices are heard from who speaks but never lost by distance, sounds from their place,
@@ -442,7 +443,8 @@ The save is refused at once when the disk has no room for it.
 
 `movie_pack night` writes `night.gesz`: the film with its voices, music, models, configs and recordings,
 an ordinary zip. It plays by its name like a `.ges`. What the film names that is not in its folder
-is the game's own and is left out: whoever plays it has the game.
+is the game's own and is left out: whoever plays it has the game. A `.wav` is packed as a `.flac` of the
+same name when that is smaller: the same sound to the last bit, often at half the size.
 
 The pack begins with `files.sha256`, a list of its files with the SHA-256 of each. `movie_play` and `ge
 movie check` hold the pack to it and name each file that is damaged or missing; the film still plays with what is

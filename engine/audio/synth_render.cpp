@@ -314,7 +314,7 @@ void Synth::Impl::render_layer(LayerVoice& l, int64_t b0, int count) {
 // A stream's samples off its ring; what is not there is silence, counted as starved.
 void Synth::Impl::render_stream(int slot, int64_t b0, int count) {
   StreamVoice& v = streams[slot];
-  StreamRing& r = rings[slot];
+  StreamRing& r = *rings[slot];
   if (v.stopping && b0 >= v.free_at) {
     v.live = false;
     r.tail.store(r.head.load(std::memory_order_acquire), std::memory_order_release);
@@ -325,25 +325,27 @@ void Synth::Impl::render_stream(int slot, int64_t b0, int count) {
   const uint32_t fed = r.head.load(std::memory_order_acquire);
   uint32_t read = r.tail.load(std::memory_order_relaxed);
   const float* data = r.data.get();
+  const uint32_t mask = r.size - 1;
+  const bool stereo = r.channels == 2;
   uint64_t silent = 0;
   for (int i = 0; i < count; i++) {
-    v.gain += (v.t_gain - v.gain) * v.c_gain;
+    v.gain += ((v.held ? 0 : v.t_gain) - v.gain) * v.c_gain;
+    if (v.held && v.gain < 1e-4f) continue;  // faded: what is queued waits
     if (++v.ctl == kControl) {
       v.ctl = 0;
       for (int k = 0; k < kControl; k++) v.pan += (v.t_pan - v.pan) * v.c_pan;
       pan_gains(v.pan, v.gl, v.gr);
     }
-    float x = 0;
-    if (read != fed) {
-      x = data[read & (kStreamFrames - 1)];
-      ++read;
-    } else {
+    if (read == fed) {
       ++silent;
+      continue;
     }
-    x *= v.gain * bus[i];
+    const float level = v.gain * bus[i];
+    const float x = data[read++ & mask] * level;
+    const float y = stereo ? data[read++ & mask] * level : x;
     mix_l[i] += x * v.gl;
-    mix_r[i] += x * v.gr;
-    mix_e[i] += x * v.echo;
+    mix_r[i] += y * v.gr;
+    mix_e[i] += (stereo ? 0.5f * (x + y) : x) * v.echo;
   }
   r.tail.store(read, std::memory_order_release);
   if (silent && !v.stopping) starved.fetch_add(silent, std::memory_order_relaxed);

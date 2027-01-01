@@ -728,8 +728,10 @@ void MovieDeck::stage() {
       SoundFile sound;
       std::string error;
       const std::string name(file);
-      if (!read(name, bytes) || !read_sound(bytes, name, sound, error)) return -1.0;
-      if (loudness) *loudness = loudness_of(sound);
+      if (!read(name, bytes)) return -1.0;
+      if (!loudness) return sound_seconds(bytes, name);
+      if (!read_sound(bytes, name, sound, error)) return -1.0;
+      *loudness = loudness_of(sound);
       return sound.seconds();
     };
   auto plan = std::make_unique<Plan>();

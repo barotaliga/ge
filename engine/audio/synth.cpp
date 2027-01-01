@@ -12,6 +12,8 @@
 // ge:test tests/audio_synth_test.cpp
 #include "audio/synth.hpp"
 
+#include <bit>
+
 #include "audio/synth_internal.hpp"
 
 namespace ge::audio {
@@ -148,6 +150,10 @@ void Synth::Impl::apply(const Command& c) {
       }
       break;
     }
+    case Cmd::stream_hold:
+      streams[c.slot].held = c.gain > 0;
+      streams[c.slot].c_gain = glide_coeff(c.glide);
+      break;
     case Cmd::stream_stop: {
       StreamVoice& v = streams[c.slot];
       v.stopping = true;
@@ -305,43 +311,74 @@ void Synth::sample_pitch(SampleId id, float ratio) {
   impl_->push(c);
 }
 
-StreamId Synth::stream(int bus, float echo) {
+StreamRing::StreamRing(int frames, bool stereo)
+    : channels(stereo ? 2 : 1),
+      size(std::bit_ceil(static_cast<uint32_t>((frames < 1 ? 1 : frames) * (stereo ? 2 : 1)))),
+      data(std::make_unique<float[]>(size)) {}
+
+int StreamRing::queued() const {
+  return static_cast<int>(head.load(std::memory_order_acquire) -
+                          tail.load(std::memory_order_acquire)) /
+         channels;
+}
+
+int StreamRing::room() const { return static_cast<int>(size) / channels - queued(); }
+
+int StreamRing::feed(const float* samples, int frames) {
+  const int fits = room(), n = frames < fits ? frames : fits;
+  if (n <= 0) return 0;
+  const uint32_t at = head.load(std::memory_order_relaxed),
+                 count = static_cast<uint32_t>(n * channels);
+  for (uint32_t i = 0; i < count; i++) data[(at + i) & (size - 1)] = samples[i];
+  head.store(at + count, std::memory_order_release);
+  return n;
+}
+
+StreamId Synth::stream(const StreamSpec& spec) {
   for (int i = 0; i < kMaxStreams; i++) {
     if (impl_->stream_used[i] || !impl_->stream_free[i].load(std::memory_order_acquire)) continue;
     impl_->stream_used[i] = true;
     impl_->stream_free[i].store(false, std::memory_order_relaxed);
-    StreamRing& r = impl_->rings[i];
-    if (!r.data) r.data = std::make_unique<float[]>(kStreamFrames);
+    std::shared_ptr<StreamRing>& r = impl_->rings[i];
+    // One that is still somebody's is left to them: theirs may be feeding it yet.
+    if (!r || r.use_count() > 1 || r->channels != (spec.stereo ? 2 : 1) ||
+        static_cast<int>(r->size) / r->channels < spec.frames)
+      r = std::make_shared<StreamRing>(spec.frames, spec.stereo);
     Command c;
     c.kind = Cmd::stream_new;
-    c.bus = bus_of(bus);
+    c.bus = bus_of(spec.bus);
     c.slot = static_cast<int16_t>(i);
-    c.echo = echo;
+    c.echo = spec.echo;
     impl_->push(c);
     return StreamId{static_cast<int16_t>(i)};
   }
   return StreamId{};
 }
 
-int Synth::feed(StreamId id, const float* mono, int frames) {
+std::shared_ptr<StreamRing> Synth::ring(StreamId id) const {
+  return id.valid() && impl_->stream_used[id.slot] ? impl_->rings[id.slot] : nullptr;
+}
+
+int Synth::feed(StreamId id, const float* samples, int frames) {
   if (!id.valid() || !impl_->stream_used[id.slot] || frames <= 0) return 0;
-  StreamRing& r = impl_->rings[id.slot];
-  const uint32_t head = r.head.load(std::memory_order_relaxed);
-  const uint32_t room = kStreamFrames - (head - r.tail.load(std::memory_order_acquire));
-  const int n = frames < static_cast<int>(room) ? frames : static_cast<int>(room);
-  for (int i = 0; i < n; i++)
-    r.data[(head + static_cast<uint32_t>(i)) & (kStreamFrames - 1)] = mono[i];
-  r.head.store(head + static_cast<uint32_t>(n), std::memory_order_release);
+  const int n = impl_->rings[id.slot]->feed(samples, frames);
   if (n < frames)
     impl_->overfed.fetch_add(static_cast<uint64_t>(frames - n), std::memory_order_relaxed);
   return n;
 }
 
 int Synth::queued(StreamId id) const {
-  if (!id.valid()) return 0;
-  const StreamRing& r = impl_->rings[id.slot];
-  return static_cast<int>(r.head.load(std::memory_order_relaxed) -
-                          r.tail.load(std::memory_order_acquire));
+  return id.valid() && impl_->rings[id.slot] ? impl_->rings[id.slot]->queued() : 0;
+}
+
+void Synth::hold(StreamId id, bool held, float glide_s) {
+  if (!id.valid() || !impl_->stream_used[id.slot]) return;
+  Command c;
+  c.kind = Cmd::stream_hold;
+  c.slot = id.slot;
+  c.gain = held ? 1.0f : 0.0f;
+  c.glide = glide_s;
+  impl_->push(c);
 }
 
 void Synth::steer(StreamId id, float gain, float pan, float glide_s) {

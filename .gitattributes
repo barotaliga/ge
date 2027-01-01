@@ -9,3 +9,5 @@ docs/goals/ge-backlog.md merge=union
 games/shooters_edge/games/q1/client/nq/** -text
 # Packed recordings the tests read byte for byte.
 tests/golden/mvdz/*.mvdz binary
+# Small compressed sounds the tests read byte for byte.
+tests/golden/sound_files/* binary

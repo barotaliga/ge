@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "assets/sha256.hpp"
+#include "audio/sound_file.hpp"
 #include "core/safe_path.hpp"
 
 namespace ge::movie {
@@ -79,23 +80,31 @@ bool FilmFiles::open(const fs::path& file, std::string& error) {
   return false;
 }
 
-bool FilmFiles::has(std::string_view file) const {
+bool FilmFiles::holds(std::string_view file) const {
   if (file.empty() || !core::stays_inside(file)) return false;
   if (packed()) return vfs::zip_find(zip_, file) != nullptr;
   std::error_code ec;
   return fs::is_regular_file(folder_ / path_of(file), ec);
 }
 
+std::string FilmFiles::kept_as(std::string_view file) const {
+  for (std::string& name : audio::sound_names(file))
+    if (holds(name)) return std::move(name);
+  return {};
+}
+
 bool FilmFiles::read(const std::string& file, std::vector<uint8_t>& out) const {
-  if (file.empty() || !core::stays_inside(file)) return false;
-  if (!packed()) return slurp(folder_ / path_of(file), out);
-  const vfs::ZipEntry* e = vfs::zip_find(zip_, file);
+  const std::string name = kept_as(file);
+  if (name.empty()) return false;
+  if (!packed()) return slurp(folder_ / path_of(name), out);
+  const vfs::ZipEntry* e = vfs::zip_find(zip_, name);
   std::string error;
   return e && vfs::zip_unpack(bytes_, *e, &out, &error);
 }
 
 fs::path FilmFiles::path(std::string_view file) const {
-  return !packed() && has(file) ? folder_ / path_of(file) : fs::path{};
+  const std::string name = packed() ? std::string{} : kept_as(file);
+  return name.empty() ? fs::path{} : folder_ / path_of(name);
 }
 
 PackCheck FilmFiles::check() const {
@@ -112,7 +121,7 @@ PackCheck FilmFiles::check() const {
     return out;
   }
   for (const PackList::File& f : list.files)
-    if (!has(f.name))
+    if (!holds(f.name))
       out.missing.push_back(f.name);
     else if (!read(f.name, bytes) || assets::sha256_hex(bytes) != f.sha)
       out.damaged.push_back(f.name);
@@ -207,7 +216,13 @@ bool pack_film(const fs::path& ges, const fs::path& out, Packed& packed, std::st
     if (ends(f, ".cfg"))
       for (std::string& c : configs_in({reinterpret_cast<const char*>(bytes.data()), bytes.size()}))
         if (std::ranges::find(named, c) == named.end()) named.push_back(std::move(c));
-    add(f, std::move(bytes));
+    std::string name = film.kept_as(f);
+    if (std::vector<uint8_t> flac = audio::wav_as_flac(bytes);
+        !flac.empty() && ends(name, ".wav")) {
+      name.replace(name.size() - 4, 4, ".flac");
+      bytes = std::move(flac);
+    }
+    add(name, std::move(bytes));
     const bool model =
         std::ranges::any_of(script.actors, [&](const auto& a) { return a.model == f; });
     const fs::path beside = path_of(f).parent_path();

@@ -1,10 +1,11 @@
-// Music (engine/audio/music.hpp): a stereo FLAC track decoded off the game thread plays its left
+// Music (engine/audio/music.hpp): a stereo FLAC track decoded as it plays plays its left
 // channel on the left and its right on the right at the music level; paused, it is silent and
 // plays on from where it stopped; stopped, it fades out; a file that is not there is reported.
 //
 // ge:summary Tests the music player: stereo placement, pause and resume in place, stop, errors
 // ge:keywords test music player flac stereo pause resume stop fade error
 // ge:skill audio testing
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -50,9 +51,12 @@ void until_sounding(audio::MusicPlayer& m, audio::Synth& synth) {
 }
 
 // The last frame of `frames` rendered: left and right.
-std::pair<float, float> render(audio::Synth& synth, int frames) {
+std::pair<float, float> render(audio::Synth& synth, int frames, audio::MusicPlayer* m = nullptr) {
   std::vector<float> out(static_cast<size_t>(frames) * 2);
-  synth.render(out.data(), frames);
+  for (int at = 0; at < frames; at += 480) {
+    if (m) m->frame(synth);
+    synth.render(out.data() + static_cast<ptrdiff_t>(at) * 2, std::min(480, frames - at));
+  }
   return {out[out.size() - 2], out[out.size() - 1]};
 }
 
@@ -68,23 +72,23 @@ TEST(music_plays_left_and_right_pauses_in_place_and_stops) {
   until_sounding(m, synth);
   const float lo = 4000.0f / 32768 * audio::kMusicLevel, hi = 12000.0f / 32768 * audio::kMusicLevel;
   const float right = -6000.0f / 32768 * audio::kMusicLevel;
-  auto [l, r] = render(synth, 12000);
+  auto [l, r] = render(synth, 12000, &m);
   CHECK_MSG(near(l, lo) && near(r, right), std::to_string(l) + " " + std::to_string(r));
 
   m.pause();
   m.frame(synth);
-  std::tie(l, r) = render(synth, 9600);
+  std::tie(l, r) = render(synth, 9600, &m);
   CHECK(near(l, 0) && near(r, 0));
   m.resume();
   m.frame(synth);
-  std::tie(l, r) = render(synth, 4800);  // 16800 frames in: still the first half
+  std::tie(l, r) = render(synth, 4800, &m);  // 16800 frames in: still the first half
   CHECK_MSG(near(l, lo), std::to_string(l));
-  std::tie(l, r) = render(synth, 9600);  // 26400: the second
+  std::tie(l, r) = render(synth, 9600, &m);  // 26400: the second
   CHECK_MSG(near(l, hi), std::to_string(l));
 
   m.gain(0.5f);
   m.frame(synth);
-  std::tie(l, r) = render(synth, 14400);
+  std::tie(l, r) = render(synth, 14400, &m);
   CHECK_MSG(near(l, hi * 0.5f), std::to_string(l));
 
   m.play(path, false);  // asked again while it plays: it carries on
@@ -93,7 +97,7 @@ TEST(music_plays_left_and_right_pauses_in_place_and_stops) {
   m.stop();
   m.frame(synth);
   CHECK(!m.sounding() && m.playing().empty());
-  std::tie(l, r) = render(synth, 48000);
+  std::tie(l, r) = render(synth, 48000, &m);
   CHECK_MSG(near(l, 0) && near(r, 0), std::to_string(l) + " " + std::to_string(r));
   m.frame(synth);  // nothing reads the track any more: freed
 
@@ -116,19 +120,19 @@ TEST(music_is_one_pair_of_voices_whatever_is_asked_and_is_never_stolen) {
   m.play(path, false);
   m.pause();
   until_sounding(m, synth);  // decoded while paused: ready, and silent
-  render(synth, 4800);
-  CHECK(synth.stats().samples == 0);
+  render(synth, 4800, &m);
+  CHECK(render(synth, 480, &m).first == 0.0f);
   m.frame(synth);
-  render(synth, 48000);
+  render(synth, 48000, &m);
   m.resume();
   m.frame(synth);
-  auto [l, r] = render(synth, 9600);  // from its start, not from where the clock was
-  CHECK_MSG(near(l, lo) && synth.stats().samples == 2, std::to_string(l));
+  auto [l, r] = render(synth, 9600, &m);  // from its start, not from where the clock was
+  CHECK_MSG(near(l, lo), std::to_string(l));
   m.pause();
   m.resume();
   m.frame(synth);
-  std::tie(l, r) = render(synth, 4800);
-  CHECK_MSG(near(l, lo) && synth.stats().samples == 2, std::to_string(l));
+  std::tie(l, r) = render(synth, 4800, &m);
+  CHECK_MSG(near(l, lo), std::to_string(l));
 
   m.gain(0.1f);  // far quieter than what is played over it
   m.frame(synth);
@@ -136,32 +140,70 @@ TEST(music_is_one_pair_of_voices_whatever_is_asked_and_is_never_stolen) {
   silent.rate = 48000;
   silent.samples.assign(480000, 0.0f);
   for (int i = 0; i < 2 * audio::kMaxSamples; i++) synth.sample(silent, {});
-  std::tie(l, r) = render(synth, 4800);
+  std::tie(l, r) = render(synth, 4800, &m);
   CHECK_MSG(l > 0.004f && l < 0.03f, std::to_string(l));
   synth.sample_stop_all(0.01f, m.bus());
 
   m.gain(1);
   m.play(path, true);  // the same file, to loop now
   m.frame(synth);
-  render(synth, 96000);  // past its end
+  render(synth, 96000, &m);  // past its end
   m.frame(synth);
-  std::tie(l, r) = render(synth, 4800);
+  std::tie(l, r) = render(synth, 4800, &m);
   CHECK_MSG(std::fabs(l) > 0.05f && m.sounding(), std::to_string(l));
   m.stop();
   m.frame(synth);
-  render(synth, 48000);
+  render(synth, 48000, &m);
   m.frame(synth);
 }
 
-TEST(music_from_flac_spreads_a_mono_file_on_both_sides) {
-  const std::vector<uint8_t> b = audio::flac_encode(std::vector<int32_t>(100, 16384), 1, 22050, 16);
-  audio::MusicTrack t;
-  std::string error;
-  CHECK_MSG(audio::music_from_flac(b, "mono.flac", &t, &error), error);
-  CHECK(t.left.frames() == 100 && t.right.samples == t.left.samples && t.left.rate == 22050);
-  CHECK(t.left.samples[0] == 0.5f);
-  CHECK(!audio::music_from_flac(std::vector<uint8_t>{1, 2, 3}, "bad.flac", &t, &error));
-  CHECK(error.rfind("bad.flac: ", 0) == 0);
+// A mono file on both sides; one whose tags name a loop plays its opening once and then the rest
+// round and round, with no gap where it goes round; the bytes in hand, as an archive's are.
+TEST(music_goes_round_where_its_file_says) {
+  std::vector<int32_t> s(2400, 9000);  // the opening
+  s.insert(s.end(), 2400, 3000);       // what repeats
+  s.insert(s.end(), 2400, -9000);      // never heard
+  ge::core::FileBytes bytes(
+      audio::flac_encode(s, 1, 48000, 16, {{"LOOPSTART", "2400"}, {"LOOPLENGTH", "2400"}}));
+  audio::Synth synth;
+  audio::MusicPlayer m;
+  m.play("theme", std::move(bytes), true);
+  until_sounding(m, synth);
+  std::vector<float> out(size_t{48000} * 2);
+  for (size_t at = 0; at < 48000; at += 480) {
+    m.frame(synth);
+    synth.render(out.data() + at * 2, 480);
+  }
+  const float level = audio::kMusicLevel / 32768;
+  CHECK(near(out[2000], 9000 * level) && near(out[2001], 9000 * level));
+  for (size_t i = 2500; i < 48000; i++)
+    if (!near(out[i * 2], 3000 * level)) {
+      CHECK_MSG(false, std::to_string(i) + ": " + std::to_string(out[i * 2]));
+      break;
+    }
+  m.stop();
+  m.frame(synth);
+}
+
+// A track played to its end is over, whatever the format and its rate.
+TEST(music_in_every_format_plays_to_its_end) {
+  for (const char* name : {"two_tones.ogg", "two_tones.mp3"}) {
+    audio::Synth synth;
+    audio::MusicPlayer m;
+    m.play(ge::test::root_path(("tests/golden/sound_files/" + std::string(name)).c_str()), false);
+    until_sounding(m, synth);
+    std::vector<float> out(960);
+    double l = 0, r = 0;
+    int frames = 0;
+    while (m.sounding() && frames < 96000) {
+      m.frame(synth);
+      synth.render(out.data(), 480);
+      frames += 480;
+      for (size_t i = 0; i < 960; i += 2) l += out[i] * out[i], r += out[i + 1] * out[i + 1];
+    }
+    CHECK_MSG(frames >= 24000 && frames < 26000, name + std::to_string(frames));
+    CHECK_MSG(l > 3.5 * r && l < 4.5 * r, name);  // the left twice as high as the right
+  }
 }
 
 TEST(the_music_switch_off_stops_the_track_and_on_plays_it_again) {

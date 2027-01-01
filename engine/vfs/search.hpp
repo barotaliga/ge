@@ -181,6 +181,11 @@ bool shut_sources(SearchPath* sp, const std::vector<bool>& shut);
 
 // The file that wins `path`, or nullptr. Never allocates.
 const FileRef* find(const SearchPath& sp, std::string_view path);
+// The one of `paths` (names for one thing in order of liking, as a sound's with each ending it may
+// have) whose copy was mounted last, the earlier name where one source has two: a folder's
+// `theme.ogg` wins over the pack's `theme.wav` under it. -1 when none is there; else which, and
+// `*out` its file. The names need not be folded.
+int find_any(const SearchPath& sp, std::span<const std::string> paths, const FileRef** out);
 // The newest copy of `path` among the first `sources` sources (the ones mounted before the rest, a
 // game's own under another mounted over it), or nothing: a copy another source hides, found by a
 // walk of those sources' entries (not the index), so for the odd lookup only.

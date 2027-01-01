@@ -254,7 +254,7 @@ Dying: `force` is the speed the body leaves at in units a second: 100 a shove, 3
 the `dies` line. Give a thrown body a wide, still camera and `speed to 0.3` as it flies.
 
 Without a voice a line stays up for as long as it takes to read. With one, the mouth moves to it. Voices
-are made in another program, as `.wav` or `.flac`; ask the player to record them, or leave subtitles.
+are made in another program, as `.wav`, `.flac`, `.ogg` or `.mp3`; ask the player to record them, or leave subtitles.
 
 ## Faces and limbs
 

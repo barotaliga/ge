@@ -184,6 +184,7 @@ and another did not is on in its own game and off in the others
 | Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
 | Its master servers, shared by every program (M155) | `net/shared_masters.hpp` | `ServerAsks::shipped` (a table in its `defs/`), `ServerAsks::install_masters`, `ServerAsks::master_port` | lab `server-browser`; `shooters_edge_shared_masters_test` | on |
+| Its sounds and soundtrack as FLAC, OGG or MP3 (M240) | `engine/audio/sound_file.hpp`, `engine/audio/music.hpp`, `vfs::find_any` | its sounds opened through the reader, by every name one may be kept under | `audio_sound_file_test`, `audio_music_test` | on |
 | Maps from the web's map sites, in the server's version (`cl_map_sources`, M181) | `net/download_cvars.cpp` | `ClientModule::map_version`, and a server's refusal of the map read by its client. Now: QuakeWorld | a join on a server that hands out no map | on |
 | Its own data folder (`fs_data`, `fs_data_game`) | `client/content/data_folders.hpp` | nothing: `Profile::id` names it | `shooters_edge_data_folders_test` | the library |
 | Found on a player's disk by what its files hold, each pack checked, and added (`secli games find`, `games add`, M217) | `classic/content/find_games.hpp`, `classic/content/known_packs.hpp`, `cli/games.cpp` | its rows in `known_packs.cpp`: the released packs by SHA-256, and the parts with their maps. Now: every game | `secli games find <folder>`; `classic_content_find_games_test`, `shooters_edge_cli_games_test` | - |
@@ -236,4 +237,5 @@ These reach a game by themselves once the steps before them are done. Open each 
 - Quake: footsteps (it ships no step sounds; remix carries them).
 - Quake II: an item's return as an event in its recordings.
 - Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide).
+- Every game: a FLAC, OGG or MP3 in place of a WAV, and a soundtrack played where it lies (M240b, next).
 - Every game: maps from the web outside QuakeWorld (M181).
