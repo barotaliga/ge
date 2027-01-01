@@ -1,16 +1,15 @@
 # Shooter's Edge
 
-The plan for the engine's second game: **Shooter's Edge**, a SHELL for the classic first-person
+The design of **Shooter's Edge**, a SHELL for the classic first-person
 shooters the player owns, in modern C++ on this engine. It has no game of its own: no maps, no
 weapons, no single player and no free stand-in for any classic game. What a player sees is its menu
-over the moon backdrop; from there it loads Quake, QuakeWorld or Quake II from the player's own
+over the moon backdrop; from there it loads Quake, QuakeWorld, Quake II, Quake III Arena or Return to Castle Wolfenstein from the player's own
 folders, enhances them (classic-enhance) and remixes them (classic remix), and it is compatible with
 the mods, maps, servers and clients of those games, whose formats and protocol it speaks. A multiplayer
 base game of its own, whose weapons also mix into the classic games, is planned (M126,
 `docs/goals/M126.md`; its first weapons, ammunition, armour and health play in Quake and QuakeWorld with
-`cr_items se`); this page describes what is built. It starts
-once Fall Line is on the engine (`docs/goals.md` M18 follows M10–M13 and M17k). Until a row lands,
-this page is the plan; change it in the same PR that changes the plan.
+`cr_items se`); this page describes what is built. What it
+can do, and how to install, host and film with it, is in its [readme](../games/shooters_edge/README.md).
 
 **The built-in arena is a fixture, not a game.** The classic packs are never committed, so the
 headless tests and labs run a free match of their own: the arena rules in C++ (`rules/arena*.cpp`),
@@ -46,7 +45,7 @@ is the family of those games and the layers they share.
   (`tools/agents-index.mjs`, `BRANDING`). Where the window shows a game's name to a player, it says
   once that Shooter's Edge is not made or endorsed by id Software: SELECT GAME's foot
   (`menu/games_page.cpp`).
-- **The command line names games by id.** `+set fs_basegame q1|q2` picks a game (a game added later is
+- **The command line names games by id.** `+set fs_basegame q1|q2|q3|rtcw` picks a game (a game added later is
   one more id); `-game <folder>` is a mod's folder, as each classic game names one.
 - **"Classic" before a client, server or protocol is the family.** "A classic client" is any
   client of one of these games as it shipped, or one built to it; where the text means one game's,
@@ -130,15 +129,14 @@ fixtures we write (`tests/golden/console_*.txt`):
 
 ## Playing it
 
-The `shooters_edge` window (`games/shooters_edge/client/`, M18h's first slice) is the game on
-one machine: the baseline mod (compiled at start from the QC sources built into the game) runs
-as a LISTEN SERVER in the same process, and the player is its client, his commands handed to
+The window is the program `se` (the target `shooters_edge`, `games/shooters_edge/client/`). A game played
+on one machine runs as a LISTEN SERVER in the same process, and the player is its client, his commands handed to
 the server's frame with no network between. It reads the maps out of your own copy of the
 classic game's packs: `fs_basedir_q1` names the folder that holds `id1/pak0.pak` (and `pak1.pak`
 for the full game's maps), and `fs_basegame q1` plays it (§ The game and its install). The packs are never copied or committed (§ Content and test data).
 
-**The short way, on any machine** (`make setup` once installs what the build needs; README.md §
-Run a game):
+**The short way, on any machine** (`make setup` once installs what the build needs; [its readme](../games/shooters_edge/README.md)
+§ Install and play):
 
 ```sh
 make run:shooters_edge                                         # the menu over the moon, no game yet
@@ -172,8 +170,8 @@ rest and `cfg_reset_game` keeps them.
 
 | Setting | Values | What it does |
 | --- | --- | --- |
-| `fs_basegame` | `""` (the default), `q1`, `q2` | The game played: `""` is Shooter's Edge's own, else that classic game from its install. Set in the console, it opens that game |
-| `fs_basedir_q1`, `fs_basedir_q2` | a folder, `""` (the default) | Where each classic game is installed: the folder holding `id1` or `baseq2`. A relative folder starts from the program's own folder (the one holding the app on a Mac), never the folder it was started in. SELECT GAME and `games <n>` set it |
+| `fs_basegame` | `""` (the default), `q1`, `q2`, `q3`, `rtcw` | The game played: `""` is Shooter's Edge's own, else that classic game from its install. Set in the console, it opens that game |
+| `fs_basedir_q1`, `_q2`, `_q3`, `_rtcw` | a folder, `""` (the default) | Where each classic game is installed: the folder holding `id1`, `baseq2`, `baseq3` or Wolfenstein's `main`. A relative folder starts from the program's own folder (the one holding the app on a Mac), never the folder it was started in. SELECT GAME and `games <n>` set it |
 | `fs_artifacts_basedir` | `0` (the default), `1` | Where the player's own files go (saves, screenshots, recordings): `0` under the game in the data folder, `1` under the same game folder in its install (`fs_basedir_<id>`), so a copy beside the program carries them. Takes hold when a game opens |
 
 They are read before any config runs (the games' files, the series config, then the command line's `+set` words), so
@@ -1798,8 +1796,8 @@ against each source's own notice:
 
 Every source but Doom 3 and the two Wolfenstein games says "version 2, or any later version", so the GPL side is
 GPL-2.0-or-later, the same terms as the games it plays, and it stays there. Doom 3's code comes in
-under v3 with its additional terms in its own module alone (`games/shooters_edge/d3/`, its
-`LICENSE.md`), so only a build that includes Doom 3 is GPL-3.0-or-later as a whole (the two Wolfenstein games
+under v3 with its additional terms in its own module alone when it comes (M66, with its
+own `LICENSE.md`), so only a build that includes Doom 3 is GPL-3.0-or-later as a whole (the two Wolfenstein games
 the same, each in its own module: `rtcw/`, `et/`); "or later" is
 what lets the GPL-2.0-or-later code be part of that build. No GPL-2.0-or-later directory depends
 on the GPL-3.0 module (`tools/check-plugins.mjs`), and what Doom 3 shares with other games (its
@@ -1894,11 +1892,8 @@ free content (§ Content and test data).
 - **Free game data**: a BSD-3-Clause replacement for Quake's data (maps, models,
   textures, sounds; named in `porting/shooters-edge/survey.md`), fetched at a pinned release into the labs' cache and
   checked by hash, never committed. Its maps and models are the labs' reference scenes.
-- **Free QC**: the labs need a multiplayer `progs` that is not GPL. Our own QC compiler
-  (`ge qc build`, M18d), written from the language reference, builds our own deathmatch mod
-  (`games/shooters_edge/qc/`) in the tree, and the `se-baseline` lab and its test run it. The
-  VM's unit tests still run bytecode written by a tiny assembler, so each opcode is pinned
-  without a compiler between.
+- **No QC of our own**: the games' rules are C++. The VM's unit tests run bytecode written by a tiny
+  assembler, so each opcode is pinned without a compiler between; `ge qc build` compiles a mod's own sources.
 - **Fixtures of our own**: the tests write their own tiny archives, maps (a box, two rooms and a
   door, a ramp, water) and models with writers in the test support code, so a unit test needs
   no download.
@@ -1928,9 +1923,7 @@ Decided with the `plugins` skill's questions; dependencies run game → plugin �
 
 **The one exception to C++ only.** QC is executed, never written into the engine: the VM
 runs existing mods' bytecode for compatibility, and the engine, the plugins and the game stay
-C++. The tree's own QC is limited to the game's baseline mod (`games/shooters_edge/qc/`) and
-its test mod.
-AGENTS.md and the non-goals in `docs/goals.md` state this exception.
+C++. The tree holds no QC game code of its own.
 
 ## What the engine has, and what it lacks
 

@@ -8,7 +8,7 @@ for what a server will grow later: an administrator's tools, recording and broad
 server-side match mods, and cvars that switch on whole groups of others. Rows M53a–M53h
 ([`goals/M53.md`](goals/M53.md)).
 
-This page is the design; what each row has built is in its row file. Built so far (M53a, part
+All of it is built for Shooter's Edge's games. What came with each row (M53a, part
 one): `engine/server` with `ServerGame`, `Server` (the frame, the node, the session host and the
 LAN hosting round it), the dedicated process (`server_main`: `server.cfg`, then the flags, then
 `+commands`), `ge_add_server`, a sample game and the server trial, and `sesv`
@@ -118,7 +118,7 @@ The layers are read as loose files under `--root` (`<root>/<dir>/server.cfg`); a
 pack is not read yet. `ge server cfg [<prefix>]` (M53d) builds the game's dedicated binary and
 prints its own `--explain`.
 
-## What is there today, and what is missing
+## What it stands on
 
 | Piece | Where | What it already does |
 | --- | --- | --- |
@@ -130,10 +130,10 @@ prints its own `--explain`.
 | A dedicated server | `games/shooters_edge/server` (M18f) | Shooter's Edge's own host with bot slots, input log and replay (now a `ServerGame` on the core) |
 | The lobby's match flow | `engine/server/match` (M53c, lifted from Shooter's Edge's) | Warmup on the map, two teams, ready and break, the leader's start, a countdown, the match restarting the map |
 
-What is missing is the part every game would otherwise write again: the server's frame and
+`engine/server` adds the part every game would otherwise write again: the server's frame and
 process, its settings and where they come from, the match's phases, the administrator's
-commands, and a way for a game's client to start and stop a server. Fall Line's pilot (M17k)
-needs all of it, and Shooter's Edge has its own copy of half of it today.
+commands, and a way for a game's client to start and stop a server. Fall Line's multiplayer
+(M17k, open) will be its second game.
 
 ## The shape
 
@@ -1109,14 +1109,14 @@ What maps onto which classic feature is kept in the working area
 
 | Decision | Taken | Considered and not taken |
 | --- | --- | --- |
-| Where the server lives | `engine/server`, one core for every game | Each game its own (today's Shooter's Edge copy): Fall Line would write it again |
+| Where the server lives | `engine/server`, one core for every game | Each game its own, as Shooter's Edge began: the next game would write it again |
 | Listen and dedicated | One `Server`, stepped by the client loop or by `main` | A listen server as a special client path: two code paths to keep agreeing |
 | One binary per game | `ge_add_server` links the engine's `main` with the game | One server that loads games as libraries: a game's code is not a plugin, and replays need the game's own build |
 | The game's seam | A table of function pointers, called once a tick | Virtual classes (the tree's style avoids them); templates (every game's server compiled into the engine's headers) |
 | Config precedence | Layers in a fixed order, every game directory's `server.cfg` read, the source of each value kept | Only the winning `server.cfg` (a mod would have to copy the whole base file) |
 | Meta-cvars | Explicit beats implied, whatever the order | Last write wins: a mod's `sv_modern 1` after its own `sv_fps 72` would silently undo it |
 | Features | Compiled in, composed by a list in `main` | Registered at run time: against G8 and the determinism contract |
-| The lobby | Lifted into the engine after Shooter's Edge's lands | Built generic first: the game's working lobby is the honest spec |
+| The lobby | Lifted into the engine from Shooter's Edge's | Built generic first: the game's working lobby is the honest spec |
 
 ## Labs
 

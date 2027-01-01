@@ -1,16 +1,16 @@
 # Architecture
 
-The layout gameengine2 builds toward, and the decisions behind it (§ Decisions).
-`docs/goals.md` says in which order. Where a part is not built yet, this
-page is the plan it is built to. Change this page in the same PR that changes the plan.
+How gameengine2 is laid out, and the decisions behind it (§ Decisions). Every directory with its
+skill is in [`tree.md`](tree.md). Change this page in the same PR that changes the layout.
 
 ## The layers
 
 ```
-games/fall_line/app      the demo game's shell: cards, HUD, its own look, the bank
+games/shooters_edge      the classic shooters: the shell, the layer they share (classic/), and a
+        │                module a game (games/<id>/), none including another
+bot/                     its bots, a program that joins servers as a client
+games/fall_line          the skiing game (switched off): app/, and sim/, headless and deterministic
         │
-games/fall_line/sim      the game itself, headless: create_game, the step's order, the modes,
-        │                the bot (M5; deterministic, no platform, no GPU)
         ▼
 genres/<name>           a genre, reusable by any game of that kind (§ Plugins):
         │                racing (tape, records, standings), shooter (the classic move, hulls)
@@ -22,7 +22,8 @@ kits/<name>          a kit, a part some games link that is not a genre (§ Plugi
         │                helicopter (the machine in the air: step_heli, the wash, the pilot),
         │                paramotor (the speed wing a skier flies: step_para, the air, the pilot),
         │                rooms (the engine's own level format: rooms grown from their seeds),
-        │                brush (the classic BSP families read into one view, fixture writers)
+        │                bsp, morph, move (the classic maps and models; a character's move),
+        │                gen3, quakec, shooterbots (a generation's technology; mods' VM; the bots' map)
         ▼
 engine/render  engine/audio  engine/ui     generic draw passes, the synth, the 2D layer
         │             │          │

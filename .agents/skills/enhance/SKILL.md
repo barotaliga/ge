@@ -89,7 +89,7 @@ A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, nev
 | `enhance/tool/main.cpp` | The `enhance` executable (`verify`, `run`, `share`, `status`), one JSON object an answer |
 
 Beside it in the engine: `engine/vfs/zip.hpp` (the zip reader, also the `.pk3` container),
-`engine/assets/inflate.hpp`'s `inflate_raw`, `engine/assets/sha256.hpp`, and for the sounds
+`engine/core/inflate.hpp`'s `inflate_raw`, `engine/assets/sha256.hpp`, and for the sounds
 `engine/audio/fft.hpp` (the short-time spectrum) and `engine/audio/resample.hpp`.
 
 ## Running it

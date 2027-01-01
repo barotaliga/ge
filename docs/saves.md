@@ -3,9 +3,8 @@
 How a game on this engine keeps a run to come back to: an autosave, a quicksave, a hundred
 numbered slots, a save loaded, copied or deleted, the list of saves a menu shows with a picture
 of each, and PART of a run carried somewhere else (a character taken out of one world and played
-in another). The roadmap rows are M25a–M25h (`docs/goals.md`); this page is the design they build
-to. Where a part is not built yet, this page is the plan. Change it in the same PR that changes
-the plan.
+in another). The roadmap rows are M25a–M25h (`docs/goals.md`); all of them are built, and this page says how
+it works and why.
 
 ## What a game asks of saves
 

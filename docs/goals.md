@@ -7,9 +7,9 @@ same PR, then name the next open row as the next step.
 ## The goal
 
 gameengine2 is a C++ game engine that is fast, deterministic to the bit, and built for
-agents. Its first game, **Fall Line** (a downhill skiing game), lives in the tree as the
-engine's demo game. The engine is not a ski
-engine: what is generic is in `engine/`, what a genre or a world shares (racing, a generated ski
+agents. The work is on **Shooter's Edge** (`docs/shooters-edge.md`), which plays the classic shooters from the
+player's own copies. The first game, **Fall Line** (a downhill skiing game), is switched off until they are done
+(M99). The engine is neither a shooter's nor a ski engine: what is generic is in `engine/`, what a genre or a world shares (racing, a generated ski
 mountain, a skier on snow) is in plugins any game of that kind links, and only what makes Fall
 Line Fall Line is in `games/fall_line/` (G8).
 
@@ -30,10 +30,8 @@ Line Fall Line is in `games/fall_line/` (G8).
    out so an agent finds the one place an answer lives and can change it safely: one
    subject per file, flat data, explicit names, every rule stated once, and a skill for
    every subsystem (`AGENTS.md`).
-4. **G4: Only what the game needs.** Each component traces back to something Fall Line
-   does. Nothing is built for a hypothetical game. Once Fall Line is on the engine, the second game,
-   **Shooter's Edge** (`docs/shooters-edge.md`, M18: a shell that loads, enhances and remixes the classic
-   shooters the player owns; a multiplayer base game of its own is planned, M126), justifies a component the same way. A general engine feature earns
+4. **G4: Only what the game needs.** Each component traces back to something one of the two games
+   does. Nothing is built for a hypothetical game. A general engine feature earns
    its place when the game needs it. G8 decides WHERE a component lives, never WHETHER it is
    built.
 5. **G5: Native on desktop and mobile.** The engine runs as a native app on macOS, Linux
@@ -69,8 +67,7 @@ Line Fall Line is in `games/fall_line/` (G8).
 - A general-purpose editor, a scripting language, or plugins loaded at run time (shared
   libraries, scripts). Plugins are compile-time modules linked by the game (G8). The one exception is
   Shooter's Edge's QC VM (`kits/quakec`, M18c), which executes existing mods' bytecode for
-  compatibility, and the game's own QC (its baseline deathmatch mod and its test mod, compiled
-  by the tree's QC compiler, M18d); the engine and its games stay C++.
+  compatibility; the engine and its games stay C++. Mods in C++ (`docs/mods.md`) are loaded as libraries.
 - Any physics, renderer or audio middleware the game does not need. The skier's physics
   is the game's own.
 - Music. Fall Line has none by design: its sound is its effects.
