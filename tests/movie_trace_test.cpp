@@ -4,6 +4,7 @@
 // ge:keywords test movie trace fault slide leap flicker skip shake wall
 // ge:skill movie debug testing
 // ge:test tests/movie_trace_test.cpp
+#include <cmath>
 #include <functional>
 #include <string>
 
@@ -95,6 +96,13 @@ TEST(a_camera_that_shakes_or_stands_in_a_wall) {
   const std::string walled = traced(
       kFilm, {}, [](mv::Plan& p) { p.stage.clear = [](auto&, auto&, auto*) { return 0.0; }; });
   CHECK(has(walled, "c stands in a wall"));
+  // Only what lies farther off than a step is shut away: the lens is free and sees nobody.
+  const std::string behind = traced(kFilm, {}, [](mv::Plan& p) {
+    p.stage.clear = [](const auto& a, const auto& b, auto*) {
+      return std::fabs(a.x - b.x) + std::fabs(a.z - b.z) > 20 ? 0.5 : 1.0;
+    };
+  });
+  CHECK(has(behind, "is hidden from c by a wall"));
 }
 
 TEST(slow_motion_cuts_and_what_is_carried) {

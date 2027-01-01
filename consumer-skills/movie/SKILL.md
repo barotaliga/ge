@@ -508,6 +508,8 @@ a figure at the far side of a wide shot, a title beside somebody (put it over th
 
 ## When it goes wrong
 
+- `movie_trace` says someone `is hidden from` a camera `by a wall`: it films the wall, so move the camera
+  or the one it looks at.
 - `movie_trace` says the camera `is pressed by a wall` or `stands in a wall`: another place for it, or
   nearer behind. It `whips round`: someone passes close by; farther off, or a cut before. Someone
   `leaps` or `whirls` in view: put a cut there. A player `never turns`: the recording does
