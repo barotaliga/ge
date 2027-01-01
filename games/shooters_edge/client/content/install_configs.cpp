@@ -144,7 +144,7 @@ std::string without_new_game_alias(const std::string& text) {
 // recipe that sleeps, so a game opened by a recipe's line has its configs run at once.
 void run_text(con::Console& c, const std::string& text, const std::string& from = "config") {
   c.past_sleep([&c, &text, &from] {
-    c.append(text, con::Source::local, con::Origin{from, 1});
+    c.append_file(from, from, text);
     for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
   });
 }
@@ -614,7 +614,10 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   };
   const auto run_file = [&](const fs::path& p) {  // the game's own: its main config, its saved ones
     configs_are_the_game_s(c, true);
-    if (run_path(c, p)) out.files.push_back(p.string());
+    if (run_path(c, p))
+      out.files.push_back(p.string());
+    else
+      c.note_missing(p.string());  // told as looked for (cfg_trace, `secli config list`)
   };
   // The window's saved settings: the series' one config, then the game's own file.
   const auto run_own = [&] {
