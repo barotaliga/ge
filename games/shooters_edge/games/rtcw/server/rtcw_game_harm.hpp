@@ -28,7 +28,7 @@ namespace shooters_edge::server {
 struct RtcwGameRules;
 
 // The kept values the harm writes: who last hurt the body, and how often it died.
-inline constexpr int kRtcwKeptAttacker = 7, kRtcwKeptDeaths = 8;
+inline constexpr int kRtcwKeptHits = 1, kRtcwKeptAttacker = 7, kRtcwKeptDeaths = 8;
 // The body's hat or helmet is off (its first headshot took it).
 inline constexpr int32_t kRtcwFlagHatOff = 0x8000;
 // Single player's events on a body itself.

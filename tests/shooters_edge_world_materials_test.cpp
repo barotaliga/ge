@@ -252,3 +252,16 @@ TEST(a_blast_lights_the_room_out_to_its_whole_reach_in_the_modern_look) {
   CHECK(lit.of_wall && lit.boost * 0.2 == 1);  // r_fx_lights stands at 0.2
   CHECK(lit.colour[0] == 1 && lit.colour[1] == 0.75 && lit.colour[2] == 0);
 }
+
+// A light that takes light away, such as a spirit's gloom, never lights the room in the modern
+// look: its colour is what it takes, and added it made the dark place glow.
+TEST(a_gloom_never_lights_the_room_in_the_modern_look) {
+  ge::bsp::app::MovingLight frame[3];
+  frame[0].radius = 200, frame[0].darkens = true;
+  frame[1].radius = 300;
+  frame[2].radius = 0;  // a light that reaches nothing
+  std::vector<ge::bsp::app::DynamicLight> lit(5);
+  sc::things_lit(frame, lit);
+  CHECK(lit.size() == 1);
+  CHECK(lit[0].radius == 300 * br::kUnitM);
+}

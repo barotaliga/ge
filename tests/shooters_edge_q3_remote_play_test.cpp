@@ -41,6 +41,7 @@
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "temp_dir.hpp"
 #include "vfs/search.hpp"
 
@@ -474,6 +475,37 @@ TEST(the_mouse_keeps_its_range_through_a_teleporter_of_the_games_own_server) {
     s.run(1);
   }
   ge::test::clear_dir(base);
+}
+
+// Stood somewhere with a speed of his own (a play-back's start), a player is not moved by the
+// commands he sent before: they were made for where he was.
+TEST(a_player_stood_somewhere_is_not_moved_by_what_he_sent_before) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_stood"), true)) return;
+  s.run(2);
+  s.remote.hands.side = 320;  // on their way: a step to the right, every frame
+  s.run(0.1);
+  shooters_edge::server::PlayerPlace was, to, now;
+  const NetModule& m = *net_module("q3");
+  const auto coming = [&s] {
+    return q3_remote(s.remote).move_time >
+           q3_dedicated_serve(s.server.state).game->clients[0].ps.command_time;
+  };
+  for (int i = 0; i < 40 && !coming(); i++) s.run(0.001);
+  CHECK(coming());
+  CHECK(m.served_player(s.remote, s.server.state, was));
+  to = was;
+  to.view = to.velocity = {};
+  CHECK(m.serve_player_at(s.remote, s.server.state, to));
+  s.remote.hands.side = 0;  // he lets go; what he sent with the key held arrives now
+  s.run(0.1);
+  CHECK(m.served_player(s.remote, s.server.state, now));
+  CHECK_MSG(std::abs(now.velocity.y) < 0.01f && std::abs(now.origin.y - to.origin.y) < 0.01f,
+            std::to_string(now.velocity.y) + " " + std::to_string(now.origin.y - to.origin.y));
+  s.remote.hands.forward = 320;  // and his next ones move him on from there
+  s.run(0.2);
+  CHECK(m.served_player(s.remote, s.server.state, now) && now.origin.x > to.origin.x + 1);
+  remote_disconnect(s.remote);
 }
 
 // `record` typed mid-match writes the level from its game state on, so the file plays whole.

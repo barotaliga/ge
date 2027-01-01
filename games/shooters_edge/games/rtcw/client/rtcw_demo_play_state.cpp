@@ -122,6 +122,32 @@ const std::string& word(const Words& w, size_t n) {
   return n < w.size() ? w[n] : kNone;
 }
 
+bool muted(const DemoState& s, size_t place) {
+  constexpr size_t kPlaces = 32;  // as many as `muted` has bits
+  return place < kPlaces && (s.muted >> place & 1U) != 0;
+}
+
+// Whether a line of talk is a muted player's: his name comes first, in the marks that say to whom
+// he speaks, with the colour put back after it.
+bool muted_line(const DemoState& s, std::string_view line) {
+  constexpr std::string_view kLateOrFar = "[lof]";
+  if (line.starts_with(kLateOrFar)) line.remove_prefix(kLateOrFar.size());
+  const auto spoken_by = [](std::string_view text, std::string_view name) {
+    constexpr std::string_view kWhite = "^7";
+    if (!text.starts_with(name)) return false;
+    text.remove_prefix(name.size());
+    if (text.starts_with(kWhite)) text.remove_prefix(kWhite.size());
+    return text.starts_with(": ") || text.starts_with(")") || text.starts_with("]");
+  };
+  const bool marked = line.starts_with("(") || line.starts_with("[");
+  for (size_t k = 0; k < s.names.size(); ++k) {
+    if (!muted(s, k) || s.names[k].empty()) continue;
+    if (spoken_by(line, s.names[k]) || (marked && spoken_by(line.substr(1), s.names[k])))
+      return true;
+  }
+  return false;
+}
+
 void chat(DemoState& s, Play& p, const Words& w) {
   if (w[0] == "chat" && rtcw_own_view().calls.side_only) return;
   constexpr char kNameEnds = '\x19';
@@ -129,6 +155,7 @@ void chat(DemoState& s, Play& p, const Words& w) {
   const bool servers = p.release == gc::RtcwRelease::kMulti && g3::read_int(word(w, 2)) != 0;
   std::string line = servers ? hud::rtcw_say_told(word(w, 1)) : word(w, 1);
   std::erase(line, kNameEnds);
+  if (!servers && muted_line(s, line)) return;
   // What a waiting player says to the others waiting is read on the side page alone.
   if (p.release == gc::RtcwRelease::kMulti) {
     if (w[0] != "lchat") hud::rtcw_match_say(p.match.chat, line, hud::kRtcwChatKept, p.time_ms);
@@ -158,6 +185,7 @@ void called(DemoState& s, Play& p, const Words& w, RtcwHeardBy by) {
   const auto number = [&w](size_t n) { return g3::read_int(word(w, n)); };
   const int32_t told = number(2);
   const int32_t who = told >= 0 && size_t(told) < p.match.texts->players.size() ? told : 0;
+  if (muted(s, size_t(who))) return;
   const hud::RtcwMatchPlayerText& player = p.match.texts->players[size_t(who)];
   const RtcwCall* call = rtcw_call(p.files->voices, player.side, word(w, 4), p.rng);
   if (call == nullptr) return;

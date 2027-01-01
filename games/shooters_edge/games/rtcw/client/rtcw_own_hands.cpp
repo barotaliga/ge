@@ -12,6 +12,7 @@
 
 #include "console/console.hpp"
 #include "console/cvar.hpp"
+#include "shooter/controls.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace shooters_edge::client {
@@ -100,7 +101,13 @@ void put_key(con::Console& c, const Key& key, uint32_t bit) {
   const std::string name(key.instead.empty() ? key.name : key.instead);
   std::string help = "+" + name;
   help.append(": ").append(key.does).append(" while held.");
-  c.add_command("+" + name, help, [bit](con::Console&, const con::Args&) {
+  const bool toggles = key.bit == gc::kRtcwWeaponZoom && key.field == &Command::weapon_buttons;
+  c.add_command("+" + name, help, [bit, toggles](con::Console&, const con::Args&) {
+    ge::shooter::KeyToggles* const t = toggles ? rtcw_own_hands().toggles : nullptr;
+    if (t != nullptr && t->zoom) {
+      t->zoom_on = !t->zoom_on;
+      return;
+    }
     rtcw_own_hands().held |= bit;
     rtcw_own_hands().pressed |= bit;
   });
@@ -226,6 +233,8 @@ void rtcw_hands_command(RtcwOwnHands& hands, Command& command) {
     else
       command.*key.field = uint8_t(command.*key.field | key.bit);
   }
+  if (hands.toggles != nullptr && hands.toggles->zoom && hands.toggles->zoom_on)
+    command.weapon_buttons |= uint8_t(gc::kRtcwWeaponZoom);
   if ((command.buttons & gc::kRtcwButtonActivate) == 0 || command.right_move == 0) return;
   const bool right = command.right_move > 0;
   command.weapon_buttons |= uint8_t(right ? gc::kRtcwWeaponLeanRight : gc::kRtcwWeaponLeanLeft);

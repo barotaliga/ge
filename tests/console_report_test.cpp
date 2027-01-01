@@ -77,6 +77,23 @@ TEST(a_hosts_own_reason_comes_first) {
   CHECK(make_report(c).find("r_bloom_size")->idle.empty());
 }
 
+TEST(commands_are_told_apart_from_settings) {
+  Console c;
+  cvars(c);
+  c.add_command("paint", "paint <colour>: Paints it.", [](Console&, const Args&) {});
+  c.add_command_synonym("colour_it", "paint");
+  c.execute("paint red", Source::local, {"duel.cfg", 4});
+  c.execute("fov 100; bind f1 help", Source::local, {"duel.cfg", 5});
+  c.execute("paint blue");  // typed: no config's
+  Report r;
+  std::string error;
+  CHECK_MSG(read_report(report_json(make_report(c)), r, error), error);
+  const ReportCommand* paint = r.find_command("colour_it");
+  CHECK(paint != nullptr && paint->name == "paint" &&
+        paint->help.find("Paints") != std::string::npos);
+  CHECK(r.ran.size() == 1 && r.ran[0].text == "paint red" && r.ran[0].line == 4);
+}
+
 TEST(a_callers_lines_run_in_order_each_to_its_end) {
   const auto dir = std::filesystem::temp_directory_path() / "ge_console_report";
   std::error_code ec;

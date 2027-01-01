@@ -207,7 +207,7 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
   std::vector<std::string> was;
   was.reserve(p.files.size());
   for (const Player::File& f : p.files) was.push_back(f.text);
-  std::vector<std::string> rows(changes.size());
+  std::vector<std::string> rows(changes.size()), lines(changes.size());
   std::vector<size_t> where(changes.size());
   std::string said, next, note = p.have_catalog ? "" : no_catalog_note(ctx), typed, first_before,
                           first_after;
@@ -241,7 +241,12 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     const std::string before = shown(key, changes[n].before), after = shown(key, value_by(p, name));
     if (n == 0) first_before = before;
     if (n == 0) first_after = after;
-    if (n == 0) typed = name + " " + (secret ? "<value>" : value.value_or(""));
+    // The line as written, for a change of one game's own value.
+    if (of_game) {
+      lines[n] = line;
+      if (!reset) lines[n].append(" \"").append(after).append("\"");
+    }
+    if (n == 0) typed = (one_game ? line : name) + " " + (secret ? "<value>" : value.value_or(""));
     if (!p.have_catalog && v != nullptr && (v->flags & con::kCreated) != 0) {
       const std::string near = p.console->suggest(name);
       if (!near.empty() && near != name) {
@@ -253,6 +258,8 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     const std::string file = p.files[at].path.string();
     if (n != 0) said += '\n';
     said += name;
+    if (of_game)
+      said.append(" for ").append(ctx.places.game.empty() ? game : ctx.places.game).append(" only");
     if (one_file && reset)
       said.append(" taken out of ");
     else if (one_file)
@@ -260,9 +267,12 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     else
       said.append(": \"").append(before).append("\" -> \"").append(after).append("\" in ");
     said += file;
+    if (of_game) said.append(reset ? ", the line " : ", as ").append(lines[n]);
     rows[n] = json_obj({{"name", json_str(name)},
                         {"before", one_file ? "null" : json_str(before)},
                         {"value", json_str(after)},
+                        {"game", json_str(of_game ? game : "")},
+                        {"line", json_str(lines[n])},
                         {"file", json_str(file)}});
     if (next.empty() && !one_file && autoexec_sets(ctx, p.dir, name))
       next.append("autoexec.cfg sets ")
@@ -286,6 +296,9 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     next = std::string(ctx.spec.cli) + " settings trace " + first + side_flag(ctx) +
            " shows what " + side_reader(ctx) + " ends up with";
   // Every game on one config: an agent asked about one of them must know.
+  if (shared && one_file && ctx.side == Side::client && !game.empty())
+    note += std::string(note.empty() ? "" : "; ") +
+            "every game that loads this config gets it; --one-game writes it for the one game only";
   if (shared && !one_file && ctx.side == Side::client && !game.empty())
     note += std::string(note.empty() ? "" : "; ") +
             "every game here reads this config; --one-game changes it for the one game only";
@@ -293,6 +306,7 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
                 json_obj({{"name", json_str(first)},
                           {"before", one_file ? "null" : json_str(first_before)},
                           {"value", json_str(first_after)},
+                          {"line", json_str(lines[0])},
                           {"settings", rows.size() > 1 ? json_arr(rows) : "null"},
                           {"file", json_str(p.files[where[0]].path.string())},
                           {"backup", json_str(backup)},
