@@ -16,8 +16,8 @@
 // its own size and colours; the played game's settings pick the mark (its own `crosshair` number,
 // wrapping round the other's count), size, tint and place it as they do its own.
 //
-// A glyph sheet taken from a set at another density (one enhanced, `scr_upscale`, the other not)
-// is scaled to the set's when it divides it, else the set keeps its own letters.
+// A glyph sheet keeps its own size, which its cells tell, whatever the pictures' density; one in
+// the pack's own pixels beside an enhanced one is scaled up to it.
 //
 // THE GOLD FIGURES STAY THE PLAYED GAME'S: Quake keeps ten more figures in its sheet (its status
 // bar's counts, and what players write names and scores with), in cells where Quake II's sheet
@@ -58,9 +58,10 @@ bool take_crosshair(const SearchPath& files, std::string_view game, ClassicPictu
 menu::WornLook take_menu_look(const SearchPath& files, std::string_view game,
                               const std::filesystem::path& cache = {});
 
-// `into`'s glyph sheet (a set at `density`) as `sheet` (from a set at `from`), scaled to the
-// density; false (and `into` kept) when the sheet is empty or its density does not divide it.
-bool take_glyphs(ge::ui::Image& into, float density, const ge::ui::Image& sheet, float from);
+// `into`'s glyph sheet as `sheet`, a smaller one scaled up to `into`'s size when that is a whole
+// step (never shrunk: a sheet's cells tell their own size); false (and `into` kept) when the
+// sheet is empty.
+bool take_glyphs(ge::ui::Image& into, const ge::ui::Image& sheet);
 
 // The ten figures at cell `first` of `own` (a 16 x 16 cell sheet), and their second set 128 cells
 // on, laid over the same cells of `into`, at `into`'s size. False (and `into` kept) when either is
