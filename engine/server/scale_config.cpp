@@ -33,9 +33,10 @@ constexpr const char* kHelpCpu =
     "The most of this machine's processor the servers may use, in per cent. 0: all but one core.";
 constexpr const char* kHelpMemory =
     "The most memory the servers may use, in megabytes. 0: half of what is free when they start.";
-constexpr const char* kHelpClose =
-    "How many seconds an extra server stays open with nobody on it. One empty server a game "
-    "always stays.";
+constexpr const char* kHelpClose = "How many seconds a server stays open with nobody on it.";
+constexpr const char* kHelpWarm =
+    "1: one server of each game always runs, so the first player does not wait for it to start. "
+    "0: none runs until somebody joins; its port answers all the same.";
 constexpr const char* kHelpIp = "The address the ports are opened on. \"\": every one.";
 constexpr const char* kHelpPort =
     "The one port this game is played on, however many servers it has.";
@@ -67,7 +68,7 @@ void bind_host(cn::Console& con, ScaleSettings& s) {
   integer(con, "scale_max_cpu", &s.max_cpu, 0, 100, kHelpCpu);
   integer(con, "scale_max_memory", &s.max_memory, 0, 16'777'216, kHelpMemory);
   con.cvars().bind({.name = "scale_close_after",
-                    .fallback = "300",
+                    .fallback = "60",
                     .help = kHelpClose,
                     .kind = cn::CvarKind::number,
                     .min = 10,
@@ -80,6 +81,7 @@ void bind_host(cn::Console& con, ScaleSettings& s) {
 void bind_game(cn::Console& con, ScaleGameSettings& g) {
   integer(con, "scale_port", &g.port, 0, 65535, kHelpPort);
   text(con, "scale_args", &g.args, kHelpArgs);
+  integer(con, "scale_keep_warm", &g.keep_warm, 0, 1, kHelpWarm);
 }
 
 // A game's id as a scope names it.
@@ -163,7 +165,7 @@ ScaleSettings scale_defaults(const ServerGame& game) {
   ScaleSettings s;
   for (int i = 0; i < game.scale_count; i++) {
     const ScaleEntry& e = game.scale_games[i];
-    s.all.push_back({e.id, e.title, e.args, e.port, 0, ""});
+    s.all.push_back({e.id, e.title, e.args, e.port, 0, "", e.sleep});
   }
   if (s.all.empty()) s.all.push_back({game.base_dir, game.title, "", game.default_port, 0, ""});
   return s;
@@ -205,6 +207,7 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
     if (const ScaleGameSettings* base = kind_of(next, id, kind); base != nullptr) {
       own.title = base->title + " " + kind;
       own.own_args = base->own_args + " --cfg=servers/" + kind;
+      own.talk = base->talk;
     }
     next.all.push_back(std::move(own));
   }
@@ -213,6 +216,7 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
   for (ScaleGameSettings& g : next.all) {
     if (shared.port != 0) g.port = shared.port;
     g.args = shared.args;
+    g.keep_warm = shared.keep_warm;
     cn::Console con(false);
     bind_game(con, g);
     integer(con, "scale_max_servers", &g.most, 0, 256, kHelpServers);
@@ -222,7 +226,9 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
           return mine ? text.substr(p.from, p.to - p.from) : std::string();
         }));
     if (!why.empty())
-      return refuse(why + ". In a scope stand only scale_port, scale_max_servers and scale_args");
+      return refuse(why +
+                    ". In a scope stand only scale_port, scale_max_servers, scale_args and "
+                    "scale_keep_warm");
   }
   std::vector<const ScaleGameSettings*> served;
   if (!scale_served(next, served, error)) {
@@ -281,9 +287,13 @@ std::string scale_cfg_text(const ServerGame& game) {
   const ScaleSettings s = scale_defaults(game);
   std::string out =
       "// Servers that start when they are needed. Every game below has one port that always\n"
-      "// answers. When people are on a game's server another one is opened behind the same port,\n"
-      "// and it is closed again when nobody has been on it for a while. What a game plays (its\n"
-      "// name, its maps, its password) is set in its own server.cfg, as for any server.\n"
+      "// answers, in the server lists too, with no server running. The first player to join "
+      "starts\n"
+      "// one, more are started as they fill, and each ends when nobody has been on it for a "
+      "while.\n"
+      "// What a game plays (its name, its maps, its password) is set in its own server.cfg, as "
+      "for\n"
+      "// any server.\n"
       "//\n"
       "// What stands outside a scope is for the whole machine, or for every game. What stands in\n"
       "// a game's scope is for that game. A game may be served twice: qw_duel is qw again with\n"
@@ -306,7 +316,8 @@ std::string scale_cfg_text(const ServerGame& game) {
   line("scale_max_servers", std::to_string(s.max_servers), kHelpServers);
   line("scale_max_cpu", "0", kHelpCpu);
   line("scale_max_memory", "0", kHelpMemory);
-  line("scale_close_after", "300", kHelpClose);
+  line("scale_close_after", "60", kHelpClose);
+  line("scale_keep_warm", "0", kHelpWarm);
   out +=
       "// Each game: its one port, the most servers it may have (0: only the limit for all), and\n"
       "// more words for its servers' command line (never a password).\n";

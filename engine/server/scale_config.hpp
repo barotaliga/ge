@@ -7,7 +7,9 @@
 //   scale_max_servers 16     the most servers at once, in all
 //   scale_max_cpu 75         the most of the machine's processor, per cent (0: all but one core)
 //   scale_max_memory 4096    the most memory, MB (0: half of what is free at the start)
-//   scale_close_after 300    seconds an extra server stays open with nobody on it
+//   scale_close_after 60     seconds a server stays open with nobody on it
+//   scale_keep_warm 0        1: one server of each game always runs, so nobody waits for one; 0:
+//                            none does until somebody joins (scale_sleep.hpp)
 //   scale_ip ""              the address the ports are opened on ("": every one)
 //   scope qw {               one game's (console/scope.hpp); the same names, for it alone
 //     scale_port 27500       its one port
@@ -18,14 +20,15 @@
 //     scale_port 27501
 //   }
 //
-// `scale_args` outside every scope is every game's, until its own scope says something else.
+// `scale_args` and `scale_keep_warm` outside every scope are every game's, until its own scope says
+// something else.
 //
 // The file is written with its comments the first time, for its owner alone to read. It is read
 // again when it changes; one that does not read is said and the settings before it stay.
 //
 // ge:summary scaling.cfg: the host's limits and each game's port, written once and re-read
 // ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
-// ge:keywords scale_max_memory scale_close_after scale_port scale_args config servers-folder
+// ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args config servers-folder
 // ge:skill net console
 // ge:test tests/server_scale_config_test.cpp
 #pragma once
@@ -46,6 +49,8 @@ struct ScaleGameSettings {
   int port = 0;
   int most = 0;
   std::string args;
+  const SleepTalk* talk = nullptr;  // how its port answers with no server running (null: it can't)
+  int keep_warm = 0;                // one server always runs
 };
 
 struct ScaleSettings {
@@ -53,7 +58,7 @@ struct ScaleSettings {
   int max_servers = 16;
   int max_cpu = 0;
   int max_memory = 0;
-  double close_after_s = 300;
+  double close_after_s = 60;
   std::string ip;
   std::vector<ScaleGameSettings> all;  // every game with settings, served or not
 };

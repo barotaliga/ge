@@ -60,6 +60,7 @@ void ServerRun::front_settings() {
 }
 
 void ServerRun::front_frame() {
+  s.node.secret = gn::front_secret(front->place.key);  // the front's challenges are ours
   gn::FrontReport r;
   r.slot = front->place.slot;
   const auto count = [](int64_t of) {

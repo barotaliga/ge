@@ -49,7 +49,8 @@ constexpr int kMostSlots = 256;
 constexpr int64_t kSecond = 1'000'000;
 constexpr int64_t kMeasureUs = 2 * kSecond;
 constexpr int64_t kStateUs = 5 * kSecond;
-constexpr int64_t kEndUs = 20 * kSecond;  // asked to end and still there: made to
+constexpr int64_t kLearnUs = 3 * kSecond;  // one that was started to be asked stays this long
+constexpr int64_t kEndUs = 20 * kSecond;   // asked to end and still there: made to
 
 int64_t now_us() {
   return std::chrono::duration_cast<std::chrono::microseconds>(
@@ -67,6 +68,7 @@ struct Child {
   double cpu_s = -1;  // its processor time at the last measure
   int64_t measured_us = 0;
   bool played = false;  // people have been on it
+  bool woken = false;   // started for somebody who waits
 };
 
 struct Game {
@@ -79,6 +81,7 @@ struct Game {
   int64_t not_before_us = 0;
   bool leaving = false;  // off the list, or its port changed: ends as it empties
   std::string why, trouble;
+  bool sleeps() const { return front.sleep.talk != nullptr; }
 };
 
 // A file's change, seen by its time and size.
@@ -214,6 +217,7 @@ bool Scaler::open_game(const ScaleGameSettings& s, std::string& error) {
     return false;
   }
   front_begin(g->front, net::os_entropy(), net::os_entropy());
+  g->front.sleep.talk = s.keep_warm != 0 ? nullptr : s.talk;
   g->front.servers.resize(kMostSlots);
   say(stdout, "%s (%s): port %d\n", s.id.c_str(), s.title.c_str(), s.port);
   games.push_back(std::move(g));
@@ -233,7 +237,9 @@ bool Scaler::sync_games(std::string& error) {
     if (leaves && !g->leaving)
       say(stdout, "%s: its servers on port %d end as they empty\n", g->set.id.c_str(), g->set.port);
     g->leaving = leaves;
-    if (!leaves) g->set = **it;
+    if (leaves) continue;
+    g->set = **it;
+    g->front.sleep.talk = g->set.keep_warm != 0 ? nullptr : g->set.talk;
   }
   bool ok = true;
   for (const ScaleGameSettings* s : served) {
@@ -260,6 +266,7 @@ void Scaler::reload() {
     return;
   }
   limits = scale_limits(set, machine);
+  for (auto& g : games) sleep_forget(g->front.sleep);  // its name or its map may be another
   if (!sync_games(error)) say(stdout, "%s\n", error.c_str());
   say(stdout, "scaling.cfg read again: %s\n", used().c_str());
 }
@@ -268,6 +275,7 @@ void Scaler::start(Game& g, int slot) {
   Child c;
   c.s.slot = slot;
   c.started_us = now_us();
+  c.woken = sleep_wanted(g.front.sleep);
   c.log = (fs::path(folder) / "logs" / (g.set.id + "-" + std::to_string(slot) + ".log")).string();
   std::error_code ec;
   if (fs::exists(c.log, ec)) fs::rename(c.log, c.log + ".old", ec);  // one before it is kept
@@ -309,7 +317,6 @@ void Scaler::hear(Game& g, int64_t at) {
     if (f.at.family == net::Family::none) continue;
     if (!c.s.ready) {
       c.s.ready = true;
-      c.s.empty_us = at;
       g.fails = 0;
       g.trouble.clear();
       say(stdout, "%s is up after %.1f s, on %s\n", name(g, c.s.slot).c_str(),
@@ -332,7 +339,13 @@ void Scaler::hear(Game& g, int64_t at) {
     since(c.s.people_us, c.s.people > 0);
     since(c.s.empty_us, c.s.people == 0);
     since(c.s.full_us, c.s.people + c.s.bots >= c.s.seats || (c.s.people > 0 && c.s.match));
+    // A join on its way in, or waiting for this one, is not nobody.
+    if (g.sleeps() && c.s.empty_us != 0 && c.s.slot == g.front.open)
+      c.s.empty_us = std::max(c.s.empty_us, g.front.knock_us);
     c.played = c.played || c.s.people > 0;
+    // Started to be asked: kept a moment more, for what it tells the masters as it comes up.
+    c.s.brief = g.sleeps() && g.front.sleep.learned && !c.woken && !c.played &&
+                at - g.front.sleep.learned_us > kLearnUs && at - g.front.knock_us > kLearnUs;
   }
 }
 
@@ -410,6 +423,16 @@ void Scaler::measure(int64_t at) {
   }
 }
 
+// Why nobody can be let in now, as a player reads it; "": a server starts for him.
+std::string refusal(const Game& g, const std::string& refused, bool drain, int64_t at) {
+  if (g.leaving || drain) return "This server is closing down.";
+  if (!refused.empty())
+    return "This server can't be started right now: the machine has no room for another one. Try "
+           "again in a while.";
+  if (at < g.not_before_us) return "This server can't be started right now. Try again in a while.";
+  return "";
+}
+
 void Scaler::plan(int64_t at) {
   for (const bool leaving : {false, true}) {
     std::vector<ScaleGameState> view;
@@ -419,6 +442,9 @@ void Scaler::plan(int64_t at) {
       v.id = g->set.id;
       v.most = g->set.most;
       v.cost = g->cost;
+      v.sleeps = g->sleeps();
+      v.wanted = sleep_wanted(g->front.sleep);
+      v.learn = !g->front.sleep.learned;
       v.not_before_us = g->leaving ? std::numeric_limits<int64_t>::max() : g->not_before_us;
       for (const Child& c : g->children) v.servers.push_back(c.s);
       view.push_back(std::move(v));
@@ -430,7 +456,11 @@ void Scaler::plan(int64_t at) {
     ScalePlan p = scale_plan(view, l, leaving ? scratch : memory, drain || leaving, at);
     for (size_t i = 0; i < who.size(); i++) {
       if (who[i]->leaving != leaving) continue;
-      if (p.open[i] != who[i]->front.open) front_open(who[i]->front, p.open[i]);
+      const bool room = std::any_of(
+          view[i].servers.begin(), view[i].servers.end(),
+          [&](const ScaleServer& s) { return s.slot == p.open[i] && scale_joinable(s); });
+      front_open(who[i]->front, p.open[i], room);
+      who[i]->front.sleep.refusal = refusal(*who[i], p.refused[i], drain, at);
       if (p.why[i] != who[i]->why) {
         who[i]->why = p.why[i];
         if (!p.why[i].empty())
@@ -450,14 +480,24 @@ void Scaler::plan(int64_t at) {
         c.s.closing = true;
         c.closing_us = at;
         c.asked_us = 0;
-        say(stdout, "%s is empty and ends\n", name(g, a.slot).c_str());
+        if (c.s.brief)
+          say(stdout, "%s: its port answers, and a server starts when somebody joins\n",
+              g.set.id.c_str());
+        else
+          say(stdout, "%s is empty and ends\n", name(g, a.slot).c_str());
       }
     }
+  }
+  for (auto& g : games) {
+    const bool quiet = std::none_of(g->children.begin(), g->children.end(),
+                                    [](const Child& c) { return c.s.people > 0; });
+    front_sleep(g->front, quiet, at);
   }
   // A game that has left and is empty gives its port back; one waiting for the port comes back.
   const size_t had = games.size();
   std::erase_if(games, [](const std::unique_ptr<Game>& g) {
     if (!g->leaving || !g->children.empty()) return false;
+    front_farewell(g->front, now_us());
     net::close_transport(g->front.port);
     net::close_transport(g->front.back);
     return true;
@@ -504,7 +544,11 @@ std::string Scaler::status() const {
   std::string out = used() + (drain ? " (draining: each server ends as it empties)" : "");
   for (const auto& g : games) {
     out += "\n" + g->set.id + " (" + g->set.title + "), port " + std::to_string(g->set.port) + ":";
-    if (g->children.empty()) out += " no server";
+    if (g->children.empty())
+      out += g->sleeps() && g->front.sleep.learned ? " asleep, a server starts when somebody joins"
+                                                   : " no server";
+    if (const size_t n = g->front.sleep.waiting.size(); n > 0)
+      out += " " + std::to_string(n) + " waiting to join";
     for (const Child& c : g->children) {
       out += "\n  #" + std::to_string(c.s.slot) + "  ";
       if (!c.s.ready) {
@@ -546,13 +590,16 @@ void Scaler::write_state() const {
                                   {"cores", real(c.s.cpu)},
                                   {"memory_mb", real(c.s.memory_mb)},
                                   {"log", json_str(c.log)}}));
-    list.push_back(json_obj({{"id", json_str(g->set.id)},
-                             {"title", json_str(g->set.title)},
-                             {"port", json_num(g->set.port)},
-                             {"open", json_num(g->front.open)},
-                             {"why_no_more", json_str(g->why)},
-                             {"trouble", json_str(g->trouble)},
-                             {"servers", json_arr(servers)}}));
+    list.push_back(
+        json_obj({{"id", json_str(g->set.id)},
+                  {"title", json_str(g->set.title)},
+                  {"port", json_num(g->set.port)},
+                  {"open", json_num(g->front.open)},
+                  {"asleep", json_bool(g->sleeps() && g->children.empty())},
+                  {"waiting", json_num(static_cast<long long>(g->front.sleep.waiting.size()))},
+                  {"why_no_more", json_str(g->why)},
+                  {"trouble", json_str(g->trouble)},
+                  {"servers", json_arr(servers)}}));
   }
   const std::string all = json_obj({{"pid", json_num(own_process())},
                                     {"written", json_num(main_detail::wall_unix_us() / 1000000)},
@@ -626,7 +673,11 @@ int Scaler::loop() {
     const int64_t left = std::clamp<int64_t>(next_tick - before, 0, kSecond);
     net::udp_wait(wait, static_cast<int>((left + 999) / 1000));
     const int64_t at = now_us();
-    for (auto& g : games) front_step(g->front, at);
+    for (auto& g : games) {
+      front_step(g->front, at);
+      if (g->front.news) next_tick = at;  // somebody waits, or a server is up: no time is lost
+      g->front.news = false;
+    }
     if (at < next_tick) continue;
     next_tick = at + kSecond / 4;
     read_lines();
@@ -637,6 +688,7 @@ int Scaler::loop() {
     }
     if (ending || drain) {
       if (running() == 0) {
+        for (auto& g : games) front_farewell(g->front, at);
         std::error_code ec;
         fs::remove(scale_state_path(cfg), ec);
         say(stdout, "done: every server has ended\n");

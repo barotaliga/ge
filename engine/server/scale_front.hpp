@@ -16,6 +16,10 @@
 // WHO MAY SPEAK UNASKED. Only the open server sends to a peer it has no flow with (its reports to
 // the masters), so a list holds one entry for the port and it is the server with room.
 //
+// WITH NO SERVER RUNNING (or none with room) a game that can sleep is answered by its Sleeper
+// (scale_sleep.hpp): strangers' questions at once, a join when a server is up, which then sees the
+// player come as if he had just asked. `sleep.talk` null: the game cannot, and nobody is answered.
+//
 // A flood of forged addresses fills nothing but its own places: the flows are a fixed table, a
 // full row gives up its oldest unseated flow, and no datagram alone starts a server.
 //
@@ -36,6 +40,7 @@
 
 #include "net/front_link.hpp"
 #include "net/transport.hpp"
+#include "server/scale_sleep.hpp"
 
 namespace ge::server {
 
@@ -49,6 +54,7 @@ struct Flow {
   int64_t since_us = 0;   // when it was given the server
   int64_t heard_us = 0;   // the peer's last datagram
   int64_t played_us = 0;  // the last game packet either way
+  int64_t joined_us = 0;  // when its join last went to the server (0: none did)
 };
 
 // One server behind the port, by its slot.
@@ -66,7 +72,12 @@ struct Front {
   std::vector<Flow> flows;
   std::vector<FrontServer> servers;  // by slot - 1
   int open = 0;                      // the open server's slot (0: none)
-  int64_t look_us = 0;               // the next time a stranger's host may be looked for
+  bool room = true;                  // a newcomer can play on the open one
+  Sleeper sleep;
+  std::vector<SleepOut> said;  // what the sleeper last had to say
+  int64_t knock_us = 0;        // the last time a stranger's join went to a server
+  bool news = false;           // a join waits or a server is up: look now (the caller clears it)
+  int64_t look_us = 0;         // the next time a stranger's host may be looked for
   uint64_t in = 0, out = 0, dropped = 0;
   uint8_t buffer[net::kFrontFrame];
   uint8_t frame[net::kFrontFrame];
@@ -76,8 +87,13 @@ struct Front {
 void front_begin(Front& f, uint64_t key, uint64_t seed);
 // Everything waiting on both sockets carried (at most `most` datagrams); how many were.
 size_t front_step(Front& f, int64_t now_us, size_t most = 4096);
-// Strangers go to `slot` from now on.
-void front_open(Front& f, int slot);
+// Strangers go to `slot` from now on; `room`: one of them can play there.
+void front_open(Front& f, int slot, bool room = true);
+// The sleeper's turn, a few times a second. `quiet`: the open server has nobody on it, so what it
+// answers may be learned.
+void front_sleep(Front& f, bool quiet, int64_t now_us);
+// The masters are told that the whole port goes.
+void front_farewell(Front& f, int64_t now_us);
 // The server is gone: its flows are strangers again.
 void front_drop(Front& f, int slot);
 // A console line to `slot` ("": the front is there, said once a second).

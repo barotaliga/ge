@@ -307,6 +307,23 @@ struct GameWord {
   const char* related = nullptr;
 };
 
+// What strangers say to a game's server, for a port that answers with no server running
+// (scale_sleep.hpp): whole datagrams, as they go over the wire.
+struct SleepAsk {
+  std::string_view words;  // what a browser or a master asks
+  bool echo = false;       // a word of the asker's follows it and comes back in the answer
+};
+struct SleepTalk {
+  std::span<const SleepAsk> asks{};
+  std::string_view challenge{};  // asks for the number a join must bring ("": the game has none)
+  std::string_view join{};       // how a join begins ("": only the engine's own protocol joins)
+  // A player turned away: the datagram before and after the sentence he reads.
+  std::string_view refuse_head{}, refuse_tail{};
+  // A join that is packed: undone (`pack` false) so the number can be read, and done again.
+  bool (*recode)(bool pack, const std::string& in, std::string& out) = nullptr;
+  uint32_t protocol = 0;  // the engine's own session protocol, when the servers speak it (0: not)
+};
+
 // One of the games a program serves when it starts servers as they are needed (`--scale`,
 // scale_config.hpp): its id in scaling.cfg, its name for a person, the port it always answers on
 // and the words that make the program serve it ("+set fs_basegame q2"), split by spaces. None: the
@@ -316,6 +333,9 @@ struct ScaleEntry {
   const char* title;
   uint16_t port;
   const char* args;
+  // How the port answers while no server of the game runs (scale_sleep.hpp). Null: it cannot, so
+  // one server of it always does.
+  const SleepTalk* sleep = nullptr;
 };
 
 // A game's server, as functions over its own state (`void*`, made by `create`). Called once a

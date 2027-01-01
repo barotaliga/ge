@@ -79,6 +79,9 @@ struct FrontPlace {
 std::string front_place_text(const FrontPlace& p);
 bool front_place_read(std::string_view text, FrontPlace& p);
 
+// The secret the front and its servers make challenges with, so one answers the other's.
+uint64_t front_secret(uint64_t key);
+
 // THE SERVER'S END. `link` is its own socket to the front (any transport); `front_link_pipe` is
 // what the game's transport is opened over (open_pipe_transport), its `local` set to the public
 // address by the caller.

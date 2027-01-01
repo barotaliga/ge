@@ -172,3 +172,66 @@ TEST(scale_a_failed_start_waits) {
   CHECK(plan({g}, 49 * kS).empty());
   CHECK(plan({g}, 50 * kS) == "+qw1");
 }
+
+namespace {
+ScaleGameState sleeper(std::vector<ScaleServer> servers, bool wanted, const char* id = "qw") {
+  ScaleGameState g = game(std::move(servers), id);
+  g.sleeps = true;
+  g.wanted = wanted;
+  return g;
+}
+}  // namespace
+
+TEST(scale_a_game_that_sleeps_starts_for_somebody_and_ends_empty) {
+  const ScaleLimits l;
+  CHECK(plan({sleeper({}, false)}, 99 * kS).empty());
+  CHECK(plan({sleeper({}, true)}, 99 * kS) == "+qw1");
+  ScaleServer starting;
+  starting.slot = 1;
+  CHECK(plan({sleeper({starting}, true)}, 99 * kS).empty());
+  // Whatever else is starting; those who wait for two games a moment apart.
+  CHECK(plan({sleeper({starting}, false), sleeper({}, true, "q2")}, 99 * kS) == "+q21");
+  CHECK(plan({sleeper({}, true), sleeper({}, true, "q2")}, 99 * kS) == "+qw1");
+  // No spare: a full one gets company when somebody comes.
+  CHECK(plan({sleeper({up(1, 8)}, false)}, 99 * kS).empty());
+  CHECK(plan({sleeper({up(1, 8)}, true)}, 99 * kS) == "+qw2");
+  CHECK(plan({sleeper({up(1, 7)}, true)}, 99 * kS).empty());
+  // The last one ends too, and takes nobody more; not while somebody is on his way in.
+  const int64_t late = kS + l.close_after_us;
+  ScalePlan p;
+  CHECK(plan({sleeper({up(1, 0)}, false)}, late - 1).empty());
+  CHECK(plan({sleeper({up(1, 0)}, false)}, late, {}, false, {}, &p) == "-qw1");
+  CHECK(p.open[0] == 0);
+  CHECK(plan({sleeper({up(1, 0)}, true)}, late).empty());
+  CHECK(plan({sleeper({up(1, 1)}, false)}, late).empty());
+  ScaleServer going = up(1, 0);
+  going.closing = true;
+  CHECK(plan({sleeper({going}, true)}, late).empty());  // its name and place first
+}
+
+TEST(scale_what_a_port_answers_is_learned_one_game_at_a_time) {
+  ScaleGameState a = sleeper({}, false), b = sleeper({}, false, "q2");
+  a.learn = b.learn = true;
+  CHECK(plan({a, b}, kS) == "+qw1");
+  b.wanted = true;
+  CHECK(plan({a, b}, kS) == "+q21");
+  ScaleServer asked = up(1, 0, kS);
+  asked.brief = true;
+  CHECK(plan({sleeper({asked}, false)}, kS) == "-qw1");
+}
+
+TEST(scale_somebody_who_waits_takes_an_empty_servers_place) {
+  ScaleLimits l;
+  l.most = 1;
+  ScalePlan p;
+  const ScaleGameState waits = sleeper({}, true);
+  CHECK(plan({waits, sleeper({up(1, 0)}, false, "q2")}, 30 * kS, l, false, {}, &p) == "-q21");
+  CHECK(p.refused[0].empty());
+  ScaleServer going = up(1, 0);
+  going.closing = true;
+  CHECK(plan({waits, sleeper({going}, false, "q2")}, 30 * kS, l, false, {}, &p).empty());
+  CHECK(p.refused[0].empty());
+  // One that is played on keeps it, and the one who waits is told.
+  CHECK(plan({waits, sleeper({up(1, 1)}, false, "q2")}, 30 * kS, l, false, {}, &p).empty());
+  CHECK_MSG(has(p.refused[0], "limit of 1 servers"), p.refused[0]);
+}

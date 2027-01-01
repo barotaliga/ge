@@ -1,6 +1,7 @@
 // server/scale_run.hpp, as the program it is: the sample game's server started with --scale writes
-// scaling.cfg, answers on the game's one port, opens a second server when the first is full, seats
-// the next player there through the same port, and takes every server with it when it ends.
+// scaling.cfg, answers on the game's one port with no server running, starts one for the first
+// player and a second for the next when that one is full, tells the third there is no room, and
+// takes every server with it when it ends.
 //
 // ge:summary Test: --scale run as a process: the cfg written, a second server, one port, the end
 // ge:keywords test server scaling scale_main gesample child-process one-port-per-game state-file
@@ -19,6 +20,7 @@
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/node.hpp"
+#include "net/session.hpp"
 #include "net/transport.hpp"
 #include "server/process.hpp"
 #include "server/sample.hpp"
@@ -47,19 +49,30 @@ int64_t clock_us() {
 struct Player {
   gn::Transport t;
   gn::Node node;
-  Player(uint16_t port, uint64_t seed) {
+  gn::SessionClient session;
+  gn::Reason refused = gn::Reason::none;
+  explicit Player(uint64_t seed) {
     gn::Address any;
     gn::parse_address("127.0.0.1:0", any);
     gn::open_udp_transport(t, any, nullptr);
     gn::NodeConfig c;
     c.protocol = gs::sample_game().protocol;
+    c.channels.count = 1;
+    c.channels.delivery[0] = gn::Delivery::reliable;
     c.seed = seed;
     gn::node_init(node, c, t);
-    gn::node_connect(node, gn::loopback_v4(port), clock_us());
+    gn::session_client_init(session, node, 0);
   }
+  void join(uint16_t port) {
+    gn::session_client_join(session, gn::loopback_v4(port), "player", 0, clock_us());
+  }
+  bool seated() const { return session.state == gn::ClientState::seated; }
   ~Player() { gn::close_transport(t); }
   void step() {
     gn::node_update(node, clock_us());
+    for (const gn::Event& e : node.events)
+      if (e.type == gn::EventType::connect_failed) refused = e.reason;
+    gn::session_client_update(session, clock_us());
     gn::node_flush(node, clock_us());
   }
 };
@@ -89,31 +102,42 @@ TEST(scale_run_one_port_a_second_server_and_the_end) {
                                 "--commands=" + typed.string()},
                                home.string(), log, pid, error),
             error);
-  Player one(kPort, 11), two(kPort, 22);
+  Player one(11), two(22), three(33);
   const auto until = [&](const std::function<bool()>& done, bool second) {
     for (const int64_t end = clock_us() + 20'000'000; clock_us() < end;) {
       one.step();
       if (second) two.step();
+      if (second) three.step();
       if (done()) return true;
       if (pid > 0 && !gs::process_alive(pid)) return false;
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     return false;
   };
-  CHECK_MSG(until([&] { return gn::node_connected_count(one.node) == 1; }, false), read(log));
-  CHECK_MSG(until([&] { return read(log).find("base#2 is up") != std::string::npos; }, false),
+  // Nothing runs: the port answers in a server's words, learned from one that has ended again.
+  CHECK_MSG(until([&] { return read(log).find("its port answers") != std::string::npos; }, false),
             read(log));
-  gn::node_connect(two.node, gn::loopback_v4(kPort), clock_us());
-  CHECK_MSG(until([&] { return gn::node_connected_count(two.node) == 1; }, true), read(log));
+  // The first player's join starts one, the next one's a second, the third finds both full.
+  one.join(kPort);
+  CHECK_MSG(until([&] { return one.seated(); }, false), read(log));
+  CHECK_MSG(until([&] { return read(state).find("\"people\":1") != std::string::npos; }, false),
+            read(state));
+  CHECK(read(log).find("base#2") == std::string::npos);
+  two.join(kPort);
+  CHECK_MSG(until([&] { return two.seated(); }, true), read(log));
   CHECK_MSG(until(
                 [&] {
                   const std::string s = read(state);
-                  return s.find("\"slot\":1") != std::string::npos &&
-                         s.find("limit of 2 servers") != std::string::npos;
+                  const size_t at = s.find("\"people\":1");
+                  return at != std::string::npos &&
+                         s.find("\"people\":1", at + 1) != std::string::npos;
                 },
                 true),
             read(state));
-  CHECK(gn::node_connected_count(one.node) == 1);
+  three.join(kPort);
+  CHECK_MSG(until([&] { return three.refused != gn::Reason::none; }, true), read(log));
+  CHECK_MSG(three.refused == gn::Reason::denied_full, gn::reason_name(three.refused));
+  CHECK(one.seated());
   std::ofstream(typed, std::ios::app) << "quit\n";
   CHECK_MSG(until([&] { return !gs::process_alive(pid); }, true), read(log));
   CHECK_MSG(read(log).find("every server has ended") != std::string::npos, read(log));

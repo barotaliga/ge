@@ -5,6 +5,7 @@
 // ge:skill net
 // ge:test tests/server_scale_front_test.cpp
 #include "net/front_link.hpp"
+#include "net/crypto.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -141,6 +142,8 @@ bool front_place_read(std::string_view text, FrontPlace& p) {
   return k.ec == std::errc{} && k.ptr == key.data() + key.size() && s.ec == std::errc{} &&
          s.ptr == slot.data() + slot.size() && p.slot > 0;
 }
+
+uint64_t front_secret(uint64_t key) { return secret_hash(key, 0x66726f6e74, 0, 0); }
 
 DatagramPipe front_link_pipe(FrontLink& l) { return {pipe_send, pipe_receive, &l}; }
 

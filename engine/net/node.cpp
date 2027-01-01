@@ -18,7 +18,7 @@ namespace {
 constexpr uint64_t kCookieOf = 1, kKeyOf = 2;
 
 uint64_t make_cookie(const Node& n, const Address& from, uint64_t salt) {
-  return secret_hash(n.secret, kCookieOf, address_hash(from), salt);
+  return node_cookie(n.secret, from, salt);
 }
 
 uint64_t make_key(const Node& n, uint64_t salt, uint64_t cookie) {
@@ -349,8 +349,9 @@ void on_handshake(Node& n, const Address& from, PacketType type, const Handshake
     case PacketType::deny:
       if (p && p->outgoing && p->state != PeerState::connected && p->salt == h.salt) {
         push(n, EventType::connect_failed, at,
-             h.reason == static_cast<uint8_t>(DenyReason::full) ? Reason::denied_full
-                                                                : Reason::denied_closed);
+             h.reason == static_cast<uint8_t>(DenyReason::full)      ? Reason::denied_full
+             : h.reason == static_cast<uint8_t>(DenyReason::no_room) ? Reason::denied_no_room
+                                                                     : Reason::denied_closed);
         release(*p);
       }
       return;
@@ -374,6 +375,10 @@ void on_handshake(Node& n, const Address& from, PacketType type, const Handshake
 }
 
 }  // namespace
+
+uint64_t node_cookie(uint64_t secret, const Address& from, uint64_t salt) {
+  return secret_hash(secret, kCookieOf, address_hash(from), salt);
+}
 
 const char* event_name(EventType t) {
   switch (t) {
@@ -401,6 +406,8 @@ const char* reason_name(Reason r) {
       return "denied_full";
     case Reason::denied_closed:
       return "denied_closed";
+    case Reason::denied_no_room:
+      return "denied_no_room";
     case Reason::connect_timed_out:
       return "connect_timed_out";
   }

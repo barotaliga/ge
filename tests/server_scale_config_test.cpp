@@ -55,7 +55,7 @@ TEST(scale_cfg_first_file_reads_back_as_the_defaults) {
   std::string error;
   CHECK_MSG(load_scale_cfg(file(scale_cfg_text(g)), g, s, error), error);
   CHECK(served(s) == "aa:1000 bb:2000");
-  CHECK(s.max_servers == 16 && s.max_cpu == 0 && s.max_memory == 0 && s.close_after_s == 300);
+  CHECK(s.max_servers == 16 && s.max_cpu == 0 && s.max_memory == 0 && s.close_after_s == 60);
   CHECK(s.all[0].own_args == "+set game aa");
   // A program of one game serves that one on its own port.
   CHECK_MSG(load_scale_cfg(file(scale_cfg_text(sample_game())), sample_game(), s, error), error);

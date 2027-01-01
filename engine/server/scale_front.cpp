@@ -73,14 +73,69 @@ int same_host_slot(const Front& f, const gn::Address& peer, int64_t now_us) {
   return 0;
 }
 
+// What the sleeper had to say sent: to the public side, or to the open server as if from a peer.
+void carry(Front& f, int64_t now_us) {
+  for (const SleepOut& o : f.said) {
+    const auto* data = reinterpret_cast<const uint8_t*>(o.bytes.data());
+    if (!o.inward) {
+      if (!gn::transport_send(f.port, o.to, data, o.bytes.size(), now_us)) f.dropped++;
+      f.out++;
+      continue;
+    }
+    const FrontServer* s = server_at(f, f.open);
+    if (s == nullptr) {
+      f.dropped++;
+      continue;
+    }
+    if (!(o.to == sleep_probe_address())) {
+      Flow* w = find(f, o.to);
+      if (w == nullptr) w = make(f, o.to, f.open, now_us);
+      if (w != nullptr) {
+        if (w->slot != f.open) {
+          w->slot = static_cast<int16_t>(f.open);
+          w->since_us = now_us;
+          w->answers = 0;
+        }
+        w->heard_us = now_us;
+        if (sleep_join(f.sleep, data, o.bytes.size())) w->joined_us = now_us;
+      }
+    }
+    const size_t n = gn::front_wrap(f.frame, o.to, data, o.bytes.size());
+    if (n == 0 || !gn::transport_send(f.back, s->at, f.frame, n, now_us)) f.dropped++;
+  }
+  f.said.clear();
+}
+
+// A stranger's datagram offered to the sleeper; true when it took it.
+bool asleep(Front& f, const Flow* w, size_t size, const gn::Address& peer, int64_t now_us) {
+  if (f.sleep.talk == nullptr) return false;
+  if (w != nullptr && seated(*w, now_us)) return false;
+  // His join has just gone to a server, which has yet to say what it makes of him.
+  const bool joined = w != nullptr && w->joined_us != 0 && now_us - w->joined_us < kFlowMoveUs;
+  SleepTakes takes = SleepTakes::ours;
+  if (server_at(f, f.open) == nullptr)
+    takes = SleepTakes::all;
+  else if (!f.room && f.sleep.refusal.empty() && !joined)
+    takes = SleepTakes::joins;
+  const size_t waited = f.sleep.waiting.size();
+  f.said.clear();
+  if (!sleep_hear(f.sleep, takes, f.buffer, size, peer, now_us, f.said)) return false;
+  f.news = f.news || f.sleep.waiting.size() > waited;
+  carry(f, now_us);
+  return true;
+}
+
 void from_peer(Front& f, size_t size, const gn::Address& peer, int64_t now_us) {
   const bool handshake = front_handshake(f.buffer, size);
-  const bool movable = handshake && !front_answers_challenge(f.buffer, size);
+  const bool joins = front_answers_challenge(f.buffer, size);
+  const bool movable = handshake && !joins;
+  const bool knocks = joins || sleep_join(f.sleep, f.buffer, size);
   Flow* w = find(f, peer);
   if (w != nullptr && server_at(f, w->slot) == nullptr) {
     w->peer = gn::Address{};
     w = nullptr;
   }
+  if (handshake && asleep(f, w, size, peer, now_us)) return;
   if (w != nullptr && movable && w->slot != f.open && !seated(*w, now_us) &&
       now_us - w->since_us > kFlowMoveUs && server_at(f, f.open) != nullptr) {
     w->slot = static_cast<int16_t>(f.open);
@@ -105,7 +160,9 @@ void from_peer(Front& f, size_t size, const gn::Address& peer, int64_t now_us) {
   if (w != nullptr) {
     w->heard_us = now_us;
     if (!handshake) w->played_us = now_us;
+    if (knocks) w->joined_us = now_us;
   }
+  if (knocks) f.knock_us = now_us;
   const size_t n = gn::front_wrap(f.frame, peer, f.buffer, size);
   if (n == 0 || !gn::transport_send(f.back, s->at, f.frame, n, now_us)) f.dropped++;
   f.in++;
@@ -122,6 +179,7 @@ void from_server(Front& f, size_t size, const gn::Address& from, int64_t now_us)
       return;
     }
     FrontServer& s = f.servers[r.slot - size_t{1}];
+    f.news = f.news || s.at.family == gn::Family::none;
     s.at = from;
     s.report = std::move(r);
     s.heard_us = now_us;
@@ -138,6 +196,19 @@ void from_server(Front& f, size_t size, const gn::Address& from, int64_t now_us)
   }
   const uint8_t* body = f.buffer + gn::kFrontHeader;
   const size_t length = size - gn::kFrontHeader;
+  if (f.sleep.talk != nullptr) {
+    if (peer == sleep_probe_address()) {
+      sleep_learn(f.sleep, body, length);
+      return;
+    }
+    f.said.clear();
+    if (slot == f.open && sleep_number(f.sleep, peer, body, length, now_us, f.said)) {
+      carry(f, now_us);
+      return;
+    }
+    // The last server's goodbye to the masters: the port is still there, so it is kept.
+    if (f.open == 0 && sleep_beat(f.sleep, peer, body, length, now_us, true)) return;
+  }
   Flow* w = find(f, peer);
   const bool mine = w != nullptr && w->slot == slot;
   // Its own peer's answer, or the open server's word to anyone.
@@ -147,7 +218,10 @@ void from_server(Front& f, size_t size, const gn::Address& from, int64_t now_us)
       f.dropped++;
       return;
     }
+    if (front_handshake(body, length)) sleep_beat(f.sleep, peer, body, length, now_us, false);
+    if (w != nullptr) *w = Flow{};
     w = make(f, peer, slot, now_us);
+    if (w != nullptr) w->heard_us = now_us - kFlowQuietUs;  // he has said nothing himself
   }
   if (w != nullptr && !front_handshake(body, length)) {
     if (w->answers < kSeatedAnswers) w->answers++;
@@ -198,6 +272,7 @@ bool front_answers_challenge(const uint8_t* data, size_t size) {
 
 void front_begin(Front& f, uint64_t key, uint64_t seed) {
   f.key = key;
+  f.sleep.secret = gn::front_secret(key);
   f.seed = seed;
   f.flows.assign(kRows * kWays, Flow{});
   f.servers.clear();
@@ -225,7 +300,26 @@ size_t front_step(Front& f, int64_t now_us, size_t most) {
   return carried;
 }
 
-void front_open(Front& f, int slot) { f.open = slot; }
+void front_open(Front& f, int slot, bool room) {
+  f.open = slot;
+  f.room = room;
+}
+
+void front_sleep(Front& f, bool quiet, int64_t now_us) {
+  if (f.sleep.talk == nullptr) return;
+  const bool up = server_at(f, f.open) != nullptr;
+  f.said.clear();
+  if (up && quiet) sleep_probe(f.sleep, now_us, f.said);
+  sleep_step(f.sleep, up, up && f.room, now_us, f.said);
+  carry(f, now_us);
+}
+
+void front_farewell(Front& f, int64_t now_us) {
+  for (const Sleeper::Beat& b : f.sleep.farewell)
+    gn::transport_send(f.port, b.to, reinterpret_cast<const uint8_t*>(b.bytes.data()),
+                       b.bytes.size(), now_us);
+  f.sleep.farewell.clear();
+}
 
 void front_drop(Front& f, int slot) {
   if (slot >= 1 && static_cast<size_t>(slot) <= f.servers.size())

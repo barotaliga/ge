@@ -2,7 +2,12 @@
 // needed), as one pure function over what is known of the servers now: no process, no socket, no
 // clock of its own, so every rule is a test.
 //
-// EACH GAME has a HOME (slot 1), started first and never ended, so its port always answers, and at
+// A GAME THAT SLEEPS (`sleeps`) has no server while nobody wants one. One starts when somebody
+// waits to join and no server has room, or for a moment when what it answers has to be learned
+// (`learn`); any of them ends after `close_after_s` with nobody on it, or sooner
+// when its place is wanted for somebody. No spare, no home.
+//
+// ANY OTHER has a HOME (slot 1), started first and never ended, so its port always answers, and at
 // most one EMPTY SPARE beside the servers in use. The OPEN server, the one strangers are sent to,
 // is the fullest one a newcomer can play on: friends who join one after the other land together,
 // and servers empty out instead of thinning out.
@@ -39,6 +44,8 @@ constexpr int64_t kPeopleUs = 10'000'000;    // people this long on the open ser
 constexpr int64_t kFullUs = 2'000'000;       // a full one this long does
 constexpr int64_t kStartUs = 10'000'000;     // between two starts of extras
 constexpr int64_t kFullStartUs = 2'000'000;  // the same when a game has no room left anywhere
+constexpr int64_t kWakeStartUs = 1'000'000;  // the same when somebody waits to join
+constexpr int64_t kIdleUs = 5'000'000;       // empty this long, one gives way to somebody who waits
 constexpr int64_t kStartingUs = 60'000'000;  // a server that has said nothing this long failed
 constexpr int64_t kOverUs = 10'000'000;      // over a limit this long ends empty extras
 
@@ -51,6 +58,7 @@ struct ScaleServer {
   int bots = 0;           // in seats people could have
   bool match = false;     // a match a newcomer cannot play in
   bool held = false;      // recorded by hand, or watched
+  bool brief = false;     // started only to be asked, and it has been: ends at once when empty
   int64_t people_us = 0;  // since when people have been on it without a break
   int64_t full_us = 0;    // since when nobody more could play
   int64_t empty_us = 0;   // since when it has been empty
@@ -68,6 +76,9 @@ struct ScaleGameState {
   std::string id;
   int most = 0;  // its own limit (0: none but the host's)
   ScaleCost cost;
+  bool sleeps = false;               // no server while nobody wants one
+  bool wanted = false;               // somebody waits to join
+  bool learn = false;                // what its port answers is not known yet
   int64_t not_before_us = 0;         // a failed start waits (the caller's back-off)
   std::vector<ScaleServer> servers;  // running ones, any order
 };
@@ -96,6 +107,8 @@ struct ScalePlan {
   std::vector<ScaleAct> acts;
   std::vector<int> open;         // by game: the open server's slot (0: none ready)
   std::vector<std::string> why;  // by game: why no spare was started when one was wanted
+  // By game that sleeps: why one started for a player now would be refused, "" when it would not.
+  std::vector<std::string> refused;
 };
 
 // What to do now. `drain`: nothing starts and every empty server ends, the home too.
