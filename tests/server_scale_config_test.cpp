@@ -66,14 +66,17 @@ TEST(scale_cfg_settings_and_a_game_of_its_own) {
   const ServerGame g = two_games();
   ScaleSettings s;
   std::string error;
-  CHECK_MSG(load_scale_cfg(file("scale_games \"bb cc\" // two\nscale_max_servers 5\n"
-                                "scale_max_cpu 50\nscale_max_memory 900\nscale_close_after 60\n"
-                                "scope cc {\n  scale_port 3000\n"
-                                "  scale_args \"+set game cc --map=x\"\n}\n"
-                                "scope bb\nscale_max_servers 2\n"),
-                           g, s, error),
+  CHECK_MSG(load_scale_cfg(
+                file("scale_games \"bb cc\" // two\nscale_max_servers 5\nscale_max_players 40\n"
+                     "scale_max_cpu 50\nscale_max_memory 900\nscale_close_after 60\n"
+                     "scope cc {\n  scale_port 3000\n"
+                     "  scale_args \"+set game cc --map=x\"\n}\n"
+                     "scope bb\nscale_max_servers 2\nscale_max_players 8\n"),
+                g, s, error),
             error);
   CHECK_MSG(served(s) == "bb:2000 cc:3000", served(s));
+  CHECK(s.max_players == 40 && s.all[1].most_players == 8 && s.all[2].most_players == 0);
+  CHECK(scale_limits(s, {4, 8000, 6000}).most_players == 40);
   CHECK(s.all[1].most == 2 && s.all[2].args == "+set game cc --map=x");
   MachineSize m{4, 8000, 6000};
   const ScaleLimits l = scale_limits(s, m);
@@ -97,6 +100,27 @@ TEST(scale_cfg_a_kind_is_its_game_with_a_file_of_its_own) {
   // Outside every scope: every game's, until its own scope says something else.
   CHECK(s.all[0].args == "+set rate 9" && s.all[2].args == "+set rate 9" && s.all[1].args.empty());
   CHECK(s.all[2].most == 3 && s.all[0].most == 0 && s.max_servers == 16);
+}
+
+TEST(scale_cfg_the_hub_and_its_recordings_tv) {
+  ServerGame g = two_games();
+  g.scale_hub = "hub --http={port}";
+  g.scale_demo_tv = "tv --port={port} --web={web} --source=hub:{hub}";
+  ScaleSettings s;
+  std::string error;
+  CHECK_MSG(load_scale_cfg(file(scale_cfg_text(g)), g, s, error), error);
+  CHECK(s.hub_on == 1 && s.demo_tv_port == 0 && served(s) == "aa:1000 bb:2000");
+  const auto says = [&](const std::string& text) {
+    return load_scale_cfg(file(text), g, s, error) ? served(s) : error;
+  };
+  CHECK(says("scale_demo_tv_port 900\nscale_demo_tv_web_port 900\n") == "aa:1000 bb:2000");
+  CHECK(says("scale_demo_tv_port 1000\n").find("both 1000") != std::string::npos);
+  CHECK(says("scale_demo_tv_port 900\nscale_demo_tv_web_port 28080\n").find("both 28080") !=
+        std::string::npos);
+  CHECK(says("scale_demo_tv_web_port 900\n").find("needs scale_demo_tv_port") != std::string::npos);
+  CHECK(says("scale_hub 0\nscale_demo_tv_port 900\n").find("set scale_hub 1") != std::string::npos);
+  CHECK(says("scale_hub 0\nscale_demo_tv_port 900\nscale_demo_tv_args \"--playlist=a\"\n") ==
+        "aa:1000 bb:2000");
 }
 
 TEST(scale_cfg_that_does_not_read_changes_nothing) {
