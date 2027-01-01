@@ -32,15 +32,15 @@
 namespace shooters_edge::cli {
 
 struct ServerTemplate {
-  std::string name;      // `ktx-4on4`
-  std::string title;     // "KTX, teams of four", as a list shows it
-  std::string about;     // what a match on it is, one or two sentences
-  std::string game;      // the setting fs_basegame's word: `q1`
-  std::string kind;      // the game's name in scaling.cfg: `qw`
-  std::string mod;       // the mod's folder beside the game's ("": the game's own rules)
-  std::string get;       // where the mod comes from
-  std::string mod_sets;  // settings the mod gives a value itself, so a line here would be lost
-  std::string mod_settings;          // settings only the mod knows
+  std::string name;          // `ktx-4on4`
+  std::string title;         // "KTX, teams of four", as a list shows it
+  std::string about;         // what a match on it is, one or two sentences
+  std::string game;          // the setting fs_basegame's word: `q1`
+  std::string kind;          // the game's name in scaling.cfg: `qw`
+  std::string mod;           // the mod's folder beside the game's ("": the game's own rules)
+  std::string get;           // where the mod comes from
+  std::string mod_sets;      // settings the mod gives a value itself, so a line here would be lost
+  std::string mod_settings;  // settings only the mod knows
   std::vector<std::string> sources;  // the leagues, guides and configs the values come from
   std::vector<std::string> notes;    // what the one who hosts must know
   std::string cfg;                   // the config

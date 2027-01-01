@@ -118,7 +118,8 @@ const ServerTemplate* find_template(std::string name) {
 
 // Whether every word of a search is somewhere in what the template says of itself.
 bool matches(const ServerTemplate& t, const std::vector<std::string>& words) {
-  const std::string all = lower(t.name + " " + t.title + " " + t.about + " " + t.mod + " " + t.game);
+  const std::string all =
+      lower(t.name + " " + t.title + " " + t.about + " " + t.mod + " " + t.game);
   return std::all_of(words.begin(), words.end(), [&all](const std::string& w) {
     return all.find(lower(w)) != std::string::npos;
   });
@@ -168,11 +169,11 @@ int cmd_templates(gc::Ctx& ctx) {
   const ServerTemplate* one = ctx.words.size() == 1 ? find_template(ctx.words[0]) : nullptr;
   if (one != nullptr) {
     std::string text = one->about + "\n";
-    if (!one->mod.empty()) text += "Mod: " + one->mod + "/ beside the game's folder. " + one->get + "\n";
+    if (!one->mod.empty())
+      text += "Mod: " + one->mod + "/ beside the game's folder. " + one->get + "\n";
     for (const std::string& n : one->notes) text += "Note: " + n + "\n";
     for (const std::string& s : one->sources) text += "From: " + s + "\n";
-    return gc::answer(ctx,
-                      json_obj({{"template", json_of(*one)}, {"cfg", json_str(one->cfg)}}),
+    return gc::answer(ctx, json_obj({{"template", json_of(*one)}, {"cfg", json_str(one->cfg)}}),
                       text + "\n" + one->cfg, one->name + ": " + one->title,
                       "secli host new " + one->name + " --dry-run");
   }
@@ -187,16 +188,17 @@ int cmd_templates(gc::Ctx& ctx) {
     }();
     if (title != game) text += (text.empty() ? "" : "\n") + title + "\n";
     game = title;
-    text += "  " + t.name + std::string(t.name.size() < 18 ? 18 - t.name.size() : 1, ' ') + t.title +
-            "\n";
+    text += "  " + t.name + std::string(t.name.size() < 18 ? 18 - t.name.size() : 1, ' ') +
+            t.title + "\n";
     rows.push_back(json_of(t));
   }
   if (rows.empty())
     return gc::refuse(ctx, 1, "no template is about all of those words",
                       "secli host templates lists every one");
-  return gc::answer(ctx, json_obj({{"templates", json_arr(rows)}}), text,
-                    std::to_string(rows.size()) + (rows.size() == 1 ? " template" : " templates"),
-                    "secli host templates <name> shows one, secli host new <name> makes the server");
+  return gc::answer(
+      ctx, json_obj({{"templates", json_arr(rows)}}), text,
+      std::to_string(rows.size()) + (rows.size() == 1 ? " template" : " templates"),
+      "secli host templates <name> shows one, secli host new <name> makes the server");
 }
 
 // Where the config goes: `--out`, or a name beside the game's server.cfg. Empty with `error`.
@@ -326,8 +328,9 @@ int cmd_new(gc::Ctx& ctx) {
   const fs::path file = target_of(ctx, p, *t, stem, error);
   if (file.empty())
     return gc::refuse(ctx, 2, error, "letters, digits, _ and - only, such as --as=friday");
-  const bool port = !ctx.has("out") && !stem.empty() &&
-                    std::all_of(stem.begin(), stem.end(), [](char c) { return c >= '0' && c <= '9'; });
+  const bool port =
+      !ctx.has("out") && !stem.empty() &&
+      std::all_of(stem.begin(), stem.end(), [](char c) { return c >= '0' && c <= '9'; });
   const bool main_file = !ctx.has("out") && stem == "server";
   std::string start = "secli host --dedicated --fs_basegame=" + t->game;
   if (!t->mod.empty()) start += " --game=" + t->mod;
@@ -368,7 +371,8 @@ int cmd_new(gc::Ctx& ctx) {
   for (const std::string& n : t->notes) text += "Note: " + n + "\n";
   for (const std::string& n : mods_own)
     text += "Note: " + n + " is no setting of the server's; only the mod can know it.\n";
-  if (secret) text += "The passwords are made up and stand in the file, which is yours alone to read.\n";
+  if (secret)
+    text += "The passwords are made up and stand in the file, which is yours alone to read.\n";
   if (!scope.empty())
     text += "To start it only while people play: add " + kind +
             " to scale_games in scaling.cfg (secli scale init) and\n" + scope;
@@ -388,8 +392,7 @@ int cmd_new(gc::Ctx& ctx) {
                 {"scale_kind", json_str(kind)},
                 {"scale_scope", json_str(scope)},
                 {"notes", json_arr(notes)}}),
-      text,
-      (ctx.has("dry-run") ? "nothing written; it would be " : "wrote ") + file.string(),
+      text, (ctx.has("dry-run") ? "nothing written; it would be " : "wrote ") + file.string(),
       ctx.has("dry-run") ? "the same line without --dry-run" : start);
 }
 
