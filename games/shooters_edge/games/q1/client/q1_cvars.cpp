@@ -30,6 +30,7 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
     b.crosshair->pictures = false;
     b.crosshair->shade[0] = b.crosshair->shade[1] = b.crosshair->shade[2] = 1;
     b.crosshair->by_health = false;
+    b.crosshair->plain_colour = nullptr;
   }
   if (b.show_misses != nullptr) *b.show_misses = false;  // Quake II's cl_showmiss
   if (b.shownet != nullptr) *b.shownet = 0;              // and cl_shownet

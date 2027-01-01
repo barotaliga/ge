@@ -78,6 +78,7 @@
 #include "replay/recordings_page.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
+#include "shooters_edge/menu/crosshair_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -459,6 +460,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
   StreamPage stream_page_;
   ScreenPage screen_page_;
+  CrosshairPage crosshair_page_;
   ServerPage server_page_;
   QuestionPage question_page_;
   uint32_t sheet_seen_ = 0;      // the sheet's revision the server pages were last filled from

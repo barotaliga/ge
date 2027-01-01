@@ -610,6 +610,7 @@ void GameMenu::refresh_main(const Host& host) {
   save_pictures_.dress(main_, host, game_files_);
   if (host.console != nullptr)
     stream_page_.fill(main_, *host.console, game_table(*table_).lower_words, classic());
+  crosshair_page_.dress(main_, host);
 }
 
 #if SE_CLASSIC_ENHANCE

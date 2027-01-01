@@ -223,7 +223,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       if (e.kind != ui::EventKind::changed) fill_server(host);
       continue;
     }
-    if (screen_page_.owns(e)) continue;
+    if (screen_page_.owns(e) || crosshair_page_.event(e, host)) continue;
     if (QuestionPage::owns(e.page)) {  // the window's question
       if (question_page_.event(e)) {
         hide();
@@ -285,6 +285,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   }
   modern_.refresh(main_, host.console);
   read_settings(main_, host);
+  crosshair_page_.dress(main_, host);
   update_figure(in, host, dt);
   if (host.console != nullptr) {
     server_page_.after(main_, page_before, item_before, *host.console);
@@ -396,7 +397,8 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   if (!art_.modern) art_.size.scale = 1;  // the game's own menu stays as large as it was made
   draw_page(list, width, height, t);
   if (open_ && !own_screen_ && !theirs_ && !in_gallery_ && !in_servers_ && !in_demos_ && !in_games_)
-    draw_crosshair_preview(list, main_, hits_, crosshair_, width, height);
+    draw_crosshair_preview(list, main_, hits_, crosshair_, crosshair_page_.colours(), width,
+                           height);
   if (!theirs_ && draws_pointer() && pointer_x_ >= 0)
     look_up()->pointer(look_art(), list, pointer_x_, pointer_y_, own_frame(width, height, t));
 }
