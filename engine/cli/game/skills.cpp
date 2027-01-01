@@ -163,7 +163,8 @@ int cmd_install_skills(Ctx& ctx) {
   for (const Skill& s : all) names.append(names.empty() ? "" : ", ").append(s.name);
   for (const std::string& w : ctx.words)
     if (std::ranges::none_of(all, [&](const Skill& s) { return s.name == w; }))
-      return refuse(ctx, 2, std::string("no skill is called '").append(w).append("'; there are: ") += names,
+      return refuse(ctx, 2,
+                    std::string("no skill is called '").append(w).append("'; there are: ") += names,
                     again);
   if (!ctx.words.empty())
     std::erase_if(all, [&](const Skill& s) {
