@@ -799,7 +799,7 @@ gc::Spec make() {
       {"demos convert", "<name> <file>",
        "a recording converted to the format the file's name asks for, or packed as an .mvdz "
        "(--pov=<player>: "
-       "whose eye of a server's replay file)",
+       "whose eye, out of a recording of everybody)",
        "demos convert demo1.dem demo1.mvd", "shooters_edge", cmd_demos_convert});
   s.commands.push_back(
       {"demos export", "<name>",
@@ -838,6 +838,14 @@ gc::Spec make() {
   s.commands.push_back({"demos unpack", "<name>",
                         "a packed recording (.ged, .mvdz) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
+  s.commands.push_back(
+      {"demos fetch-files", "",
+       "the files that recordings packed by another program need (Qizmo's, for .qwz), downloaded "
+       "from a web archive into the game's data folder",
+       "demos fetch-files", "shooters_edge", cmd_demos_fetch_files});
+  s.command_flags.push_back(
+      {"demos fetch-files",
+       {{"from", "<url>", "where its own archive is (default: the archives the game knows)"}}});
   s.commands.push_back({"demos split", "<series> [<n>...]",
                         "a demo series (.geds) split into its replay files (.ged) beside it",
                         "demos split clanfight.geds", "shooters_edge", cmd_demos_split});
@@ -849,7 +857,8 @@ gc::Spec make() {
       {"demos merge", {{"title", "<text>", "the series' title (\"Slackers vs Hell's Fire\")"}}});
   s.command_flags.push_back(
       {"demos convert",
-       {{"pov", "<player>", "whose eye of a server's replay file (default: the first in it)"}}});
+       {{"pov", "<name|slot>",
+         "whose eye, out of a recording of everybody (default: the first in it)"}}});
   for (const gc::Command& c : hotspots_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : hotspots_flags()) s.command_flags.push_back(f);
   s.commands.push_back({"bot", "<sebot's words>...",

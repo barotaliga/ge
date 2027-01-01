@@ -120,6 +120,8 @@ that only block monsters or only the player. Each is a rule in the converter wit
   picks the rotation from the angle between the eye and the figure's heading. Under free aim a
   figure seen from far above looks flat; classic enhance can add a generated depth for its light,
   and a figure stays a picture by design.
+- **Films**: its figures can be cast in one, but their faces and limbs do not act (`docs/porting/models.md`
+  § Figures that can act says why): a picture has no surface to bend.
 - **Remix** between sprite games and 3D games, both ways (weapons, items, monsters):
   [`docs/porting-cross-remix.md`](porting-cross-remix.md).
 - **Sprite weapons**: the held weapon is a picture at the bottom of the screen that bobs and plays

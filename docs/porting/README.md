@@ -78,6 +78,7 @@ a finished port. Plan them in the ledger before the first line of code, with
 | Rooms lit by their lamps (`r_living`), and lamps hung where the map shows none (`r_lamps`) | The first map drawn above quality 0: what in its maps shines | [`picture.md`](picture.md) § The rooms' light and their lamps |
 | A view that blasts, blows and landings move (`v_jolt`), a body under the eyes (`v_body`) | The first blow its rules deal; its player figure's build | [`features.md`](features.md) § Seeing |
 | Bodies that fall limp and come apart (`v_ragdoll`), with a death that still acts left to act | The first figure drawn | [`models.md`](models.md) § Adding a game |
+| Faces that act and limbs that bend in films (games of models only) | The first figure drawn: its marks are read off the same picture as the limp body's | [`models.md`](models.md) § Figures that can act |
 | Action replays and autotrack | The first recording read | [`demos.md`](demos.md) § Action replays and autotrack |
 | The scores, players, teams and mode of each recording on DEMOS | The same reader (`ClientModule::demo_board`) | [`demos.md`](demos.md) § Adding a game |
 | Its own look and its own scoreboard on the hub | The first HUD and the first scoreboard: the board is laid out from plain data, never from the window's state | [`online.md`](online.md) § Adding a game |
