@@ -13,6 +13,7 @@
 #include "server/record.hpp"
 #include "shooters_edge/client/demos/demo_convert.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/games/q2/client/q2_metadata.hpp"
 #include "shooters_edge/games/q2/net/q2_tv_picture.hpp"
 
 namespace shooters_edge::client {
@@ -87,9 +88,8 @@ std::unique_ptr<LiveEye> q2_live_eye(std::span<const uint8_t> stream) {
   auto eye = std::make_unique<Q2LiveEye>();
   std::string error;
   if (!gr::read_stream_header(stream, eye->reader, error)) return nullptr;
-  bool ours = false, state = false;
-  for (const auto& [key, value] : eye->reader.header.meta)
-    ours = ours || (key == "variant" && value == "q2");
+  const bool ours = eye->reader.header.game == kQ2RecordedGame;
+  bool state = false;
   for (const gr::TrackInfo& t : eye->reader.header.tracks)
     state = state || (t.id == ge::server::kRecordKeyframeTrack && t.name == "state");
   if (!ours || !state) return nullptr;

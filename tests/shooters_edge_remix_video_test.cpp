@@ -22,7 +22,7 @@ namespace {
 // A replay file of one level whose header meta is `meta`.
 std::vector<uint8_t> ged(gr::Meta meta) {
   gr::StreamHeader h;
-  h.game = "shooters_edge";
+  h.game = "quakeworld";
   h.game_version = 2;
   h.meta = std::move(meta);
   h.tracks = {{1, gr::TrackKind::messages, gr::TrackCodec::stored, "multiview"}};

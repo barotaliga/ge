@@ -27,10 +27,13 @@ std::string lower(std::string s) {
   return s;
 }
 
-// Every figure a player of `game` may wear: a match is watched before its players are known.
-void figures(const GameAdapter& game, std::vector<std::string>& out) {
-  if (game.page_files != nullptr)
-    out.insert(out.end(), game.page_files->figures.begin(), game.page_files->figures.end());
+// Every figure a player of `game` may wear and every sound he and his things may make: a match is
+// watched before its players are known.
+void players(const GameAdapter& game, std::vector<std::string>& out) {
+  if (game.page_files == nullptr) return;
+  for (const std::span<const std::string_view> folders :
+       {game.page_files->figures, game.page_files->heard})
+    out.insert(out.end(), folders.begin(), folders.end());
 }
 
 }  // namespace
@@ -76,7 +79,7 @@ bool play_files(const SearchPath& files, std::string_view map, const ListenOptio
   listen_stop(l);
   std::vector<std::string> basics;
   game_basics(game, basics);
-  figures(game, basics);
+  players(game, basics);
   out.insert(basics.begin(), basics.end());
   const std::string m = lower(std::string(map));
   out.insert("maps/" + m + ".bsp");
@@ -100,7 +103,7 @@ bool watch_files(const SearchPath& files, std::string_view map, std::vector<std:
   if (!ge::bsp::read_bsp(bytes, &level, &error)) return false;
   std::vector<std::string> found{path};
   game_basics(game, found);
-  figures(game, found);
+  players(game, found);
   if (game.page_files != nullptr)
     found.insert(found.end(), game.page_files->match.begin(), game.page_files->match.end());
   for (const ge::bsp::Entity& e : level.entities) {

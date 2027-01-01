@@ -486,7 +486,8 @@ The sums find damage, not forgery. A recording proves nothing about who made it.
 | the description and the pictures | names of modes, items and statistics, by the demo metadata standard |
 | the `.geds` | |
 
-How a game's own tracks are read is for that game's document.
+How a game's own tracks are read is for that game's document. [games.md](games.md) is the one for Quake,
+QuakeWorld, Quake II and Quake III Arena.
 
 ## 15. Examples
 

@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "replay/metadata.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
+#include "shooters_edge/games/q2/client/q2_metadata.hpp"
 #include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 #include "shooters_edge/games/q2/server/q2_stats.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -399,7 +400,7 @@ namespace {
 
 void demo_game(const void* game, ge::replay::metadata::Demo& demo) {
   const std::string& folder = static_cast<const Game*>(game)->folder;
-  demo.game = "quake2";
+  demo.game = client::kQ2RecordedGame;
   if (!folder.empty() && folder != "baseq2") demo.mod.emplace().id = folder;
 }
 
@@ -445,7 +446,8 @@ const gs::ServerGame& make() {
     s.fill_status = fill_status;
     s.rule_now = rule_now;
     s.configured = configured;
-    s.variant = variant;
+    s.recorded_game = [](const void*) { return std::string(client::kQ2RecordedGame); };
+    s.plays_recording_of = [](std::string_view word) { return word == client::kQ2RecordedGame; };
     s.serve = serve;
     s.net_frame = net_frame;
     s.native_node = [](void* game) -> ge::net::Node* {  // listed at sv_rendezvous by the core

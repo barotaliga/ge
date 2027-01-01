@@ -28,6 +28,9 @@
 
 namespace shooters_edge::client {
 
+// A QuakeWorld recording's game in the standard's words, and in a replay file's header.
+inline constexpr std::string_view kQwRecordedGame = "quakeworld";
+
 class DemoWords;
 
 std::unique_ptr<DemoWords> q1_metadata_words(std::string_view name);

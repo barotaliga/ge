@@ -29,17 +29,10 @@ namespace {
 constexpr const char* kOtherGame =
     "This recording is of another game. Choose that game to watch it.";
 
-// The module whose recordings are called `id` in the standard; null: none of this build's.
-const ClientModule* module_of(std::string_view id) {
-  for (const ClientModule* m : client_modules())
-    if (std::ranges::find(m->metadata_games, id) != m->metadata_games.end()) return m;
-  return nullptr;
-}
-
 // A demo that describes itself, listed by that when it names a game this build knows.
 std::optional<ListedDemo> list_own(const md::Demo& own, const GameAdapter* game,
                                    gr::RecordingFacts& out, std::string& why) {
-  const ClientModule* m = module_of(own.game.value_or(""));
+  const ClientModule* m = module_of_recordings(own.game.value_or(""));
   if (m == nullptr) return {};
   if (game != nullptr && m->id != game->game->id) {
     why = kOtherGame;
@@ -102,11 +95,11 @@ ListedDemo list_bytes(std::vector<uint8_t> bytes, DemoSelf self, std::string_vie
 
 }  // namespace
 
-bool plays_recordings_of(std::string_view game) { return module_of(game) != nullptr; }
+bool plays_recordings_of(std::string_view game) { return module_of_recordings(game) != nullptr; }
 
 gr::RecordingFacts listed_facts(const md::Demo& demo) {
   gr::RecordingFacts f = md::facts_of(demo);
-  if (const ClientModule* m = module_of(f.game)) f.game = m->id;
+  if (const ClientModule* m = module_of_recordings(f.game)) f.game = m->id;
   if (demo.start) f.start_s = date_here(*demo.start);
   // The names as the game writes them.
   const auto raw = [](const auto& list, std::string& name) {

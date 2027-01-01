@@ -7,6 +7,9 @@
 // Left and Right skip, Up and Down change the speed, Page Up and Page Down jump between highlights.
 // M flies between the followed player's eye and the whole live map over him (livemap/watch.hpp), as
 // in the window, and Space then follows the next player.
+// The match is heard as the window hears one played (demo_heard.hpp), from the followed player's
+// place, a broadcast's and a playlist's as a demo's; the page keeps it silent until its first press
+// (web/page_audio.hpp).
 // The page's status line says what is loading, or why there is no picture. Either classic game's
 // recording plays (demo.hpp: the format is read off the bytes); the hub's packs are that game's.
 // With `--play=<map>` the page plays a match against bots instead (play.hpp): only the player
@@ -30,7 +33,7 @@
 //
 // ge:summary Shooter's Edge's web viewer: packs and a demo fetched, the world drawn on the canvas
 // ge:keywords web viewer browser wasm webgpu canvas demo playdemo hub watch shooters_edge_viewer
-// ge:keywords live broadcast tv websocket transport seek pause speed play-bar
+// ge:keywords live broadcast tv websocket transport seek pause speed play-bar sound
 // ge:skill net shooter
 #include <algorithm>
 #include <array>
@@ -40,6 +43,7 @@
 #include <string_view>
 #include <vector>
 
+#include "audio/synth.hpp"
 #include "camera/first_person.hpp"
 #include "gpu/device.hpp"
 #include "gpu/surface.hpp"
@@ -53,6 +57,7 @@
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_content.hpp"
 #include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_heard.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
@@ -71,6 +76,7 @@
 #include "shooters_edge/livemap/watch.hpp"
 #include "shooters_edge/web/finer_look.hpp"
 #include "shooters_edge/web/join.hpp"
+#include "shooters_edge/web/page_panel.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "shooters_edge/web/play.hpp"
 #include "tv/node.hpp"
@@ -80,6 +86,7 @@
 #include "web/fetch_files.hpp"
 #include "web/file_list.hpp"
 #include "web/own_files.hpp"
+#include "web/page_audio.hpp"
 #include "web/viewer_args.hpp"
 
 namespace cl = shooters_edge::client;
@@ -241,7 +248,7 @@ int main(int argc, char** argv) {
       return fail("This demo cannot be played here. Download it and play it in the game.", error);
     t.start = t.demo;
   }
-  t.active = t.paced = t.smooth = true;
+  t.active = t.paced = t.smooth = t.hear = true;
   cl::DemoPlayback playback;
   playback.speed = args.speed;
   playback.replays.watched = true;
@@ -287,6 +294,11 @@ int main(int argc, char** argv) {
   cl::WatchedPlayer watched;            // his weapon and his bar (client/tv/watched_player.hpp)
   cl::PageSettings set(watched.hud());  // his HUD and his lens, off the page's settings
   set.run(ge::web::page_config());
+  // The match heard on the page (web/page_audio.hpp), as the window hears one played.
+  ge::audio::Synth synth;
+  cl::DemoHearing hearing(synth);
+  ge::web::audio_open();
+  shooters_edge::web::PagePanel panel;     // the log and the scores beside the picture
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
   std::string waiting = "Joining the broadcast...";  // the status line while a broadcast starts
@@ -398,6 +410,7 @@ int main(int argc, char** argv) {
     }
     const cl::DemoState& read = t.demo.state;
     ge::web::page_following(cl::followed_name(read));  // his row lit in the scores beside it
+    panel.watched(playback, t);
     if (st == cl::TimedemoStep::new_level) {
       ge::web::say("Loading " + read.map + "...");
       map = cl::load_named_map(files, read.map, error);
@@ -407,6 +420,7 @@ int main(int argc, char** argv) {
       if (!map)
         return fail("This hub does not have the map " + read.map + ", so the demo cannot be shown.",
                     error);
+      hearing.level(read, files, &map->bsp.map);
       world.reset();
       watched.level();
       demo_fx = {};
@@ -443,6 +457,14 @@ int main(int argc, char** argv) {
             error);
       world_models = s.models.size();
       ge::web::say("");
+    }
+    {  // what the frames read since the last paint started, and the cases that landed in it
+      std::vector<std::string> printed;
+      std::string centre;
+      set.faders(synth);
+      cl::hear_fx(fx, t.heard.started);
+      hearing.frame(s, t.heard, static_cast<float>(dt), printed, centre);
+      ge::web::audio_pump(synth, dt);
     }
     ge::render::FrameView view = cl::demo_view(s, set.fov_y(), t.clock);
     view.frame = frame;
