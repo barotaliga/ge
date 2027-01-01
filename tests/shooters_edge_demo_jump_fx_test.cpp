@@ -24,6 +24,7 @@ struct Watched {
   cl::FxState state;
   cl::FxFrame out;
   double t = 0;
+  bool in_steps = false;  // drawn as a page draws: the scene, then its effects, by itself
 
   Watched() {
     std::string error;
@@ -36,11 +37,25 @@ struct Watched {
   }
   void draw() {
     t += 0.05;
-    cl::demo_fx_step(demo.state, fx, nullptr, {}, state, t, 0.05, out);
+    if (!in_steps) return cl::demo_fx_step(demo.state, fx, nullptr, {}, state, t, 0.05, out);
+    cl::FxScene scene;
+    cl::demo_fx_frame(demo.state, fx);
+    cl::demo_fx_scene(demo.state, fx, nullptr, {}, scene);
+    cl::step_fx(scene, state, t, 0.05, out);
   }
 };
 
 }  // namespace
+
+TEST(nobody_arrives_by_a_jump_in_time_on_a_page) {
+  Watched w;
+  w.in_steps = true;
+  w.read(240);
+  CHECK(cl::demo_fx_jump(1, w.demo.state, w.fx, w.state, w.out));
+  w.draw();
+  CHECK(w.state.warps.live.empty() && w.state.warps.last.size() >= 3);
+  CHECK(w.out.arrival_s < 0);
+}
 
 TEST(nobody_arrives_by_a_jump_in_time) {
   Watched w;

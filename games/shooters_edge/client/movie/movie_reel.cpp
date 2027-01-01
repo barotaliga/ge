@@ -620,7 +620,6 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
     demo_fx_scene(now, o->demo_fx, o->map.get(), view, scene);
     // Who appears in a film's own scene is there at once: a teleport is asked for by name.
     if (own != nullptr) scene.bodies.clear();
-    if (std::exchange(o->fx_state.begin_within, false)) fx_begin_within(scene, o->fx_state);
     if (own != nullptr)  // before the effects, which hear them fall and bleed where they tear
       fall_told(*o->world, scene.models, fallen_level(*o->map, o->brushes), t);
     step_fx(scene, o->fx_state, t, dt, o->fx);

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 #include "bsp/light_probe.hpp"
 #include "bsp/map.hpp"
@@ -773,6 +774,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
 }
 
 void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
+  if (std::exchange(s.begin_within, false)) fx_begin_within(l, s);
   out.models = l.models;
   out.game_bodies = l.game_bodies;
   out.own_entity = l.own;

@@ -484,7 +484,6 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   thread_local FxScene scene;
   demo_fx_frame(s, fx);
   demo_fx_scene(s, fx, map, view, scene);
-  if (std::exchange(state.begin_within, false)) fx_begin_within(scene, state);
   step_fx(scene, state, t, dt, out);
   demo_frame_things(s, out);
 }
