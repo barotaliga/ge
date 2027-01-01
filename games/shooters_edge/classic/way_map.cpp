@@ -238,6 +238,7 @@ struct Reader {
     if (std::sscanf(e.get("origin").c_str(), "%f %f %f", &at.x, &at.y, &at.z) != 3) return;
     WayMap::Spot s;
     s.name = name;
+    s.flags = static_cast<int>(number(e, "spawnflags", 0));
     s.start = starts(name, "info_player") ||
               (starts(name, "team_CTF_") && name.find("flag") == std::string::npos);
     // Quake's boxes of health and ammunition stand on their corner, all else on its middle.

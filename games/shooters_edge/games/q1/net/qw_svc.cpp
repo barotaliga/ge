@@ -78,6 +78,7 @@ const SvcDef kDefs[] = {
     {svc::ge_back, true, "ge_back", "hhbCCCAl"},
     {svc::ge_sheet, true, "ge_sheet", "bs"},
     {svc::ge_moved, false, "ge_moved", "h"},
+    {svc::ge_watched, false, "ge_watched", "*"},
 };
 constexpr int kDefCount = static_cast<int>(sizeof kDefs / sizeof kDefs[0]);
 
@@ -299,6 +300,10 @@ bool write_svc(gn::Writer& w, const SvcMsg& m, const WireCtx& ctx) {
       write_byte(w, at(m.ints, 0));
       gn::write_bytes(w, m.data.data(), m.data.size());
       return true;
+    case svc::ge_watched:
+      write_short(w, static_cast<int>(m.data.size()));
+      gn::write_bytes(w, m.data.data(), m.data.size());
+      return true;
     case svc::qizmo_block:
     case svc::qizmo_voice:
       gn::write_bytes(w, m.data.data(), m.data.size());
@@ -442,6 +447,12 @@ bool read_svc(gn::Reader& r, SvcMsg& m, const WireCtx& ctx, std::string& error) 
       case svc::playerinfo:
         m.player = read_playerinfo(r, ctx.ext, &m.player_flags);
         break;
+      case svc::ge_watched: {
+        const auto n = static_cast<size_t>(read_short(r) & 0xffff);
+        const uint8_t* p = gn::read_view(r, n);
+        if (p) m.data.assign(p, p + n);
+        break;
+      }
       case svc::qizmo_block:
       case svc::qizmo_voice: {
         const size_t n = m.id == svc::qizmo_block ? kQizmoBlockBytes : kQizmoVoiceBytes;

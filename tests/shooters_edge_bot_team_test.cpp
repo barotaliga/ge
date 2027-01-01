@@ -146,19 +146,21 @@ TEST(a_bot_team_joins_a_server_sets_up_readies_and_takes_console_lines) {
     return true;
   };
   CHECK(cn::bot_team_start(beside, bc, error));
-  int learning = 0;
   for (int i = 0; i < 60000 && !beside.nav; i++) {
     now += 13000;
     gn::sim_advance(net, now);
     cn::qw_frame(*server, now);
     cn::bot_team_tick(beside, now);
     if (!beside.learning) continue;
-    learning++;
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
   CHECK_MSG(beside.nav != nullptr,
             "the map learnt beside the ticks never came: " + beside.map_error);
-  CHECK(learning > 0);
+  // The line it starts with, not the ticks that saw it at work: this small map can be learnt before
+  // the tick that began it looks.
+  bool began = false;
+  for (const std::string& l : beside.log) began |= l.find("bots: learning ") != std::string::npos;
+  CHECK(began);
   if (beside.nav)
     CHECK(ge::shooterbots::nav_hash(beside.nav->nav.graph) ==
           ge::shooterbots::nav_hash(team.nav->nav.graph));

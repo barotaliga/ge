@@ -5,8 +5,10 @@
 // ge:skill replay shooter
 #include "shooters_edge/client/demos/demo_players.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "shooters_edge/client/module/client_module.hpp"
 
@@ -23,7 +25,55 @@ bool hides_modelless(const DemoState& s) {
   return s.module != nullptr && s.module->modelless_is_hidden;
 }
 
+constexpr float kLean = 3;  // a figure leans by this part of where he looks up or down
+
+float half_turn(float deg) { return std::remainder(deg, 360.0f); }
+
+// His view is the frame's own, and he is on his feet.
+bool looks_as_shown(const DemoState& s, int slot, const DemoEntity& e) {
+  const int own = s.format == DemoFormat::single ? s.view_entity - 1 : s.player;
+  return slot == own && !s.intermission && !e.dead && !e.gib && s.stats[kStatHealth] > 0;
+}
+
 }  // namespace
+
+sh::Vec3f player_look(const DemoState& s, int slot, const DemoEntity& e) {
+  if (looks_as_shown(s, slot, e)) return s.angles;
+  sh::Vec3f look = e.angles;
+  if (s.format == DemoFormat::single) look.x = -kLean * half_turn(look.x);
+  if (s.format == DemoFormat::q2) look.x = kLean * half_turn(look.x);
+  return look;
+}
+
+sh::Vec3f player_turn(const DemoState& s, int slot, const DemoEntity& e) {
+  const bool view_sent = s.format == DemoFormat::client || s.format == DemoFormat::multiview;
+  const bool shown = looks_as_shown(s, slot, e);
+  if (!view_sent && !shown) return e.angles;
+  const sh::Vec3f look = shown ? s.angles : e.angles;
+  const float lean = half_turn(look.x) / kLean;
+  return {s.format == DemoFormat::q2 ? lean : -lean, look.y, e.angles.z};
+}
+
+sh::Vec3f player_sent(const DemoState& s, const sh::Vec3f& look) {
+  const float x = half_turn(look.x);
+  if (s.format == DemoFormat::single) return {-x / kLean, look.y, look.z};
+  if (s.format == DemoFormat::q2) return {x / kLean, look.y, look.z};
+  return {x, look.y, look.z};
+}
+
+bool face_player(DemoState& s, int slot, const sh::Vec3f& look) {
+  const bool single = s.format == DemoFormat::single;
+  std::vector<DemoEntity>& all = single ? s.entities : s.players;
+  const size_t k = static_cast<size_t>(slot) + (single ? 1 : 0);
+  if (slot < 0 || k >= all.size()) return false;
+  DemoEntity& e = all[k];
+  if (e.dead || e.gib) return false;
+  const float roll = e.angles.z;
+  if (looks_as_shown(s, slot, e)) s.angles = {look.x, look.y, s.angles.z};
+  e.angles = player_sent(s, look);
+  e.angles.z = roll;
+  return true;
+}
 
 bool player_stands(const DemoState& s, int slot, DemoEntity& e) {
   if (!seated(s, slot)) return false;

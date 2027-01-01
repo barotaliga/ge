@@ -338,7 +338,7 @@ TEST(a_recording_through_two_levels_gives_each_level_alone) {
 TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {
   namespace cl = shooters_edge::client;
   // The game's network module hands the reader the way to make an eye.
-  CHECK(net_module("q3") != nullptr && cl::Q3DemoEyes::make != nullptr);
+  CHECK(net_module("q3") != nullptr && cl::Q3DemoEyes::handed());
   Match m("ge_q3_demo_convert_follow");
   if (m.server.state == nullptr) return;
   m.run(6, [](int64_t) {});

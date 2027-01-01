@@ -15,6 +15,7 @@
 // ge:summary The grade's knobs (contrast, saturation, temperature, tint, gamma) baked into the LUT
 // ge:keywords render grade colour-grade color-grade lut contrast saturation temperature tint
 // ge:keywords white-balance gamma brightness apply_grade_knobs grade_neutral r_contrast
+// ge:keywords grade_through lut-lookup test-picture
 // ge:skill render
 // ge:test tests/render_grade_test.cpp
 #pragma once
@@ -40,5 +41,11 @@ void apply_grade_knobs(std::span<float> table, const GradeKnobs& k);
 
 // One sRGB-encoded colour through the knobs (what apply_grade_knobs does to each entry).
 void grade_colour(const GradeKnobs& k, float rgb[3]);
+
+// One sRGB-encoded colour through a whole table (identity_grade's layout), blended between its
+// entries as the post pass reads it: what a pixel of that colour becomes on the screen. A menu
+// drawn after the post pass shows a test picture by it (ui/brightness.hpp). A table that is not a
+// cube of RGB triples leaves the colour as it was.
+void grade_through(std::span<const float> table, float rgb[3]);
 
 }  // namespace ge::render

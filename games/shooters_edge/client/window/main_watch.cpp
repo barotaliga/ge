@@ -143,6 +143,34 @@ namespace se = shooters_edge::hud;
 namespace sn = shooters_edge::net;
 namespace slm = shooters_edge::livemap;
 namespace sp = shooters_edge::profiles;
+
+// THE PLAYER WATCHED, handed on for controls_record (client/demos/watched_moments.hpp): whose
+// movement he goes by and over which map, a server's new frames, and the commands a broadcast has.
+void watched_source(MainRun& r, bool drawn_remote) {
+  cl::WatchedMoments& to = r.early.watched;
+  const sn::Remote& remote = r.early.remote;
+  const cl::Demo& d = drawn_remote ? remote.demo : r.early.bench.demo;
+  const cl::ClientModule* const m =
+      d.state.module != nullptr ? d.state.module : cl::client_module("q1");
+  const bool stream = !drawn_remote && r.tv_watch.on;
+  to.source(drawn_remote ? "server"
+            : stream     ? "stream"
+                         : "demo",
+            m != nullptr ? m->watched : nullptr, r.bench_map.get());
+  if (drawn_remote) {
+    const bool his_eyes = sn::remote_watching(remote) && r.early.live_map.fly.p >= 1;
+    if (!his_eyes)
+      to.nobody();
+    else if (d.state.frames != r.late.watched_frames)
+      to.frame(d, d.state.time);
+    r.late.watched_frames = d.state.frames;
+  } else if (stream) {
+    cl::LiveCommands& has = r.tv_watch.live.commands;
+    to.promises_commands(has.any());
+    if (!has.fresh.empty()) to.commands(has.fresh, has.layout());
+    has.fresh.clear();
+  }
+}
 }  // namespace
 
 FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
@@ -271,6 +299,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   playback.replays.watched = bench.paced && !drawn_remote && !attract;
   playback.replays.hold = !keys_free || live_map.fly.p < 1 || cl::scores_held(controls) ||
                           cl::team_scores_held(controls);
+  if (!bench.each_frame)
+    bench.each_frame = [&w = r.early.watched](const cl::Demo& d) { w.frame(d, d.state.time); };
   const cl::TimedemoStep step =
       drawn_remote  ? (joined == decltype(joined)::new_level ? cl::TimedemoStep::new_level
                                                              : cl::TimedemoStep::frame)
@@ -374,6 +404,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     }
     return kNextFrame;
   }
+  watched_source(r, drawn_remote);
   // The server's remix changed during the level (a server joined, or in a recording): worn from the
   // next frame (main_asks.cpp's `remix_sync`), the sounds here once it is.
   if (told.on && told.info != ds.serverinfo) told.follow(ds.serverinfo);

@@ -22,6 +22,7 @@
 #include "core/math.hpp"
 #include "core/noise.hpp"
 #include "ui/background.hpp"
+#include "ui/brightness.hpp"
 #include "ui/menu.hpp"
 #include "ui/menu_view.hpp"
 #include "ui/raster.hpp"
@@ -159,6 +160,37 @@ inline Menu long_page() {
   }
   all.items.push_back({.id = "back", .text = "BACK", .kind = ItemKind::back});
   m.open("all");
+  return m;
+}
+
+// A video page with the focus on its brightness, its test picture shown at `gamma` (a power on the
+// encoded colour). `held` dims the row.
+inline Menu brightness_page(double gamma, const std::string& held = {}) {
+  Menu m;
+  Item row{.id = "gamma",
+           .text = "BRIGHTNESS",
+           .kind = ItemKind::slider,
+           .value = gamma * 100,
+           .min = 50,
+           .max = 300,
+           .step = 5,
+           .unit = "%"};
+  brightness_row(
+      row,
+      [gamma](float rgb[3]) {
+        for (int c = 0; c < 3; ++c)
+          rgb[c] = static_cast<float>(ge::core::libm::pow(rgb[c], 1 / gamma));
+      },
+      held);
+  Item outline{.id = "outline",
+               .text = "OUTLINE",
+               .kind = ItemKind::slider,
+               .max = 100,
+               .step = 10,
+               .unit = "%"};
+  outline.word = "OFF";
+  m.add_page("video", "VIDEO").items = {
+      row, std::move(outline), {.id = "back", .text = "BACK", .kind = ItemKind::back}};
   return m;
 }
 

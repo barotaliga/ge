@@ -469,6 +469,29 @@ bool Serve<D, G, Text>::serve_view(int slot, View& view) {
   return true;
 }
 
+// Each spectator's share of the frame's commands, for his next snapshot.
+template <class D, class G, class Text>
+void Serve<D, G, Text>::hear_watched(bool stepped) {
+  if constexpr (requires(D& game) { game.rules_watches(0); }) {
+    auto& end = d().serve_end();
+    watched.resize(end.slots.size());
+    for (size_t n = 0; n < end.slots.size(); n++) {
+      if (end.slots[n].state != SlotState::active) {
+        watched[n] = {};
+        continue;
+      }
+      const int of = d().rules_watches(int(n));
+      if (!ge::replay::may_watch_commands(
+              of >= 0, packet_info_value(end.slots[n].info, ge::replay::kAskCommands) == "1",
+              tell_watched))
+        continue;
+      watched[n].follow(uint32_t(of));
+      watched[n].add(commands);
+      if (stepped) watched[n].add(d().rules_more_commands());
+    }
+  }
+}
+
 template <class D, class G, class Text>
 void Serve<D, G, Text>::serve_frame(int64_t now_us) {
   auto& end = d().serve_end();
@@ -515,8 +538,10 @@ void Serve<D, G, Text>::serve_frame(int64_t now_us) {
       write_own_strings(true);  // the server info's `status` told as the phase moves
     }
   }
+  if (running) hear_watched(stepped);  // each pass: `commands` holds one pass's
   if (stepped && running) {
     View view;
+    std::vector<uint8_t> packet;
     for (size_t n = 0; n < end.slots.size(); n++) {
       if (end.slots[n].state != SlotState::active) continue;
       // A frame lands a little early or late on a real clock: a snapshot goes with the frame
@@ -529,6 +554,8 @@ void Serve<D, G, Text>::serve_frame(int64_t now_us) {
       snap.areas = {view.areas, size_t(view.area_bytes)};
       snap.player = &view.player;
       snap.entities = view.entities;
+      packet.clear();
+      if (n < watched.size() && watched[n].packet(packet)) snap.watched = packet;
       server_snapshot(end, int(n), snap, now_ms);
       snapshots++;
       entities_sent += view.entities.size();
