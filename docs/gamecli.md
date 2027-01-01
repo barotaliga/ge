@@ -63,14 +63,17 @@ Text by default, a few lines; with `--json`, one object:
 Exit codes: 0 done, 1 refused (the error says why, `next` the step), 2 a usage error (an unknown
 command or flag is refused, never ignored). `help --json` is the catalog. `skill` prints a
 `SKILL.md` generated from the same rows (the loop, every command, the rules an agent keeps): a
-player's agent gets it with the others by `install-skills`.
+player's agent gets it as a topic of the skill `install-skills` writes.
 
-## The player's skills
+## The player's skill
 
 `secli install-skills` writes what an agent needs to know of the game where agents look for it, with nothing
-but the built programs: the CLI's own skill, `movie` (films), `player-config`
-(settings, keys and configs: § The player's configs) and `move-scripts` (moves from a text file).
-Words name the ones wanted.
+but the built programs. It is ONE skill with topics in it, so an agent loads only what the request needs:
+
+| File | |
+| --- | --- |
+| `shooters-edge/SKILL.md` | the index: what the skill is for, each topic's file and when to read it, the rules that always hold, where the programs are |
+| `shooters-edge/topics/<name>.md` | one topic: films (`movie`), moves from a text file (`move-scripts`), settings, keys and configs (`player-config`: § The player's configs), every command of this CLI (`secli`), and the others as they land |
 
 | Where | |
 | --- | --- |
@@ -78,14 +81,34 @@ Words name the ones wanted.
 | `--path=<dir>` | the same two in that folder |
 | `--global` | the same two in the home folder, for every folder |
 
-Run again after an update of the game it brings them up to date. Each file's last line carries its hash, so a
-skill the player changed, or their own by the same name, stays and is named until `--force`. `--dry-run` says
-what would be written.
+Run again after an update of the game it brings the files up to date and takes away older ones of ours (a topic
+that is no more; `movie` and `move-scripts` as skills of their own). Each file's last line carries its hash, so
+one the player changed, or their own by the same name, stays and is named until `--force`. `--dry-run` says
+what would be done.
 
-**To add one** (`engine/cli/game/skills.cpp`): a consumer skill that needs only the built programs, which it names
-`<game's CLI>` and `<game's program>`; an embed line in `engine/cli/game/module.cmake`; a row in `kGuides`, and
-its name in `tests/gamecli_skills_test.cpp`, which fails one that points into the engine's tree. A guide the
-engine already carries (`movie`) needs the row alone.
+**To add a topic** write one markdown file; nothing lists it. Its front matter makes it a topic:
+
+```
+---
+name: hosting                        the installed file's name: topics/hosting.md
+topic: "host a game or a server"     what a player asks for, at most 90 characters: in the description and the index
+description: "Use when ..."          its first sentence is when to read it: the index's third column
+---
+
+# Hosting
+```
+
+- The engine's: `consumer-skills/<name>/SKILL.md` (a game repo gets it from `ge skills sync` too). It names the
+  programs `<game's CLI>` and `<game's program>`.
+- The game's own: anywhere under `games/<game>/cli/`, embedded by `ge_embed_topics(<target> <function> <glob>)`
+  (`cmake/EmbedTopics.cmake`) and handed in as `Spec::topics`.
+- A long topic is more files: the further ones have `part-of: hosting` in place of `topic:`, and the main one
+  names each (`hosting-tv.md`) where it is needed.
+- It needs only the built programs: no `docs/` page, no `ge` command.
+
+`gamecli::skill_faults(spec)` says what is wrong with them (one missing from the index, a part nothing names, no
+front matter, words of the source tree). `tests/gamecli_skills_test.cpp` holds the engine's to it; a game with
+topics of its own holds its `Spec` to it in a test.
 
 ## Finding games on a disk
 

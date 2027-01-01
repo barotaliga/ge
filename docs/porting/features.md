@@ -187,8 +187,11 @@ and another did not is on in its own game and off in the others
 
 These reach a game by themselves once the steps before them are done. Open each once in the new game.
 
-- The player's agent's skills (`secli install-skills`, M210): written from the program's own tables. To
-  see it: `secli install-skills --path=<an empty folder>`.
+- The player's agent's skill (`secli install-skills`, M210, M222): one skill with a file for each topic. A
+  topic that says what each game does gets the new game's line. To see it: `secli install-skills
+  --path=<an empty folder>`.
+- The hosting guide for a player's agent (`games/shooters_edge/cli/skills/hosting/`, M216): a new game's words, port,
+  play table and TV line go in. To see it: an agent with only the skill, asked to host the game.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
