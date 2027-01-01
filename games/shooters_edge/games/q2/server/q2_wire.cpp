@@ -25,10 +25,6 @@ void q2_sky(const ge::bsp::Map& map, Q2WireOptions& opt) {
   if (!world.get_any_case("skyrotate").empty()) opt.sky_rotate = world.get_any_case("skyrotate");
 }
 
-int32_t q2_map_checksum(std::span<const uint8_t> bsp) {
-  return static_cast<int32_t>(ge::bsp::md4_word(bsp));
-}
-
 void q2_signon_parts(Q2Wire& w, const RulesCommon& c, int slot, const Q2WireOptions& opt,
                      Q2Signon& out) {
   w = Q2Wire{};

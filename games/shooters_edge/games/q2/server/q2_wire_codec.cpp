@@ -10,6 +10,10 @@
 
 namespace shooters_edge::server {
 
+int32_t q2_map_checksum(std::span<const uint8_t> bsp) {
+  return static_cast<int32_t>(ge::bsp::md4_word(bsp));
+}
+
 namespace detail::q2_wire {
 
 // The bits of the fields an entity has three or four of, by index.
