@@ -11,6 +11,7 @@
 
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/cli/bots_train.hpp"
+#include "shooters_edge/cli/demo_finder.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/cli/hotspots.hpp"
 
@@ -21,6 +22,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 
 #include "bsp/cli/commands.hpp"
 #include "capture/screenshot.hpp"
@@ -31,6 +33,7 @@
 #include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/enhance/cli/commands.hpp"
 #endif
+#include "cli/game/player_config.hpp"
 #include "console/clock_macros.hpp"
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
@@ -53,11 +56,13 @@
 #include "shooters_edge/client/content/install_configs.hpp"
 #include "shooters_edge/client/content/install_search.hpp"
 #include "shooters_edge/client/content/kept_games.hpp"
+#include "shooters_edge/client/content/map_pictures.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_archive.hpp"
 #include "shooters_edge/client/demos/demo_convert.hpp"
 #include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_library.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_radar.hpp"
@@ -71,6 +76,7 @@
 #include "shooters_edge/hub/settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
+#include "shooters_edge/net/game_browse.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -203,6 +209,7 @@ std::vector<std::string> game_words(const gc::Ctx& ctx) {
 std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a) {
   std::vector<fs::path> out;
   const fs::path game = fs::path(a.basedir) / a.game;
+  const profiles::GameProfile& played = profiles::game_or_home(base_game(ctx).game);
   std::vector<fs::path> dirs = {game, game / "demos"};
   if (const fs::path own = base_game(ctx).own_files(a.profile, a.basedir, a.game); own != game)
     dirs.insert(dirs.end(), {own, own / "demos"});
@@ -210,7 +217,7 @@ std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a) {
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(dir, ec)) {
       const std::string ext = e.path().extension().string();
-      for (std::string_view known : profiles::kQ1Demos)
+      for (std::string_view known : played.demo_extensions)
         if (ext == known) out.push_back(e.path());
     }
   }
@@ -333,6 +340,9 @@ struct Registered {
   shooters_edge::view::ViewSettings view;
   shooters_edge::menu::GameMenu menu;
   ge::capture::ScreenshotSettings shots;
+  ge::replay::LibrarySettings demos;  // what DEMOS keeps, as `demos find` reads it
+  ge::replay::NetRecordings demo_sites;
+  std::string demo_names;
 };
 
 void add_cvars(ge::console::Console& con) {
@@ -345,6 +355,7 @@ void add_cvars(ge::console::Console& con) {
   shooters_edge::hud::add_cvars(con, r->hud);
   r->menu.add_cvars(con);
   ge::capture::add_screenshot_cvars(con.cvars(), r->shots);
+  cl::add_demo_settings(con, r->demos, r->demo_sites, r->demo_names);
   con.keep(r);
 }
 
@@ -428,6 +439,14 @@ const net::NetModule* served(const gc::Ctx& ctx) {
 }
 
 bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
+  // A game named to play on a server (`servers find --game=quake3`): without its files it cannot.
+  if (const auto* named = link_content(ctx); named != nullptr &&
+                                             base_game(ctx).dir(named->id).empty() &&
+                                             taken_copy(ctx, *named).empty()) {
+    error = std::string(named->what) + " is not added: none of its files are known here; next: " +
+            "secli import <its folder or disc image>";
+    return false;
+  }
   const cl::Args a = folders(ctx);
   // Shooter's Edge's own folder is the game's to make: on a machine where the window never ran,
   // the CLI makes it as the window's first start would, so `where`, the settings and hosting the
@@ -495,12 +514,46 @@ gc::Asks asks_of(const gc::Ctx& ctx) {
   return out;
 }
 
+// What the game's page in the window knows beyond that: the same filters, words and needs
+// (net/game_browse.hpp), and the maps the player has.
+void browser_game(const gc::Ctx& ctx, ge::serverlist::BrowserGame& game) {
+  const net::NetModule* m = served(ctx);
+  if (m == nullptr) return;
+  // Read when a server first asks for one: most ask for nothing.
+  const auto player = std::make_shared<std::optional<gc::Player>>();
+  auto own = std::make_shared<gc::Ctx>(ctx);
+  net::browse_game(game, m->id, [player, own](std::string_view name) {
+    if (!*player) gc::load_player(*own, player->emplace(), true, false);
+    const ge::console::Cvar* v = (*player)->console->cvars().find(name);
+    return v == nullptr ? std::string() : v->value;
+  });
+  if (!ctx.located) return;
+  const cl::Args a = folders(ctx);
+  const auto& profile = profiles::game_or_home(base_game(ctx).game);
+  const auto files = std::make_shared<std::optional<cl::SearchPath>>();
+  game.has_map = [files, &profile, basedir = a.basedir, folder = a.game](const std::string& map) {
+    if (!*files) {
+      std::string why;
+      if (!cl::open_game_dir(basedir, folder, files->emplace(), why, profiles::content_of(profile),
+                             true))
+        **files = {};
+    }
+    // Files that do not open say nothing of a map; the window says what is wrong with them.
+    return (*files)->folder.empty() || cl::holds_map(**files, profile, map);
+  };
+}
+
 // Which game `sesv` serves; its folder is the CLI's `--root`.
 void dedicated_words(const gc::Ctx& ctx, std::vector<std::string>& w) {
   // `--game=<folder>`: the mod (or mission pack) the server runs over its base game.
   if (const std::string mod = ctx.flag("game"); !mod.empty()) w.push_back("--mod=" + mod);
   if (const net::NetModule* m = served(ctx); m != nullptr)
     w.insert(w.end(), {"+set", std::string(cl::kBaseGame), std::string(m->id)});
+}
+
+// The password the player was given, sent to this one server and kept nowhere.
+void add_password(const gc::Ctx& ctx, std::vector<std::string>& w) {
+  if (!ctx.flag("password").empty()) w.insert(w.end(), {"+set", "password", ctx.flag("password")});
 }
 
 // The window's settings report (client/window/settings_report.hpp).
@@ -522,6 +575,7 @@ void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std:
   // A listed game joined through its rendezvous (`--reach`, cl_reach's "<reach>@<address>").
   if (ctx.has("rendezvous")) w.insert(w.end(), {"+set", "sb_rendezvous", ctx.flag("rendezvous")});
   if (ctx.has("reach")) w.insert(w.end(), {"+set", "cl_reach", ctx.flag("reach") + "@" + address});
+  add_password(ctx, w);
   w.insert(w.end(), {"+connect", address});
 }
 
@@ -529,6 +583,7 @@ void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std:
 // stays as it is.
 void spectate_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
   add_game_words(ctx, w);
+  add_password(ctx, w);
   w.insert(w.end(), {"+observe", address});
 }
 
@@ -675,6 +730,7 @@ gc::Spec make() {
   s.server = "sesv";
   s.prefs_app = "shooters_edge";
   s.asks_of = asks_of;
+  s.browser_game = browser_game;
   s.masters.shipped = net::shipped_masters();
   s.data_folder = data_folder;
   s.server_game_of = server_game_of;
@@ -732,8 +788,7 @@ gc::Spec make() {
   for (const gc::CommandFlags& f : files_command_flags()) s.command_flags.push_back(f);
   s.commands.push_back({"demos", "", "the recordings in the game folder: name, size, file",
                         "demos --json", "shooters_edge", cmd_demos});
-  s.commands.push_back({"demos play", "<name>", "watch a recording in the window",
-                        "demos play final", "shooters_edge", cmd_demos_play});
+  add_demo_finder(s);
   s.commands.push_back(
       {"demos pack", "<name>",
        "a recording packed as a replay file (.ged) beside it, checked to come back",
@@ -839,7 +894,9 @@ gc::Spec make() {
       "game's servers and the classic ones already on the internet alike; a classic server's "
       "address is usually `host:27500`. The player's name is the setting `name`, the colours "
       "`topcolor` and `bottomcolor`; `cl_speedjump 1` asks a server for the easy jump. "
-      "`demos` lists recordings and `demos play <name>` watches one; `demos pack <name>` writes "
+      "`demos find 9 vs dr` searches the player's demos and his sources on the net and `demos play "
+      "1` fetches and watches the first; `demos` lists the game folder's; `demos pack <name>` "
+      "writes "
       "the replay file (.ged), about half the size of a packed recording; `demos convert <name> "
       "<file>` "
       "writes it in another format (`demo1.dem` to `demo1.mvd`). `demos merge <series> "

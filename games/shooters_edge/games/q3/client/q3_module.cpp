@@ -11,6 +11,7 @@
 #include <span>
 #include <string_view>
 
+#include "replay/recording_site.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
@@ -37,6 +38,13 @@
 namespace shooters_edge::client {
 
 namespace {
+
+void demo_sites(ge::replay::SiteReading& out) {
+  out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Quake_3",
+                       "Quake III Arena matches Challenge-TV kept, at archive.org"});
+  out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Promode",
+                       "matches of its ProMode mod Challenge-TV kept, at archive.org"});
+}
 
 bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
   if (!is_q3_demo(bytes)) return false;
@@ -110,6 +118,7 @@ const ClientModule q3_client_module{
     .metadata_words = &q3_metadata_words,
     .demo_trim = &q3_trim,
     .demo_power = &q3_demo_power,
+    .demo_sites = &demo_sites,
     .sample_recording = &q3_sample_recording,
     .demo_follow = &Q3DemoEyes::follow,
     .live_eye = &Q3DemoEyes::live_eye,
