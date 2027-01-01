@@ -15,6 +15,7 @@
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "movie/deaths.hpp"
+#include "movie/flights.hpp"
 #include "movie/moment.hpp"
 
 namespace ge::movie {
@@ -22,7 +23,6 @@ namespace {
 
 constexpr double kStep = 8;          // between two points of a way, units
 constexpr double kCorner = 28;       // how early a corner is cut, units
-constexpr double kStart = 0.35;      // the longest start and stop of a move, s
 constexpr double kLensMove = 2;      // a camera's move without a time, s
 constexpr double kFade = 1;          // a fade without a time, s
 constexpr double kTitleFade = 0.35;  // a title's coming and going without times, s
@@ -70,6 +70,7 @@ struct Maker {
   // Where a line begins: `t`, or its own time in the scene or in the recording.
   double begins(const Direction& d, double t) {
     if (d.at >= 0) return scene_s + d.at;
+    if (!d.lands.empty()) return lands(d, t);
     if (d.on < 0 || !stretch) return t;
     if (d.on < stretch->start) {
       warn(d.line, "the recording is past that moment when the scene begins");
@@ -77,7 +78,25 @@ struct Maker {
     }
     return stretch->film(d.on);
   }
-  static bool placed(const Direction& d) { return d.at >= 0 || d.on >= 0; }
+  static bool placed(const Direction& d) { return d.at >= 0 || d.on >= 0 || !d.lands.empty(); }
+
+  // When something shot is there, or so long before or after by the clock it flies by: what the
+  // film then slows does not move it.
+  double lands(const Direction& d, double t) {
+    const Flight& f = plan.actors[size_t(script().actor(d.lands))].flight;
+    if (f.way.empty()) {
+      warn(d.line, "\"" + d.lands + "\" is not shot by then: write this under the line that does");
+      return t;
+    }
+    if (f.stretch < 0) return std::max(0.0, plan.after(f.from_s, f.seconds + d.after));
+    const Stretch& s = plan.stretches[size_t(f.stretch)];
+    const double at = f.start + f.seconds + d.after;
+    if (&s != stretch || at < s.start) {
+      warn(d.line, "\"" + d.lands + "\" is not there in this scene's piece of the recording");
+      return t;
+    }
+    return s.film(at);
+  }
 
   // The staged world's, as the lines have said it so far; `make_plan` goes through them again with
   // it, since what is slowed takes longer.
@@ -100,7 +119,8 @@ struct Maker {
     if (p.name.empty()) return engine(p.at);
     if (const MarkLine* m = script().mark(p.name)) return engine(m->at);
     if (const int a = script().actor(p.name);
-        a >= 0 && (plan.actors[size_t(a)].player || !plan.actors[size_t(a)].moves.empty()))
+        a >= 0 && (plan.actors[size_t(a)].player || plan.actors[size_t(a)].flies ||
+                   !plan.actors[size_t(a)].moves.empty()))
       return actor_place(plan, a, t);
     if (const int c = script().camera(p.name); c >= 0) return plan.cameras[size_t(c)].eye;
     return {};
@@ -120,11 +140,12 @@ struct Maker {
     }
     return out;
   }
+  // A person's height, were a giant in the film too.
   double mark_height() const {
     double most = 0;
     for (const ActorTrack& a : plan.actors)
       if (a.figure) most = std::max(most, a.figure->eyes);
-    return most;
+    return std::min(most, 1.7 / plan.stage.unit_m);
   }
   Gaze gaze(const Facing& f, double t) const {
     Gaze g;
@@ -232,6 +253,8 @@ struct Maker {
       case Verb::effect:
       case Verb::trigger:
         return happens(d, t);
+      case Verb::shot:
+        return found(d, t);
       default:
         break;
     }
@@ -316,6 +339,57 @@ struct Maker {
     return v;
   }
 
+  // The way of what an effect sends off: straight, thrown, through marks, or after someone.
+  Flight flight(const Direction& d, const Vec3& from, double t, double usual, double lasts) {
+    const Vec3 to = middle(d.places[1], t);
+    std::vector<Vec3> points{from};
+    for (const Place& p : d.via) points.push_back(middle(p, t));
+    double speed = d.speed > 0 ? d.speed : d.seconds >= 0 ? 0 : usual;
+    if (speed <= 0) {  // as long as it was said to take
+      std::vector<Vec3> all = points;
+      all.push_back(to);
+      speed = std::max(1.0, bent(all, 1).seconds / std::max(0.01, lasts));
+    }
+    Flight f;
+    if (d.high >= 0) {
+      if (d.homing || points.size() > 1)
+        warn(d.line, "what is thrown `high` falls as it must: no via, no homing");
+      Move m;
+      m.way = {from, to}, m.at = {0, plan_length(from, to)};
+      m.on = Move::On::air;
+      thrown(m, d);
+      f = tossed(m);
+    } else if (d.homing) {
+      if (script().actor(d.places[1].name) < 0)
+        warn(d.line, "homing is for someone who moves, and a mark stands still");
+      f = homing(points, speed,
+                 [&](double flew) { return middle(d.places[1], plan.after(t, flew)); });
+    } else {
+      points.push_back(to);
+      f = bent(points, speed);
+    }
+    f.from_s = t;
+    return f;
+  }
+
+  // One shot in the recording this scene plays.
+  double found(const Direction& d, double t) {
+    ActorTrack& a = plan.actors[size_t(script().actor(d.as))];
+    const Footage& f = plan.footage[size_t(stretch->footage)];
+    const int by =
+        d.places.empty()
+            ? -1
+            : plan.actors[size_t(script().actor(d.places[0].name))].in[size_t(stretch->footage)];
+    std::string wrong;
+    if (!shot_in(f, d.text, by, d.amount >= 0 ? d.amount : stretch->at(t), a.flight, wrong)) {
+      warn(d.line, "\"" + d.as + "\" was not found: " + wrong);
+      return t;
+    }
+    a.flight.stretch = int(stretch - plan.stretches.data());
+    a.flight.from_s = stretch->film(std::max(a.flight.start, stretch->start));
+    return t;
+  }
+
   double happens(const Direction& d, double t) {
     Happening h;
     h.from_s = h.to_s = t;
@@ -336,10 +410,10 @@ struct Maker {
       h.flies = d.places.size() > 1;
       double lasts = d.seconds >= 0 ? d.seconds : e->seconds;
       if (h.flies) {
-        h.to = middle(d.places[1], t);
-        const double speed = d.speed > 0 ? d.speed : e->speed;
-        if (d.seconds < 0 && speed > 0)
-          lasts = core::hypot3(h.to.x - h.from.x, h.to.y - h.from.y, h.to.z - h.from.z) / speed;
+        h.flight = flight(d, h.from, t, e->speed, lasts);
+        h.to = h.flight.way.back();
+        lasts = h.flight.seconds;
+        if (!d.as.empty()) plan.actors[size_t(script().actor(d.as))].flight = h.flight;
       }
       h.to_s = plan.after(t, lasts);
     }
@@ -356,7 +430,7 @@ struct Maker {
     m.amount = d.amount;
     m.ease = d.ease;
     m.aim = aim(d.places);
-    m.behind = d.behind, m.up = d.up, m.side = d.side;
+    m.behind = d.behind, m.up = d.up, m.side = d.side, m.lively = d.lively;
     switch (d.verb) {
       case Verb::pan:
       case Verb::tilt:
@@ -481,6 +555,12 @@ struct Maker {
         if (d.facing.kind == Facing::Kind::toward) {
           const Vec3 is = actor_place(plan, index_of(a), t), to = where(d.facing.toward, t);
           yaw = core::libm::atan2(to.x - is.x, to.z - is.z);
+          const int shot = script().actor(d.facing.toward.name);
+          if (shot >= 0 && plan.actors[size_t(shot)].flies) {  // the way it came
+            const Flight& f = plan.actors[size_t(shot)].flight;
+            const Vec3 dir = f.heading(flown(plan, f, t));
+            yaw = core::libm::atan2(-dir.x, -dir.z);
+          }
         } else {
           yaw = thrown_somewhere ? yaw_of(stage().axes, d.facing.degrees)
                                  : actor_yaw(plan, index_of(a), t);
@@ -590,10 +670,11 @@ struct Maker {
                                          : kWalk;
     // The start and the stop take what a move at one speed would not.
     const double least = m.length / speed;
-    m.seconds = d.seconds >= 0 ? d.seconds
-                               : least + std::min(kStart, least) * (m.ease == Ease::even     ? 0
-                                                                    : m.ease == Ease::sudden ? 0.5
-                                                                                             : 1);
+    m.seconds = d.seconds >= 0
+                    ? d.seconds
+                    : least + std::min(kMoveStart, least) * (m.ease == Ease::even     ? 0
+                                                             : m.ease == Ease::sudden ? 0.5
+                                                                                      : 1);
     if (air) thrown(m, d);
     m.to_s = plan.after(t, m.seconds);
     const int index = static_cast<int>(a.moves.size());
@@ -650,27 +731,7 @@ struct Maker {
 
   // Long words cut into lines that fit, each up for its share.
   void words(const std::string& who, const std::string& text, double from, double to) {
-    std::vector<std::string> parts;
-    std::string rest = text;
-    while (rest.size() > kSubtitleLetters) {
-      // The last sentence's end that fits, else the last comma, else the last space.
-      size_t cut = std::string::npos;
-      for (const std::string_view ends : {".!?", ",;:", " "}) {
-        for (size_t i = kSubtitleLetters; i > kSubtitleLetters / 3; i--) {
-          const size_t before = i - 1;
-          if (ends.find(rest[before]) != ends.npos && (rest[i] == ' ' || rest[before] == ' ')) {
-            cut = i;
-            break;
-          }
-        }
-        if (cut != std::string::npos) break;
-      }
-      if (cut == std::string::npos) cut = kSubtitleLetters;
-      parts.push_back(rest.substr(0, cut));
-      rest.erase(0, cut);
-      rest.erase(0, std::min(rest.find_first_not_of(' '), rest.size()));
-    }
-    if (!rest.empty()) parts.push_back(rest);
+    std::vector<std::string> parts = subtitle_lines(text);
     double total = 0, t = from;
     for (const std::string& p : parts) total += double(p.size());
     for (std::string& p : parts) {
@@ -793,8 +854,13 @@ struct Maker {
       a.line = line.line;
       a.prop = line.prop;
       a.who = &line;
+      a.flies = line.flies;
       if (!line.player.empty()) {
         play_part(a, line);
+        continue;
+      }
+      if (a.flies) {
+        plan.actors.push_back(std::move(a));
         continue;
       }
       if (!line.figure.empty()) {
@@ -817,7 +883,7 @@ struct Maker {
     }
     // Places first, since a facing and a camera may name any of them.
     for (size_t i = 0; i < plan.actors.size(); i++)
-      if (!plan.actors[i].player)
+      if (!plan.actors[i].player && !plan.actors[i].flies)
         put(plan.actors[i], script().actors[i].at, script().actors[i].facing, 0);
     for (CameraTrack& c : plan.cameras) {
       if (c.line->at.given) c.eye = where(c.line->at, 0);
@@ -831,29 +897,6 @@ struct Maker {
       c.yaw = yaw_of(stage().axes, c.line->facing.degrees);
       if (c.follows >= 0 && !c.aim.any()) c.aim.at.push_back({c.follows, -1, {}});
       c.focus = aim(c.line->focus_on);
-    }
-  }
-
-  void find_leaps(ActorTrack& a) const {
-    if (!a.player) {
-      constexpr double kElsewhere = 24;
-      for (size_t i = 1; i < a.moves.size(); i++) {
-        const Move &m = a.moves[i], &before = a.moves[i - 1];
-        const Vec3 from = moved(before, plan.since(before.from_s, m.from_s));
-        const Vec3& to = m.way[0];
-        if (core::hypot3(to.x - from.x, to.y - from.y, to.z - from.z) > kElsewhere)
-          a.leaps.push_back({m.from_s, false});
-      }
-      return;
-    }
-    for (const Stretch& s : plan.stretches) {
-      const int who = a.in[size_t(s.footage)];
-      if (who < 0) continue;
-      const std::vector<Taken>& f = plan.footage[size_t(s.footage)].players[size_t(who)].frames;
-      const double end = s.at(s.to_s);
-      for (size_t i = 1; i < f.size(); i++)
-        if (f[i].at_s > s.start && f[i].at_s < end && leapt(f[i - 1], f[i]))
-          a.leaps.push_back({s.film(f[i].at_s), !f[i - 1].there});
     }
   }
 
@@ -883,7 +926,7 @@ struct Maker {
     by_time(plan.happenings);
     for (ActorTrack& a : plan.actors)
       by_time(a.body), by_time(a.head), by_time(a.clips), by_time(a.held), by_time(a.seen),
-          by_time(a.speech), find_leaps(a);
+          by_time(a.speech), find_leaps(plan, a);
     if (plan.shots.empty() || plan.shots[0].from_s > 0) {
       const bool camera = !plan.cameras.empty(), someone = !plan.actors.empty();
       if (!camera && !someone)
@@ -915,60 +958,6 @@ void empty(Plan& plan) {
 }
 
 }  // namespace
-
-const Death* ActorTrack::dead(double t) const {
-  for (const Death& d : deaths)
-    if (t >= d.from_s && t < d.to_s) return &d;
-  return nullptr;
-}
-
-const Page* Plan::page(double t) const {
-  for (const Page& p : pages)
-    if (t >= p.from_s && t < p.to_s) return &p;
-  return nullptr;
-}
-
-const Stretch* Plan::stretch(double t) const {
-  for (const Stretch& s : stretches)
-    if (t >= s.from_s && t < s.to_s) return &s;
-  return nullptr;
-}
-
-double reading_time(std::string_view text) {
-  return std::max(1.2, 0.5 + static_cast<double>(text.size()) / 16);
-}
-
-double travelled(double length, double seconds, double t, Ease ease) {
-  if (t >= seconds) return length;
-  if (t <= 0) return 0;
-  if (ease == Ease::even) return length * t / seconds;
-  const double ramp = std::min(kStart, seconds / 2);
-  const bool slow = ease == Ease::gentle;
-  const double top = length / (seconds - (slow ? ramp : ramp / 2));
-  if (slow && t < ramp) return top * t * t / ramp / 2;
-  if (t > seconds - ramp) {
-    const double left = seconds - t;
-    return length - top * left * left / ramp / 2;
-  }
-  return top * (slow ? t - ramp / 2 : t);
-}
-
-Vec3 moved(const Move& m, double t) {
-  if (m.on != Move::On::air)
-    return along(m.way, m.at, travelled(m.at.back(), m.seconds, t, m.ease));
-  const double w = m.seconds > 0 ? core::clamp(t / m.seconds, 0, 1) : 1;
-  Vec3 at = mix(m.way.front(), m.way.back(), w);
-  at.y += m.arc * w * (1 - w);
-  return at;
-}
-
-Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s) {
-  if (way.size() < 2 || s <= 0) return way.front();
-  if (s >= at.back()) return way.back();
-  const size_t i = size_t(std::ranges::upper_bound(at, s) - at.begin());
-  const double gap = at[i] - at[i - 1];
-  return mix(way[i - 1], way[i], gap > 0 ? (s - at[i - 1]) / gap : 1);
-}
 
 bool make_plan(Script script, Stage stage, Plan& plan, std::vector<Problem>& problems) {
   plan.script = std::move(script);

@@ -48,6 +48,10 @@
 #include "net/shared_servers.hpp"
 #include "server/server.hpp"
 
+namespace ge::hub {
+struct HubSpec;
+}
+
 namespace ge::console {
 struct Ruleset;
 }
@@ -90,6 +94,7 @@ struct Places {
   // The file the running window holds its mark on (core/running_mark.hpp), so a config it writes
   // as it quits is not changed under it ("": not known).
   std::string running;
+  std::string hub_cfg;  // the hub's hub.cfg ("": where a hub started in this folder looks)
   std::vector<std::string> masters;  // masters the install names, beside the player's sb_masters
   std::vector<Place> more;           // the game's own folders and files beyond these (`path`)
 };
@@ -127,6 +132,16 @@ struct Flag {
 // own in `Spec::command_flags`).
 struct CommandFlags {
   const char* command;
+  std::vector<Flag> flags;
+};
+
+// Whose settings a command is about (`--side`, sides.hpp).
+enum class Side : uint8_t { client, server, tv, proxy, hub, forward, all };
+
+// A program of the game that keeps no config file: its settings are words on its command line, each
+// a flag here, found by `settings search` and listed by `settings list` with `--side`.
+struct SideProgram {
+  Side side = Side::tv;
   std::vector<Flag> flags;
 };
 
@@ -185,6 +200,9 @@ struct Spec {
   // The same for a CLI that serves several games: the one `ctx` names, in place of `server_game`;
   // may be null.
   const server::ServerGame* (*server_game_of)(const Ctx& ctx) = nullptr;
+  // The game's hub (`--side=hub`: its hub.cfg); null: it has none.
+  const hub::HubSpec* hub = nullptr;
+  std::vector<SideProgram> programs;  // the TV, the proxy, the forwarder
   // How servers of the game `ctx` names are asked, for a CLI that serves several games: in place of
   // `query`, `routes`, `rcon`, `read_rcon` and the ports above; may be null.
   Asks (*asks_of)(const Ctx& ctx) = nullptr;
@@ -260,6 +278,9 @@ struct Spec {
   // `controls cut` and `controls find`, which are offered when `offers` lists "demo-controls".
   std::vector<input::ControlsDemoReader> controls_readers;
   std::string notes;  // the game's paragraph in `skill`
+  // The game's own topics of the player's agent skill, beside the engine's (skills.cpp): each a
+  // whole markdown file with its front matter, from ge_embed_topics (cmake/EmbedTopics.cmake).
+  std::vector<std::string> topics;
 };
 
 // A command's call.
@@ -272,6 +293,8 @@ struct Ctx {
   bool json = false;
   std::string self_dir;  // the folder of the running CLI: the game's programs are looked for there
   std::string out;       // what the command prints
+  std::string picked;    // `--game`'s word for one of the games, or "all" (sides.hpp)
+  Side side = Side::client;  // `--side`
   Places places;
   bool located = false;
   std::string locate_error;
@@ -314,6 +337,10 @@ std::string help_text(const Spec& spec, std::string_view command = {});
 std::string catalog_json(const Spec& spec);
 // A SKILL.md for an agent driving the game through its CLI.
 std::string skill_text(const Spec& spec);
+// What is wrong with the topics of the skill `install-skills` writes (one missing from the index or
+// never named, no front matter, words only the source tree has); empty when it may ship. A game
+// with topics of its own holds its Spec to this in a test.
+std::vector<std::string> skill_faults(const Spec& spec);
 
 // The platform's per-user folder for `org`/`app`, ending in a separator, as the window's
 // platform layer names it: `~/Library/Application Support/<org>/<app>/` on macOS,

@@ -17,7 +17,13 @@
 // asked for (48 kHz for voice chat, net/voice.hpp), converted by the platform from whatever the
 // device runs at. The game thread reads what has been captured since its last read
 // (`read_audio_in`), a frame or a tick at a time; nothing is pulled on another thread. A device the
-// player has not allowed (a phone's or a desktop's microphone permission) does not open.
+// player has not allowed (a phone's or a desktop's microphone permission) does not open, or opens
+// and gives silence. The player's own choice of one, and the microphone as a game uses it, is
+// platform/microphone.hpp.
+//
+// WHAT WAS PLAYED, kept for who listens (`listen_played`, `read_audio_played`): the mix as the
+// device took it, as one channel, for the echo canceller (audio/echo.hpp) to take out of the
+// microphone. Off, it costs a flag's read.
 //
 // HEADLESS: SDL's `dummy` driver (SDL_AUDIO_DRIVER=dummy) consumes the stream at the device's
 // rate with no hardware, so a test runs the real device path in a container.
@@ -27,6 +33,7 @@
 // ge:keywords platform audio device output stream playback callback pull sdl dummy-driver
 // ge:keywords audio-thread open_audio pause_audio resume_audio audio_available frames-pulled
 // ge:keywords audio_devices move_audio output-device sound-device playback-device
+// ge:keywords listen_played read_audio_played played-sound loopback-tap audio_in_devices
 // ge:keywords microphone recording capture audio-in open_audio_in read_audio_in voice-chat
 // ge:skill platform audio
 // ge:test tests/platform_audio_test.cpp
@@ -67,6 +74,8 @@ class AudioOut {
   friend bool move_audio(AudioOut& out, const std::string& name);
   friend void pause_audio(AudioOut& out);
   friend void resume_audio(AudioOut& out);
+  friend void listen_played(AudioOut& out, bool on);
+  friend int read_audio_played(AudioOut& out, float* mono, int max);
   std::unique_ptr<Impl> impl_;
 };
 
@@ -88,6 +97,11 @@ bool move_audio(AudioOut& out, const std::string& name);
 void pause_audio(AudioOut& out);
 void resume_audio(AudioOut& out);
 
+// Keep what is played from now on (up to a second of it), or stop.
+void listen_played(AudioOut& out, bool on);
+// Up to `max` frames played since the last read, oldest first, both channels' mean: how many.
+int read_audio_played(AudioOut& out, float* mono, int max);
+
 class AudioIn {
  public:
   ~AudioIn();
@@ -102,15 +116,18 @@ class AudioIn {
 
  private:
   explicit AudioIn(std::unique_ptr<Impl> impl);
-  friend std::unique_ptr<AudioIn> open_audio_in(int rate);
+  friend std::unique_ptr<AudioIn> open_audio_in(int rate, const std::string& name);
   friend int read_audio_in(AudioIn& in, float* mono, int max);
   std::unique_ptr<Impl> impl_;
   uint64_t read_ = 0;
 };
 
-// Open the default microphone, mono at `rate`, and start capturing. Returns nullptr after an
-// agent-actionable error line when it cannot (no device, no driver, permission refused).
-std::unique_ptr<AudioIn> open_audio_in(int rate = 48000);
+// The recording devices' names, as the system lists them (none when there is no driver).
+std::vector<std::string> audio_in_devices();
+// Open the microphone called `name` ("" the system's default, followed when the player changes
+// it), mono at `rate`, and start capturing. Returns nullptr after an agent-actionable error line
+// when it cannot (no device of that name, no driver, permission refused).
+std::unique_ptr<AudioIn> open_audio_in(int rate = 48000, const std::string& name = {});
 // Up to `max` mono frames captured since the last read, into `mono`: how many.
 int read_audio_in(AudioIn& in, float* mono, int max);
 

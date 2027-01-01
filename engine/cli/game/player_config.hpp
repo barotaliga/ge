@@ -5,10 +5,15 @@
 // WRITING (`write_config`) never loses anything: the file as it was is kept as a BACKUP first
 // (`<state>/config-backups/`, `config backups` and `config restore`), and a config the game writes
 // itself as it quits is refused while the game runs (`Places::running`, core/running_mark.hpp),
-// since the game would write over the change.
+// since the game would write over the change. A server's or a hub's config may hold passwords, so a
+// new one, or one given a password, is its owner's alone to read; every backup is.
+//
+// PASSWORDS are never printed (`secret_name`, `shown`): an answer ends up in an agent's talk. It
+// says that one is set, and the file holds it.
 //
 // ge:summary The player's configs for the game CLI: read, found by name, written with a backup
 // ge:keywords gamecli player-config load_player write_config config-backup backups restore
+// ge:keywords password secret_name shown hidden-password
 // ge:keywords game-is-running find_config config_to_write named-config
 // ge:skill agent-interface console
 // ge:test tests/gamecli_config_test.cpp tests/gamecli_settings_test.cpp
@@ -17,6 +22,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "cli/game/gamecli.hpp"
@@ -27,8 +33,10 @@ namespace ge::gamecli {
 
 bool read_text(const std::filesystem::path& p, std::string& out);
 
-// The player's settings as the game would read them: the catalog's cvars, then the configs.
+// The player's settings as the game would read them: the catalog's cvars, then the configs. With
+// `--side` a server's or the hub's, in the same shape (sides.hpp).
 struct Player {
+  std::shared_ptr<void> held;  // what the console's settings are bound to (sides.hpp)
   std::unique_ptr<console::Console> console = std::make_unique<console::Console>(false);
   std::vector<console::CatalogEntry> catalog;
   bool have_catalog = false;
@@ -47,6 +55,12 @@ struct Player {
 
 // `catalog`: the game is started hidden once to write its catalog when there is none yet.
 bool load_player(Ctx& ctx, Player& p, bool run_config = true, bool catalog = true);
+
+// Whether `name` holds a password or another secret, and a value of it as an answer shows it.
+bool secret_name(std::string_view name);
+std::string shown(std::string_view name, const std::string& value);
+// A config's text with its passwords hidden.
+std::string shown_text(const console::Console& c, std::string_view text);
 
 // What an answer says when the game has written no catalog yet, so nothing can be checked.
 std::string no_catalog_note(const Ctx& ctx);
@@ -67,9 +81,9 @@ bool game_runs(const Ctx& ctx);
 
 // `text` written to `file` (WRITING above): 0, or the exit code of a refusal already made.
 // `instead`: what the player can do in the running game ("" nothing). `backup`: the backup's id,
-// "" when there was no file before.
+// "" when there was no file before. `secret`: the change is a password.
 int write_config(Ctx& ctx, const std::filesystem::path& file, const std::string& text,
-                 const std::string& instead, std::string& backup);
+                 const std::string& instead, std::string& backup, bool secret = false);
 // Refused because the game runs and keeps `file`, the answer made; 0 when it may be written.
 int refuse_while_running(Ctx& ctx, const std::filesystem::path& file, const std::string& instead);
 

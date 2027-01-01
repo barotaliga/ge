@@ -168,6 +168,7 @@ class MovieDeck {
   double at_ = 0, speed_ = 1, since_look_ = 0;
   Look sheet_look_;
   Phase phase_ = Phase::off;
+  console::Args still_asked_;  // waits for the film to be up
   bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, map_asked_ = false,
        has_asked_ = false, once_ = false;
   bool starting_ = false, close_after_ = false, paused_ = false;

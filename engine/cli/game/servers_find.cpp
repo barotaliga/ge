@@ -231,9 +231,10 @@ std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view s
     return turned && ieq(sort, "ping") ? far(eb.ping_ms) < far(ea.ping_ms)
                                        : far(ea.ping_ms) < far(eb.ping_ms);
   };
-  // Other columns keep each game's own order, one game after the other.
+  // Other columns keep each game's own order, one game after the other. By players is sorted for
+  // one game too: a page's own "busy first" goes by ping among the servers with room.
   for (const char* by : {"", "ping", "players", "name", "map", "mode"})
-    if (all.size() > 1 && ieq(sort, by)) {
+    if ((all.size() > 1 || ieq(by, "players")) && ieq(sort, by)) {
       std::stable_sort(out.begin(), out.end(), before);
       break;
     }

@@ -23,6 +23,7 @@
 #include "vfs/search.hpp"
 #include "vfs/unpack.hpp"
 #include "web/file_list.hpp"
+#include "web/file_pak.hpp"
 
 using namespace ge::hub;
 namespace gr = ge::replay;
@@ -252,6 +253,24 @@ TEST(a_packs_files_are_kept_by_hash_and_listed_and_a_map_is_asked_for_by_name) {
   CHECK(tower);
   CHECK(content_answer(ge::web::file_url(std::string(64, 'e')), f.site, a) && a.code == 404);
   CHECK(content_answer("/content/f/../archive.tsv", f.site, a) && a.code == 404);
+
+  // All of them at once, as a page asks for what its browser lacks (web/file_pak.hpp).
+  std::vector<size_t> all;
+  for (size_t i = 0; i < listed.files.size(); i++) all.push_back(i);
+  const auto asks = ge::web::pak_asks(listed.files, all);
+  CHECK(asks.size() == 1 && content_pak_answer(asks[0].url, f.site, a) && a.code == 200);
+  CHECK(a.locks == asks[0].shas && a.max_age_s == 365 * 24 * 3600);
+  std::vector<std::span<const uint8_t>> sent;
+  const std::vector<uint8_t> pak(a.body.begin(), a.body.end());
+  CHECK_MSG(ge::web::split_pak(pak, asks[0].shas, sent, error), error);
+  for (size_t i = 0; i < sent.size(); i++) {
+    Answer one;
+    CHECK(content_answer(ge::web::file_url(listed.files[i].sha), f.site, one));
+    CHECK(one.body == std::string(sent[i].begin(), sent[i].end()));
+  }
+  CHECK(content_pak_answer(ge::web::pak_url({pack.sha}), f.site, a) && a.code == 404);
+  CHECK(content_pak_answer("/content/pak?f=../archive.tsv", f.site, a) && a.code == 400);
+  CHECK(!content_pak_answer("/content/f/x", f.site, a));
 
   // A map's list by its name: none without the game's words, made the first time with them.
   CHECK(content_answer(ge::web::map_list_url("yard"), f.site, a) && a.code == 404);

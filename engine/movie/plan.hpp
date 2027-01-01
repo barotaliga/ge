@@ -112,6 +112,20 @@ struct Death {
   Vec3 vel{0, 0, 0};   // that, and what it went at before
 };
 
+// The way of something shot (flights.hpp), by the world's seconds since it left.
+struct Flight {
+  std::vector<Vec3> way;
+  std::vector<double> when;  // it is at each
+  double seconds = 0;
+  double from_s = 0;  // the film's time it leaves at, or
+  int stretch = -1;   // it is one in a recording, off at `start` of that
+  double start = 0;
+  Vec3 at(double s) const;       // at an end before and after it
+  Vec3 heading(double s) const;  // the way its nose points, one long
+  Vec3 vel(double s) const;      // units a second; none before and after
+  double length() const;
+};
+
 struct ActorTrack {
   std::string name;
   int line = 0;
@@ -120,6 +134,9 @@ struct ActorTrack {
   const Figure* figure = nullptr;  // none: a model of its own, which only stands
   // Someone in the recordings: who, in each of them (-1: not in it). It has no tracks.
   bool player = false;
+  // Something shot, by the name the film gave it: cameras follow it as anyone; the game draws it.
+  bool flies = false;
+  Flight flight;  // no way: not shot yet
   std::vector<int> in;
   std::vector<Move> moves;  // the first puts it at its place, at 0
   std::vector<Gaze> body, head;
@@ -141,6 +158,7 @@ struct LensMove {
   double amount = 0;
   Aim aim;
   double behind = 0, up = 0, side = 0;  // `follow`: its actor is aim.at[0]
+  double lively = -1;                   // `follow`: the swing from then on; negative: as it was
   std::vector<Vec3> way;                // `go`
   std::vector<double> at;
   Ease ease = Ease::gentle;
@@ -217,6 +235,7 @@ struct Happening {
   int actor = -1;    // who fires
   Vec3 from{0, 0, 0}, to{0, 0, 0};  // the same but for one on its way, or aimed
   bool flies = false, aimed = false;
+  Flight flight;  // of one that flies: where it is, and was, at any age
   int line = 0;
 };
 
@@ -266,7 +285,12 @@ bool make_plan(Script script, Stage stage, Plan& plan, std::vector<Problem>& pro
 
 // How long a line of words stays up with no voice: a reader's time.
 double reading_time(std::string_view text);
+// Works out `ActorTrack::leaps` once everything else is laid.
+void find_leaps(const Plan& plan, ActorTrack& actor);
+// Words cut into what fits on a subtitle, at a sentence's end or a comma where there is one.
+std::vector<std::string> subtitle_lines(std::string text);
 
+inline constexpr double kMoveStart = 0.35;  // the longest start and stop of a move, s
 // Where along a move of `length` that takes `seconds` a body is `t` into it: a gentle start and
 // stop; `even`, one pace from its first moment to its last; `sudden`, only the stop is gentle.
 double travelled(double length, double seconds, double t, Ease ease = Ease::gentle);

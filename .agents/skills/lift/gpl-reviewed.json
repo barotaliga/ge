@@ -680,12 +680,6 @@
       "why": "numbers: a table of one painted sky's settings (colours, shares, headings) chosen by eye against pictures; four of its many small numbers also stand in an unrelated function, with no structure or name in common"
     },
     {
-      "file": "engine/overview/mesh_picture.cpp",
-      "name": "raster",
-      "level": "fail",
-      "why": "struct: 156 tokens of a long function whose shape is products of three numbers added up (a point along the view's right, up and toward axes) and rows of assignments; it projects and shades a mesh on the CPU, and the source it is set beside draws no mesh. An idiom of vector arithmetic"
-    },
-    {
       "file": "engine/render/water_shape.cpp",
       "name": "chop_waves",
       "level": "warn",

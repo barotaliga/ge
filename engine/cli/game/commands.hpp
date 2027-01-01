@@ -4,6 +4,7 @@
 // (the game's folders and files) and account.cpp (a player's account at a master's account
 // service), script.cpp (the console language's guide and live lists), toolkit.cpp (the toolkit's
 // groups, engine/cli/toolkit, which ge runs too).
+// service.cpp (programs kept running by the system, service_plan.hpp).
 // config.cpp and config_change.cpp (the player's configs looked at and changed).
 // skills.cpp (the skills a player's agent gets).
 // gamecli.cpp's table names them; nothing else calls them.
@@ -86,6 +87,28 @@ int cmd_host(Ctx& ctx);
 int cmd_host_list(Ctx& ctx);
 int cmd_host_stop(Ctx& ctx);
 int cmd_host_send(Ctx& ctx);
+// The folder the game's programs are in (`--bin`, else the CLI's own).
+std::string bin_dir(const Ctx& ctx);
+// The last `lines` lines of a log.
+std::string log_tail(const std::string& path, int lines);
+// A command line as one string to show, quoted where a word needs it.
+std::string shown_words(const std::vector<std::string>& argv);
+// Whether a server answers its status query on this machine's `port` within `wait_ms`.
+bool server_serves(const Ctx& ctx, int port, int wait_ms);
+
+// service.cpp: the game's programs run as services of the system.
+int cmd_service_add(Ctx& ctx);
+int cmd_service_list(Ctx& ctx);
+int cmd_service_show(Ctx& ctx);
+int cmd_service_start(Ctx& ctx);
+int cmd_service_stop(Ctx& ctx);
+int cmd_service_restart(Ctx& ctx);
+int cmd_service_remove(Ctx& ctx);
+int cmd_service_run(Ctx& ctx);
+// The hosted records of servers that are services given the process each runs as now (a reboot or
+// a restart gives it another one).
+void refresh_service_records(const Ctx& ctx);
+
 int cmd_join(Ctx& ctx);
 int cmd_link_open(Ctx& ctx);
 int cmd_link_register(Ctx& ctx);
