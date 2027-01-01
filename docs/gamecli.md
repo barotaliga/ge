@@ -18,7 +18,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 | Layer | Where | What it gives |
 | --- | --- | --- |
 | Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `servers find/filters/join`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
-| Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views) |
+| Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views); `bug find/report` (§ Reporting a bug) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache) and `upscale` (everything of a game upscaled into one folder or pack, for ezQuake or a friend); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
 | Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack`, `demos fetch-files` |
 
@@ -73,7 +73,8 @@ but the built programs. It is ONE skill with topics in it, so an agent loads onl
 | File | |
 | --- | --- |
 | `shooters-edge/SKILL.md` | the index: what the skill is for, each topic's file and when to read it, the rules that always hold, where the programs are |
-| `shooters-edge/topics/<name>.md` | one topic: films (`movie`), moves from a text file (`move-scripts`), settings, keys and configs (`player-config`: § The player's configs), every command of this CLI (`secli`), and the others as they land |
+| `shooters-edge/topics/<name>.md` | one topic: films (`movie`), moves from a text file (`move-scripts`), settings, keys and configs (`player-config`: § The player's configs), a bug
+reported (`bug-report`: § Reporting a bug), every command of this CLI (`secli`), and the others as they land |
 
 | Where | |
 | --- | --- |
@@ -109,6 +110,34 @@ description: "Use when ..."          its first sentence is when to read it: the 
 `gamecli::skill_faults(spec)` says what is wrong with them (one missing from the index, a part nothing names, no
 front matter, words of the source tree). `tests/gamecli_skills_test.cpp` holds the engine's to it; a game with
 topics of its own holds its `Spec` to it in a test.
+
+## Reporting a bug
+
+`secli bug report "<title>" --what="<what happened>"` (and `ge bug report`, the same row:
+`engine/cli/toolkit/bug.hpp`) makes an issue at github.com/barotaliga/ge out of a bug an agent met. `bug find
+<words>` lists the open ones.
+
+```sh
+secli bug find rocket lift
+secli bug report "Rockets pass through the lift" --what="..." --steps="..." --game=quake --log=listen-27500
+secli bug report ... --yes=3fa91c20                 # the same words, the code it was shown with
+```
+
+- **The player sends it**, through GitHub's `gh` signed in as them; our programs hold no key. Without `gh` the
+  answer is a link to GitHub's new-issue page filled in, and the report in a file.
+- **Shown first.** Nothing goes out without `--yes=<code>`, and the code is a hash of the very text, so a text
+  the command never printed cannot be sent.
+- **Public, so masked** (`bug_text.hpp`): home folders, addresses of servers and people, e-mail, links, passwords,
+  keys, the player's own name, and the words of `--hide`. Of a log only its warnings and errors are taken, so
+  chat is not. It is a net and not a proof, which is why the text is shown.
+- **Inert.** Control and invisible characters go, Markdown is escaped, mentions and issue numbers are broken, a
+  log stands in a fence longer than any in it.
+- **Not twice.** An open issue that sounds the same must be answered with `--add-to=<n>` or `--new`. The same
+  report never goes out again, and at most five do in a day, counted in one folder for every program of ours
+  (`ge/bug-reports` in the system's state folder).
+
+The tests use a stand-in (`Call::github`). To try it by hand put a script called `gh` first on the PATH; never try
+it on the real repository.
 
 ## Finding games on a disk
 

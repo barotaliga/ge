@@ -173,6 +173,24 @@ TEST(a_body_plays_what_its_script_says_of_how_it_goes) {
   CHECK(clip_of(now().legs_anim) == c.clip("death_1") && now().dead && now().weapon == 0);
 }
 
+TEST(a_film_turns_a_recordings_player_where_it_says_unless_he_lies_dead) {
+  Cast c;
+  const cl::DemoState level = match();
+  cl::FilmScene film;
+  film.bodies = {c.body("axis_soldier", 0, {0, 0, 24}), c.body("axis_soldier", 1, {90, 0, 24})};
+  film.bodies[0].yaw = film.bodies[0].look_yaw = 10;
+  film.bodies[1].upper = c.clip("death_1");
+  const auto before = c.put(film, level);
+  c.cast.face(c.state, 0, {25, -70, 0});
+  c.cast.face(c.state, 1, {25, -70, 0});
+  const cl::RtcwScene& after = cl::rtcw_demo_view(c.state)->scene;
+  CHECK(after.figures.size() == 2);
+  if (after.figures.size() != 2) return;
+  CHECK(after.figures[0].angles[0] == 25 && after.figures[0].angles[1] == -70);
+  CHECK(after.figures[0].heading == before.figures[0].heading);
+  CHECK(after.figures[1].dead && after.figures[1].angles[1] == before.figures[1].angles[1]);
+}
+
 TEST(a_shot_strikes_the_wall_or_whoever_stands_there) {
   Cast c;
   for (const bool of_match : {false, true}) {
