@@ -209,12 +209,11 @@ Tally tally(const std::vector<GameSearch>& all, const GameSearch& s) {
 
 // The games' rows as one list: theirs in the order each page has them, merged by what the sort
 // looks at, so the nearest of all stand first. A page's favourites and friends stay ahead.
-std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view sort) {
+std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view sort, bool company) {
   std::vector<Found> out;
   for (const GameSearch& s : all)
     for (const int i : s.page->rows())
       if (!told_before(all, s, i)) out.push_back({&s, i});
-  if (all.size() < 2) return out;
   const bool turned = sort.starts_with('-');
   if (turned) sort.remove_prefix(1);
   const auto before = [&](const Found& a, const Found& b) {
@@ -234,10 +233,18 @@ std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view s
   };
   // Other columns keep each game's own order, one game after the other.
   for (const char* by : {"", "ping", "players", "name", "map", "mode"})
-    if (ieq(sort, by)) {
+    if (all.size() > 1 && ieq(sort, by)) {
       std::stable_sort(out.begin(), out.end(), before);
       break;
     }
+  // Who looks for somebody to play finds people who gave a name first: one who never did is
+  // often nobody at the keys, and no server says so.
+  if (company || ieq(sort, "players"))
+    std::stable_partition(out.begin(), out.end(), [](const Found& f) {
+      const ServerBrowser& page = *f.search->page;
+      return page.group(f.entry) != serverlist::ServerGroup::others ||
+             page.named_people(f.entry) > 0;
+    });
   return out;
 }
 
@@ -278,7 +285,7 @@ int find(Ctx& ctx, bool every) {
   if (!narrow(ctx, all, sort, exit)) return exit;
   const bool settled = run_searches(all, seconds_flag(ctx, "wait", 10));
 
-  const std::vector<Found> rows = merged(all, sort);
+  const std::vector<Found> rows = merged(all, sort, ctx.has("people") || ctx.has("not-empty"));
   const auto most = static_cast<size_t>(std::atoi(limit.c_str()));
   const size_t shown = most == 0 ? rows.size() : std::min(most, rows.size());
   std::vector<std::string> out, games, unresolved, notes;
