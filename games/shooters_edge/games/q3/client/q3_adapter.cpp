@@ -24,6 +24,7 @@
 // ge:skill shooter
 // ge:test tests/shooters_edge_q3_adapter_test.cpp
 #include "shooters_edge/games/q3/client/q3_adapter.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/games/q3/client/q3_glass_guns.hpp"
 #include "shooters_edge/games/q3/client/q3_hub_board.hpp"
 
@@ -202,7 +203,7 @@ std::string q3_sound_file(const GameAdapter& self, const SearchPath& files,
   std::vector<uint8_t> store;
   const std::string path =
       std::string(shooters_edge::profiles::content_of(*self.game).sounds.dir) + name;
-  return ge::classic::content::find_file(files, path, store).empty() ? stand_in : name;
+  return ge::classic::content::find_sound(files, path, store).empty() ? stand_in : name;
 }
 
 // A sound by name, read from the file it stands for.

@@ -265,6 +265,12 @@ TEST(import_opens_an_installers_archive) {
   CHECK(error.find("no game") != std::string::npos);
 }
 
+// One of the sound files the engine's own reader is held to (tests/golden/sound_files/).
+static std::vector<uint8_t> sample(const char* name) {
+  std::ifstream in(fs::path(GE_SOURCE_DIR) / "tests/golden/sound_files" / name, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+
 TEST(soundtrack_numbers_names_and_ranks) {
   const std::vector<std::string> named = {"Track02.ogg", "track_11.flac", "music.txt"};
   CHECK((content::track_numbers(named) == std::vector<int>{2, 11, 0}));
@@ -273,20 +279,23 @@ TEST(soundtrack_numbers_names_and_ranks) {
   CHECK(content::track_file(2) == "track02.flac");
   CHECK(content::soundtrack_of("q1")->seconds.size() == 10);
   const fs::path dir = fresh("rank");
-  content::Samples lossy, disc;
-  lossy.data.assign(size_t{2} * 1000, 5);
+  content::Samples disc;
   disc.data.assign(size_t{2} * 1000, 6);
+  const std::vector<uint8_t> lossy = sample("two_tones.ogg"), other = sample("two_tones.mp3");
   content::StoredTrack t;
   std::string error;
-  CHECK(content::store_track(dir.string(), "q1", 4, lossy, content::MusicSource::ogg, "ab", &t,
-                             &error));
-  CHECK(t.kept);
-  CHECK(content::store_track(dir.string(), "q1", 4, disc, content::MusicSource::disc, "", &t,
-                             &error));
-  CHECK(t.kept && t.from == "disc");  // a disc's track replaces a decoded lossy one
-  CHECK(content::store_track(dir.string(), "q1", 4, lossy, content::MusicSource::ogg, "ab", &t,
-                             &error));
+  const auto put = [&](const std::vector<uint8_t>& bytes) {
+    return content::store_music_file(dir.string(), "q1", 4, bytes, &t, &error);
+  };
+  CHECK_MSG(put(lossy), error);
+  CHECK(t.kept && t.file == "track04.ogg" && t.pcm_sha256 == "-");
+  CHECK(fs::file_size(dir / "music/track04.ogg") == lossy.size());  // the file as it came
+  CHECK(content::store_disc_track(dir.string(), "q1", 4, disc, &t, &error));
+  CHECK(t.kept && t.from == "disc");  // a disc's track replaces one with loss
+  CHECK(!fs::exists(dir / "music/track04.ogg") && fs::exists(dir / "music/track04.flac"));
+  CHECK(put(other));
   CHECK(!t.kept && t.from == "disc");  // and is not replaced by one
+  CHECK(!put({'O', 'g', 'g', 'S'}));
 }
 
 TEST(a_levels_track_and_its_kept_file) {
@@ -296,6 +305,8 @@ TEST(a_levels_track_and_its_kept_file) {
   const fs::path dir = fresh("kept");
   save(dir / "music/track04.flac", {'f', 'L', 'a', 'C'});
   CHECK(fs::path(content::track_path(dir.string(), 4)) == dir / "music" / "track04.flac");
+  save(dir / "music/Track06.MP3", {'I', 'D', '3'});
+  CHECK(fs::path(content::track_path(dir.string(), 6)) == dir / "music" / "Track06.MP3");
   CHECK(content::track_path(dir.string(), 5).empty() && content::track_path("", 4).empty());
 }
 

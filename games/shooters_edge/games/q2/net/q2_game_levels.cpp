@@ -6,6 +6,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/classic/content/game_homes.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 
@@ -273,7 +274,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   Game* gp = g.get();
   g->cfg.read_file = [gp](const std::string& path, std::vector<uint8_t>* out) {
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = cl::find_file(gp->files, path, store);
+    const std::span<const uint8_t> got = ge::classic::content::served_file(gp->files, path, store);
     out->assign(got.begin(), got.end());
     return !out->empty();
   };
