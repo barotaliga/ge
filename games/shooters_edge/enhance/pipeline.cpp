@@ -813,6 +813,23 @@ void drop_unread(const fs::path& root, const fs::path& dir) {
   fs::remove(root / "weights", gone);  // only once empty
 }
 
+// A game folder's own cache (classic/content/game_homes.hpp) made for the first time: what the
+// shared one holds of the same packs is copied in, so nothing is enhanced twice. Under another name
+// until it is whole. What cannot be copied is made instead.
+void bring_from_shared(const fs::path& root, const fs::path& dir) {
+  const fs::path shared = classic::shared_cache_root();
+  std::error_code ec;
+  if (shared.empty() || shared == root || fs::exists(dir, ec)) return;
+  const fs::path from = shared / dir.filename(), part = dir.string() + ".copying";
+  if (!fs::is_directory(from, ec)) return;
+  fs::remove_all(part, ec);
+  fs::create_directories(root, ec);
+  fs::copy(from, part, fs::copy_options::recursive, ec);
+  if (!ec) fs::rename(part, dir, ec);
+  std::error_code gone;
+  if (ec) fs::remove_all(part, gone);
+}
+
 }  // namespace
 
 const char* stage_name(Stage s) {
@@ -858,13 +875,14 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
     opts.more_pictures_version = source.profile->more_pictures_version;
   }
   opts.light_played = source.full_colour();
-  const fs::path root = root_in.empty() ? classic::default_cache_root() : root_in;
+  const fs::path root = root_in.empty() ? classic::cache_root_for(source.path) : root_in;
   if (root.empty()) {
     *error = "no cache folder: set GE_CLASSIC_CACHE to a folder on this machine";
     return false;
   }
   report->dir =
       classic::pack_dir(root, source.set_sha256.empty() ? source.pack_sha256 : source.set_sha256);
+  if (root_in.empty()) bring_from_shared(root, report->dir);
   drop_unread(root, report->dir);
   std::error_code ec;
   fs::create_directories(report->dir, ec);

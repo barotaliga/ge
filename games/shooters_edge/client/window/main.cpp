@@ -101,6 +101,7 @@
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/client/content/install_ask.hpp"
 #include "shooters_edge/client/content/install_configs.hpp"
 #include "shooters_edge/client/content/install_search.hpp"
@@ -287,7 +288,7 @@ int run_main(int argc, char** argv) {
   // The install (client/content/game_folder.hpp): fs_basegame's fs_basedir_<id>; multiplayer over
   // `id1`. Installs around the game (client/content/install_search.hpp): listed for `games`, one
   // game's build's.
-  const std::string prefs = ge::platform::prefs_dir("gameengine2", "shooters_edge");
+  const std::string prefs = main_window::prefs_folder(args);
   early.demos.attach(console, game_menu, prefs);  // `demo_folders`, before the configs
   // The game CLI's account file (`account signin`): our client logs itself in by it on a server
   // whose master is the same (net/remote.hpp § Logging in).
@@ -310,7 +311,8 @@ int run_main(int argc, char** argv) {
   const auto installs = cl::installs_near({cl::placed_folder(ge::platform::app_dir())});  // `games`
   const std::string copy_first =  // taken in (bar)
       main_window::start_folders(data, args, prefs, installs, series, base);
-  shooters_edge::net::set_shared_data(data.folders.root);  // the masters every program shares
+  shooters_edge::net::set_shared_data(
+      cl::shared_data_of(data.folders, args.basedir));  // the masters every program shares
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below
   // The player's settings (client/window/settings.hpp), then the install's configs
   // (install_configs.hpp).
@@ -827,8 +829,10 @@ int run_main(int argc, char** argv) {
                            &game_cvars.session.remap_tracks);
   if (const std::string note = cl::folders_note(data.folders, args.profile); !note.empty())
     console.print(note);
+  if (!data.note.empty()) console.print(data.note);  // a folder nothing can be written in
   if (!measured) early.demos.start();  // DEMOS' folders read beside the game from here
-  if (!measured) cl::offer_packs(console, data.folders);  // the packs here not yet taken in
+  if (!measured && data.folders.only.empty())
+    cl::offer_packs(console, data.folders);  // the packs here not yet taken in
   cl::add_games_command(console, installs, folder_ask, pack_ask, args.game, game_menu);
   const auto switch_step = [&](const std::string& what, float done) {
     if (!switching) return;

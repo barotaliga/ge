@@ -6,6 +6,7 @@
 // ge:keywords qw_game create open-room load-packages open-program all-rules host-tap
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_game_test.cpp
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q1/net/qw_game_internal.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 
@@ -238,9 +239,10 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
     so.loop.move.speedjump = speedjump;
     so.read_file = &read_game_file;
     so.files_ctx = const_cast<cl::SearchPath*>(&g.files());
-    so.list_dirs = {g.files().folder};
+    so.write_dir = ge::classic::content::kept_path(g.files().folder);
+    so.list_dirs = {so.write_dir};
+    if (so.write_dir != g.files().folder) so.list_dirs.push_back(g.files().folder);
     if (!c.root.empty()) so.list_dirs.push_back(c.root + "/" + kGameFolder);
-    so.write_dir = g.files().folder;
     std::unique_ptr<sv::QvmServer> qvm = sv::make_qvm_server(g.module, so, error);
     if (!qvm) return false;
     rules = sv::qvm_runner(std::move(qvm));
@@ -495,10 +497,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->cfg.unix_time = [] { return static_cast<int64_t>(std::time(nullptr)); };  // rcon, bans
   // The ban list beside the game's files, where a dedicated server keeps its own (writeip).
   if (g->host == nullptr && !g->files().folder.empty()) {
-    g->cfg.ban_file = (std::filesystem::path(g->files().folder) / "listip.cfg").string();
-    g->cfg.frag_dir = g->files().folder;  // fraglogfile's frag_<n>.log
-    g->cfg.snap_dir = (std::filesystem::path(g->files().folder) / "snap").string();  // snap
-    g->cfg.vip_file = (std::filesystem::path(g->files().folder) / "vip_ip.cfg").string();
+    const std::filesystem::path kept = ge::classic::content::kept_path(g->files().folder);
+    g->cfg.ban_file = (kept / "listip.cfg").string();
+    g->cfg.frag_dir = kept.string();             // fraglogfile's frag_<n>.log
+    g->cfg.snap_dir = (kept / "snap").string();  // snap
+    g->cfg.vip_file = (kept / "vip_ip.cfg").string();
   }
   g->cfg.seed = c.seed;
   if (!server_settings(c, g->cfg, error)) return nullptr;
