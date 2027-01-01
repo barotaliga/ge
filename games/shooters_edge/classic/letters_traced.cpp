@@ -11,8 +11,11 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <span>
 #include <utility>
 #include <vector>
+
+#include "shooters_edge/classic/letters_cursor.hpp"
 
 namespace ge::classic {
 
@@ -350,28 +353,44 @@ Notches notches_of(const Shape& letter, const std::vector<float>& light, float d
   return out;
 }
 
-// The glyph of `from` at (x0, y0), `w` x `h` texels, drawn into `to`.
-void trace_into(const assets::Image& from, int x0, int y0, int w, int h, Joins joins, int scale,
-                assets::Image* to) {
+// A glyph's two inks: the letter, and the shadow it lies on when it has one (`two`).
+struct Inks {
+  Shape all, letter, shadow;
+  bool two = false;
+  bool empty() const {
+    return std::ranges::none_of(all.in, [](uint8_t t) { return t != 0; });
+  }
+};
+
+Inks inks_of(const assets::Image& from, int x0, int y0, int w, int h) {
   const auto texel = [&](int x, int y) {
     return &from.rgba[(size_t(y0 + y) * size_t(from.width) + size_t(x0 + x)) * 4];
   };
+  Inks out{Shape(w, h), Shape(w, h), Shape(w, h)};
   std::vector<float> lights;
   for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++)
       if (texel(x, y)[3] > 127) lights.push_back(lightness(texel(x, y)));
-  if (lights.empty()) return;
   const float apart = parting(std::move(lights));
-  Shape all(w, h), letter(w, h), shadow(w, h);
-  bool two = false;
   for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++) {
       if (texel(x, y)[3] <= 127) continue;
       const bool dark = lightness(texel(x, y)) < apart;
-      all.in[all.at(x, y)] = 1;
-      (dark ? shadow : letter).in[all.at(x, y)] = 1;
-      two = two || dark;
+      out.all.in[out.all.at(x, y)] = 1;
+      (dark ? out.shadow : out.letter).in[out.all.at(x, y)] = 1;
+      out.two = out.two || dark;
     }
+  return out;
+}
+
+// The glyph of `from` at (x0, y0), `w` x `h` texels of `inks`, drawn into `to`.
+void trace_into(const assets::Image& from, int x0, int y0, int w, int h, Inks inks, Joins joins,
+                int scale, assets::Image* to) {
+  const auto texel = [&](int x, int y) {
+    return &from.rgba[(size_t(y0 + y) * size_t(from.width) + size_t(x0 + x)) * 4];
+  };
+  if (inks.empty()) return;
+  auto& [all, letter, shadow, two] = inks;
   std::vector<float> light_of(size_t(w) * size_t(h));
   float darkest = 256;
   for (int y = 0; y < h; y++)
@@ -554,20 +573,125 @@ void clear_rim(const Cell& cell, Joins joins, assets::Image* out) {
     clear(cell.x, y), clear(cell.x + cell.w - 1, y);
 }
 
+// THE SHEET'S SECOND SET, its lower half: the same letters over again in another colour, each
+// redrawn by hand, so now and then a texel of one is a shade off and parts its letter from its
+// shadow elsewhere, or not at all. The first set is the plainer one, and both are drawn by its
+// shape: a word and its highlight differ in colour alone.
+constexpr int kSecond = kSide * kSide / 2;
+constexpr int kFirstLetter = 33;  // the signs before it differ from set to set
+constexpr int kRedrawn = 6;       // more texels apart than this, and it is another glyph
+
+// The second set's letter parted from its shadow as its twin's is, when it is the same letter.
+void part_as(const Inks& twin, Inks* own) {
+  int apart = 0;
+  for (size_t i = 0; i < own->all.in.size(); i++) {
+    apart += (own->all.in[i] != 0) != (twin.all.in[i] != 0);
+    if (twin.letter.in[i] != 0 && own->all.in[i] == 0) return;
+  }
+  if (apart > kRedrawn || twin.empty()) return;
+  own->letter = twin.letter;
+  own->two = false;
+  for (size_t i = 0; i < own->all.in.size(); i++) {
+    own->shadow.in[i] = own->all.in[i] != 0 && own->letter.in[i] == 0 ? 1 : 0;
+    own->two = own->two || own->shadow.in[i] != 0;
+  }
+}
+
+// The brackets round a chosen word, the sheet's 16 and 17 (and the second set's): a bright bar with
+// two short arms round a dark inside, shaded from one to the other. Told apart, the bar keeps its
+// edge.
+constexpr int kBracket = 16, kCursor = 13;  // and the arrowhead (letters_cursor.hpp)
+
+void part_bracket(bool opens, Inks* own) {
+  const Shape& all = own->all;
+  int top = all.h, bottom = -1, left = all.w, right = -1;
+  for (int y = 0; y < all.h; y++)
+    for (int x = 0; x < all.w; x++)
+      if (all.has(x, y))
+        top = std::min(top, y), bottom = y, left = std::min(left, x), right = std::max(right, x);
+  const int bar = opens ? left : right, arm = opens ? right : left;
+  if (bottom - top < 4 || right - left < 4 || all.has(arm, (top + bottom) / 2)) return;
+  for (int y = top; y <= bottom; y++)
+    if (!all.has(bar, y)) return;
+  own->two = true;
+  for (int y = 0; y < all.h; y++)
+    for (int x = 0; x < all.w; x++) {
+      const bool bright = all.has(x, y) && (x == bar || y == top || y == bottom);
+      own->letter.in[all.at(x, y)] = bright ? 1 : 0;
+      own->shadow.in[all.at(x, y)] = all.has(x, y) && !bright ? 1 : 0;
+    }
+}
+
+// The second set's letters are one colour, lighter and darker, and so are their shadows; a texel of
+// another (the nearest the palette had) is a stain when it is large, and one much lighter than the
+// rest a spot. Such a one takes its ink's colour at its own lightness.
+constexpr float kStain = 0.035f;  // how far a colour's shares may lie from its ink's
+constexpr float kOther = 0.16f;   // a letter further off than this is meant to be another colour
+constexpr float kSpot = 1.35f;    // how many times as light as its ink a texel may be
+
+void even_out(std::span<const Inks> second, Shape Inks::*ink, int cw, int ch,
+              assets::Image* sheet) {
+  const auto each = [&](auto what) {
+    for (size_t k = 0; k < second.size(); k++) {
+      const int code = kSecond + kFirstLetter + int(k);
+      for (int y = 0; y < ch; y++)
+        for (int x = 0; x < cw; x++)
+          if ((second[k].*ink).has(x, y))
+            what(&sheet->rgba[(size_t(code / kSide * ch + y) * size_t(sheet->width) +
+                               size_t(code % kSide * cw + x)) *
+                              4]);
+    }
+  };
+  Colour mean{};
+  float count = 0;
+  each([&](const uint8_t* c) {
+    for (size_t k = 0; k < 3; k++) mean[k] += float(c[k]);
+    count += 1;
+  });
+  const float whole = mean[0] + mean[1] + mean[2];
+  if (whole <= 0) return;
+  const float light = (0.3f * mean[0] + 0.59f * mean[1] + 0.11f * mean[2]) / count;
+  each([&](uint8_t* c) {
+    const float own = lightness(c), all = std::max(float(c[0]) + float(c[1]) + float(c[2]), 1.0f);
+    float off = 0;
+    for (size_t k = 0; k < 3; k++)
+      off = std::max(off, std::fabs(float(c[k]) / all - mean[k] / whole));
+    if (ink == &Inks::letter && off > kOther) return;
+    if (off <= kStain && own <= kSpot * light) return;
+    for (size_t k = 0; k < 3; k++)
+      c[k] = uint8_t(std::lround(std::min(
+          255.0f, mean[k] / count / std::max(light, 1.0f) * std::min(own, kSpot * light))));
+  });
+}
+
 }  // namespace
 
-assets::Image trace_glyph_sheet(const assets::Image& sheet, int scale) {
+assets::Image trace_glyph_sheet(const assets::Image& painted, int scale) {
+  assets::Image sheet = painted;
   assets::Image out{sheet.width * scale, sheet.height * scale, {}};
   out.rgba.assign(size_t(out.width) * size_t(out.height) * 4, 0);
   const int cw = sheet.width / kSide, ch = sheet.height / kSide;
   const bool soft = fades(sheet);
+  std::vector<Inks> inks;
+  if (!soft) {
+    for (int code = 0; code < kSide * kSide; code++)
+      inks.push_back(inks_of(sheet, code % kSide * cw, code / kSide * ch, cw, ch));
+    for (size_t code = kSecond + kFirstLetter; code < inks.size(); code++)
+      part_as(inks[code - kSecond], &inks[code]);
+    for (const int code : {kBracket, kBracket + 1, kSecond + kBracket, kSecond + kBracket + 1})
+      part_bracket(code % 2 == 0, &inks[size_t(code)]);
+    for (Shape Inks::*ink : {&Inks::letter, &Inks::shadow})
+      even_out(std::span(inks).subspan(kSecond + kFirstLetter), ink, cw, ch, &sheet);
+  }
   for (int code = 0; code < kSide * kSide; code++) {
     const int x = code % kSide * cw, y = code / kSide * ch;
     const Joins joins = joins_of(sheet, code, cw, ch);
+    if (!soft && code % kSecond == kCursor && cw == ch && draw_cursor(sheet, x, y, cw, scale, &out))
+      continue;
     if (soft)
       sharpen_into(sheet, x, y, cw, ch, scale, &out);
     else
-      trace_into(sheet, x, y, cw, ch, joins, scale, &out);
+      trace_into(sheet, x, y, cw, ch, std::move(inks[size_t(code)]), joins, scale, &out);
     if (scale >= kLeastRim) clear_rim({x * scale, y * scale, cw * scale, ch * scale}, joins, &out);
   }
   return out;
@@ -579,7 +703,8 @@ assets::Image trace_glyph(const assets::Image& glyph, int scale) {
   if (fades(glyph))
     sharpen_into(glyph, 0, 0, glyph.width, glyph.height, scale, &out);
   else
-    trace_into(glyph, 0, 0, glyph.width, glyph.height, {}, scale, &out);
+    trace_into(glyph, 0, 0, glyph.width, glyph.height,
+               inks_of(glyph, 0, 0, glyph.width, glyph.height), {}, scale, &out);
   return out;
 }
 

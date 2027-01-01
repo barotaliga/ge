@@ -18,7 +18,7 @@
 //
 // ge:summary install-skills: the player's agent skills written into a folder or the home folder
 // ge:keywords gamecli install-skills agent-skills player-skills global path skill movie
-// ge:keywords move-scripts cmd_install_skills agents-folder claude-folder
+// ge:keywords move-scripts player-config cmd_install_skills agents-folder claude-folder
 // ge:skill agent-interface
 // ge:test tests/gamecli_skills_test.cpp
 #include <algorithm>
@@ -37,6 +37,8 @@
 
 extern const unsigned char kMoveScriptsSkill[];
 extern const std::size_t kMoveScriptsSkill_size;
+extern const unsigned char kPlayerConfigSkill[];
+extern const std::size_t kPlayerConfigSkill_size;
 
 namespace ge::gamecli {
 
@@ -54,14 +56,18 @@ struct Guide {
   std::string (*text)();
 };
 
-std::string move_scripts() {
-  std::string text(reinterpret_cast<const char*>(kMoveScriptsSkill), kMoveScriptsSkill_size);
+std::string embedded(const unsigned char* bytes, std::size_t size) {
+  std::string text(reinterpret_cast<const char*>(bytes), size);
   std::erase(text, '\r');  // a checkout on Windows
   return text;
 }
+std::string move_scripts() { return embedded(kMoveScriptsSkill, kMoveScriptsSkill_size); }
+std::string player_config() { return embedded(kPlayerConfigSkill, kPlayerConfigSkill_size); }
 
 constexpr Guide kGuides[] = {
     {"movie", "make a film in the game, staged or cut from recorded matches", movie::film_guide},
+    {"player-config", "set up your settings, keys and configs, and find out why one is as it is",
+     player_config},
     {"move-scripts", "have your player do a move from a text file", move_scripts},
 };
 
@@ -100,6 +106,29 @@ std::string sealed_line(const Ctx& ctx, std::string_view text) {
          mod::sha256_hex(text.data(), text.size()).substr(0, 16) + " -->\n";
 }
 
+// A program that plays several games opens the last one played: how a command line names another.
+std::string which_game(const Spec& spec) {
+  if (spec.game_words.empty() || !spec.window[0]) return "";
+  std::string text = "`" + std::string(spec.window) +
+                     "` plays several games and opens the one played last. Always name the one you "
+                     "mean, before the other words on its command line (and to `" +
+                     spec.cli + "`, when it speaks of another):\n\n";
+  // A game answers to several words; each game is one line.
+  std::vector<std::string> told;
+  for (const GameWord& g : spec.game_words) {
+    if (!g.value[0] || std::ranges::find(told, g.value) != told.end()) continue;
+    told.emplace_back(g.value);
+    std::string names;
+    for (const GameWord& w : spec.game_words)
+      if (std::string_view(w.value) == g.value)
+        names.append(names.empty() ? "" : ", ").append(w.word);
+    text.append("- ").append(names).append(": `").append(spec.window).append(" +set ");
+    text.append(g.flag).append(" ").append(g.value).append("`, `").append(spec.cli);
+    text.append(" --").append(g.flag).append("=").append(g.value).append("`\n");
+  }
+  return text + "\n";
+}
+
 std::string finished(const Ctx& ctx, std::string text) {
   const std::string cli = ctx.spec.cli, window = ctx.spec.window;
   replace_all(text, "<game's CLI>", cli);
@@ -108,7 +137,8 @@ std::string finished(const Ctx& ctx, std::string text) {
   text += "\n## Where the programs are\n\n`" + cli + "`" +
           (window.empty() ? std::string() : " and `" + window + "` (the game)") + " were in `" +
           folder_words(ctx.self_dir) +
-          "` when this was written. When a command is not found, run it from there.\n\n";
+          "` when this was written. When a command is not found, run it from there.\n\n" +
+          which_game(ctx.spec);
   return text + sealed_line(ctx, text);
 }
 
