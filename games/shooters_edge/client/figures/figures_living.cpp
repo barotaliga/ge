@@ -50,6 +50,9 @@ constexpr double kGuestRadiusM = 0.08;
 constexpr double kAimedRadiusM = 0.03, kAimedCoreM = 3.5;
 // Two frames' lights this near each other are one light moving, m.
 constexpr double kSameLightM = 2.5;
+// A light that had a seat the frame before keeps it against one up to this many times its worth:
+// in a fight with more lights than seats none blinks in and out as they trade places.
+constexpr double kSeatHeld = 1.35;
 // Moved this far since (m), it was carried there (a teleporter, a new life): the new place's light
 // at once, for the lamps of the old one fading out would leave no room for those it stands by.
 constexpr double kCarriedOffM = 3;
@@ -195,12 +198,31 @@ void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, do
     int entity;
     double worth;
   };
+  // The seat `a` had the frame before, the nearest of its entity's not `taken`; none: kRelightGuests.
+  const auto seat_before = [](const GuestSeats& had, const Asked& a,
+                              const std::vector<uint8_t>& taken) {
+    size_t at = gr::kRelightGuests;
+    double nearest = kSameLightM * kSameLightM;
+    for (size_t s = 0; s < had.lights.size(); ++s) {
+      if (taken[s] != 0 || brightest(had.lights[s]) <= 0) continue;
+      if (a.entity != had.entity[s]) continue;
+      if (a.light.kind != had.lights[s].kind) continue;  // his lamp is not his flash
+      const double d2 = far2(a.light.pos, had.lights[s].pos);
+      if (d2 >= nearest) continue;
+      nearest = d2;
+      at = s;
+    }
+    return at;
+  };
+  std::vector<uint8_t> taken(gr::kRelightGuests, 0);
+  const bool crowded = lights.size() > gr::kRelightGuests;
   std::vector<Asked> asked;
   for (const ba::DynamicLight& l : lights) {
     if (l.accent) continue;  // a wall's own glow
     Asked a{guest_of(l, strength, as_grey), l.entity, 0};
     const double off = std::max(std::sqrt(far2(a.light.pos, eye)) - a.light.reach, 0.0);
     a.worth = brightest(a.light) / (1 + off * off);
+    if (crowded && seat_before(seats, a, taken) < gr::kRelightGuests) a.worth *= kSeatHeld;
     if (a.worth > 0) asked.push_back(a);
   }
   std::stable_sort(asked.begin(), asked.end(),
@@ -211,19 +233,9 @@ void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, do
   ge::bake::Light none;
   none.colour[0] = none.colour[1] = none.colour[2] = 0;
   none.reach = 1e-3;
-  std::vector<uint8_t> taken(gr::kRelightGuests, 0);
   std::vector<size_t> seat(asked.size(), gr::kRelightGuests);
   for (size_t i = 0; i < asked.size(); ++i) {
-    double nearest = kSameLightM * kSameLightM;
-    for (size_t s = 0; s < before.lights.size(); ++s) {
-      if (taken[s] != 0 || brightest(before.lights[s]) <= 0) continue;
-      if (asked[i].entity != before.entity[s]) continue;
-      if (asked[i].light.kind != before.lights[s].kind) continue;  // his lamp is not his flash
-      const double d2 = far2(asked[i].light.pos, before.lights[s].pos);
-      if (d2 >= nearest) continue;
-      nearest = d2;
-      seat[i] = s;
-    }
+    seat[i] = seat_before(before, asked[i], taken);
     if (seat[i] < gr::kRelightGuests) taken[seat[i]] = 1;
   }
   size_t last = 0;

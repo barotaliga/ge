@@ -620,6 +620,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       lit = f.lit;
     }
     const size_t moved = lit.size();
+    // r_fx_lights_bold: bright enough that each throws the shadows of whom it passes.
+    if (o.living && f.picture && f.picture->fx_lights_bold > 0 && !f.picture->flash_blend) {
+      if (lit.data() != f.lit.data()) f.lit.assign(lit.begin(), lit.end());
+      bolden_lights(f.lit, f.picture->fx_lights_bold);
+      lit = f.lit;
+    }
     // r_light_accents: the bright details nearest the eye glow in their colour (light_sources.hpp).
     if (!f.scene.accents.empty() && !(f.picture && f.picture->flash_blend)) {
       if (lit.data() != f.lit.data()) f.lit.assign(lit.begin(), lit.end());

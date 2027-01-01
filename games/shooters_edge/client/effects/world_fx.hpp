@@ -1496,5 +1496,9 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
 std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lights, bool modern,
                                              bool coloured, std::vector<effects::Light>& keep,
                                              bool reach = true);
+// The moment's lights made bold in place (r_fx_lights_bold, 0 nothing .. 1 the whole of
+// effects::kBold*), each by its kind, for the living light, whose figures throw shadows from every
+// one of them. A lamp that is aimed (the flashlight) keeps its own strength.
+void bolden_lights(std::span<effects::Light> lights, double bold);
 
 }  // namespace shooters_edge::client

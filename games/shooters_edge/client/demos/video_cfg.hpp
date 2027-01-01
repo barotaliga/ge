@@ -31,6 +31,7 @@ using ge::capture::VideoSettings;
 // (app/look.hpp): the switches' levels and amounts among them.
 inline constexpr std::string_view kVideoLookCvars[] = {"vid_classic",
                                                        "r_fx_lights",
+                                                       "r_fx_lights_bold",
                                                        "r_fx_glow",
                                                        "r_bloom_strength",
                                                        "r_glow_strength",
