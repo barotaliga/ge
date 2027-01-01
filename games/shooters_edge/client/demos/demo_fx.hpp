@@ -91,5 +91,9 @@ Effect effect_of(const DemoEffect& e);
 bool missile_model(std::string_view name, Missile& kind);
 // `s`'s frame (or frames: a joined server's step) added to `fx`.
 void demo_fx_frame(const DemoState& s, DemoFx& fx);
+// The missiles of a frame read, put where `drawn` has them: a picture between two frames of a
+// recording draws its models there, and a trail and a flame laid at the newest frame's place
+// would go a step at a time beside a model that glides.
+void demo_missiles_at(const DemoState& drawn, DemoFx& fx);
 
 }  // namespace shooters_edge::client

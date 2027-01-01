@@ -189,7 +189,6 @@ struct QcServer : RulesCommon {
   int next_userid = 1;
 
   bool loading = false;  // spawn functions running: precache and the signon allowed
-  bool changelevel_queued = false;
   bool tracing = false;
 };
 

@@ -114,6 +114,7 @@ const ClientModule q3_client_module{
     .demo_follow = &Q3DemoEyes::follow,
     .live_eye = &Q3DemoEyes::live_eye,
     .effects_frame = &q3_effects_frame,
+    .missiles_at = &q3_missiles_at,
     .told_round = &q3_round_name,
     .adapter = &q3_adapter,
     .film_cast = &q3_film_cast,

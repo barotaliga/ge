@@ -186,6 +186,7 @@ and another did not is on in its own game and off in the others
 | Everything written for it kept in `se/` inside the player's own folder, which starts on its own when copied (M177) | `classic/content/game_homes.hpp`, `client/content/game_home_setup.hpp` | passing each folder its module writes in through `content::kept_path` (its server's logs, bans, recordings). Now: every game | `shooters_edge_game_homes_test`, `rtcw_dedicated_test` | on, for a folder outside the data folder |
 | Discord presence, a stream, a demo saved as video (M23) | `client/window/discord_presence.hpp`, `client/window/window_stream.hpp`, `client/demos/video_save.hpp` | nothing; its map and mode names are read off its profile | lab `discord`; `shooters_edge_window_stream_test`, `shooters_edge_video_save_test` | off |
 | Its server's facts for lists, reports and accounts | `engine/server/`, `docs/servers.md` | `GameModule::match_phase`, `GameModule::lobby_team`, `ServerGame::fill_status` | lab `se-dedicated` | on |
+| Servers found over every game and joined from the CLI (M220) | `engine/cli/game/server_finder.hpp`, `engine/serverlist/server_browser.hpp` | `Spec::browser_game`: the filters, words, `has_map` and `needs` its window gives its page; the password in `join_words` and `spectate_words` | `secli servers filters --game=<word>`; `secli servers find` with a local server; `gamecli_servers_test` | every shared filter; the games' own are open in M220 |
 | A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | its server (`Spec::server_game_of`) and its word for `--game` (`Spec::game_words`); `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
 | The standalone bots play it | `bot/`, `docs/sebot.md` | its module `bot/<id>/` and its [`BotModule`](hooks.md) | `sebot connect --game=<id>` | - |
 
@@ -196,6 +197,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The player's agent's skill (`secli install-skills`, M210, M222): one skill with a file for each topic. A
   topic that says what each game does gets the new game's line. To see it: `secli install-skills
   --path=<an empty folder>`.
+- The hosting guide for a player's agent (`games/shooters_edge/cli/skills/hosting/`, M216): a new game's words, port,
+  play table and TV line go in. To see it: an agent with only the skill, asked to host the game.
 - A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any
   program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
@@ -210,6 +213,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The rocket, rail and nail looks (M158) and natural slime, flashlight and lamps (M160): fixes in the
   shared drawing, seen in the rows above.
 - The pointer hides with the play bar (M161).
+- Joining through the near and far proxies (M224): the hops carry any game's packets, up to the
+  largest. To see it: several players join a server through `seproxy near` and `seproxy far`.
 - Quake II's capture the flag (M147): one game's own mode. A game with flags has its own rows above
   (the mark over a carrier, the signs).
 - The games' folder under `games/shooters_edge/games/` (M163): where the module is put.
