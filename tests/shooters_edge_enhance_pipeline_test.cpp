@@ -620,15 +620,15 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
         (report.dir / ge::classic::painted_file("models/players/fixture/shine")).string());
     CHECK(shine.has_value() && shine->width == 8 * opts.models.skin_scale && !solid(*shine));
   }
-  // The 2D pictures at the textures' scale, their soft alpha kept, read back by name; the one
-  // that does not read left out.
+  // The 2D pictures at the textures' scale, a small sheet of letters at twice it, their soft alpha
+  // kept, read back by name; the one that does not read left out.
   CHECK_MSG(
       of(report, Stage::pictures).ran && of(report, Stage::pictures).note.find("2 pictures") == 0,
       of(report, Stage::pictures).note);
   CHECK(of(report, Stage::pictures).note.find("1 that do not read") != std::string::npos);
   {
     ge::assets::Image sheet;
-    CHECK(ge::classic::cached_picture(report.dir, "gfx/2d/bigchars", 32, 32, &sheet) == 2);
+    CHECK(ge::classic::cached_picture(report.dir, "gfx/2d/bigchars", 32, 32, &sheet) == 4);
     bool partial = false;
     for (size_t i = 3; i < sheet.rgba.size(); i += 4)
       partial = partial || (sheet.rgba[i] > 0 && sheet.rgba[i] < 255);

@@ -91,10 +91,12 @@ bool take_crosshair(const SearchPath& files, std::string_view game, ClassicPictu
   return true;
 }
 
-bool take_glyphs(ge::ui::Image& into, float density, const ge::ui::Image& sheet, float from) {
-  if (sheet.empty() || from <= 0 || density < from) return false;
-  const auto k = static_cast<int>(density / from);
-  if (static_cast<float>(k) * from != density) return false;
+bool take_glyphs(ge::ui::Image& into, const ge::ui::Image& sheet) {
+  if (sheet.empty()) return false;
+  // A sheet in the pack's own pixels is drawn at the finer one's size, so the figures laid over it
+  // (`keep_figures`) keep theirs.
+  const int k =
+      into.width > sheet.width && into.width % sheet.width == 0 ? into.width / sheet.width : 1;
   into = k == 1 ? sheet : ge::ui::scaled_nearest(sheet, k);
   return true;
 }
@@ -133,7 +135,6 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
   ClassicPictures other;
   // The letters' sheet: the menu's game's (`charset` is always `menu`).
   ge::ui::Image sheet;
-  float sheet_density = 1;
   if (is_other(remix, remix.menu)) {
     const SearchPath theirs = files_of(remix, remix.menu);
     other = load_classic_pictures(theirs, enhance, {}, &adapter_of(remix.menu));
@@ -146,14 +147,13 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
     take_console(own.menu, other.menu);
   } else if (other.menu.menu_ready()) {
     sheet = other.menu.glyphs;
-    sheet_density = other.menu.density;
-    // The other game's menu; the played game's letters where the two sheets do not fit.
-    take_glyphs(other.menu.glyphs, other.menu.density, own.menu.glyphs, own.menu.density);
+    // The other game's menu, with the played game's letters.
+    take_glyphs(other.menu.glyphs, own.menu.glyphs);
     own.menu = std::move(other.menu);
     own.menu.worn = true;
   }
   if (!sheet.empty()) {
-    own.letters_swapped = take_glyphs(own.menu.glyphs, own.menu.density, sheet, sheet_density);
+    own.letters_swapped = take_glyphs(own.menu.glyphs, sheet);
     if (!own.hud.glyphs.empty()) {
       // The played game's gold figures: over the menu's letters for text, over the bar's for
       // counts.
@@ -161,7 +161,7 @@ ClassicPictures remixed_pictures(const SearchPath& files, const RemixFiles& remi
       own.menu.text_glyphs = own.menu.glyphs;
       if (!keep_figures(own.menu.text_glyphs, figures, own.hud.digits_at))
         own.menu.text_glyphs = {};
-      if (take_glyphs(own.hud.glyphs, own.hud.density, sheet, sheet_density))
+      if (take_glyphs(own.hud.glyphs, sheet))
         keep_figures(own.hud.glyphs, figures, own.hud.digits_at);
     }
   }

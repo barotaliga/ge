@@ -3,11 +3,12 @@
 // are gone, a letter set in another size keeps its rim's width; and Quake II's capitals
 // (games/q2/menu/q2_steel_letters.hpp) all stand on one line and reach one height in their cells;
 // Quake's (games/q1/menu/q1_copper_letters.hpp) fill their boxes, in as many pieces as each is
-// parted in.
+// parted in. And the sheets a painted carving is drawn large from (classic/carved_sheet.hpp).
 //
 // ge:summary Tests letters in relief: outline, rim, light from above, wear; both sets of capitals
 // ge:keywords test letters relief rim ramp smooth_relief draw_relief steel_letter
-// ge:keywords copper_letter menu
+// ge:keywords copper_letter menu outline_cover carved_sheet rub_out enlarge edge_at under_edge
+// ge:keywords plaque
 // ge:skill ui testing
 #include <algorithm>
 #include <cstdlib>
@@ -15,8 +16,11 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/classic/carved_sheet.hpp"
 #include "shooters_edge/classic/letters_relief.hpp"
 #include "shooters_edge/games/q1/menu/q1_copper_letters.hpp"
+#include "shooters_edge/games/q1/menu/q1_plaque.hpp"
+#include "shooters_edge/games/q2/menu/q2_plaque.hpp"
 #include "shooters_edge/games/q2/menu/q2_steel_letters.hpp"
 
 namespace gc = ge::classic;
@@ -157,4 +161,42 @@ TEST(quakes_capitals_fill_their_boxes_in_whole_pieces) {
     CHECK(found == pieces[c - 'A']);
   }
   CHECK(shooters_edge::menu::copper_letter('!').in.empty());
+}
+
+TEST(a_painted_shape_is_followed_with_a_sharp_edge) {
+  // A bar of 4 x 6 texels with a hole of one, and a speck beside it.
+  gc::Sheet field(12, 10);
+  for (int y = 2; y < 8; y++)
+    for (int x = 3; x < 7; x++) field.at(x, y) = 1;
+  field.at(4, 4) = 0;
+  field.at(10, 5) = 1;
+  gc::rub_out(field, 4, 3);
+  CHECK(field.at(4, 4) == 1 && field.at(10, 5) < .5f);
+  const gc::Sheet big = gc::enlarge(field, kD);
+  CHECK(big.w == 96 && big.h == 80 && std::abs(big.get(5 * kD, 5 * kD) - 1) < .001f);
+  const gc::Sheet cover = gc::edge_at(big, .5f);
+  const int mid = 5 * kD;
+  CHECK(cover.get(mid, mid) == 1 && cover.get(10 * kD + 4, mid) == 0);
+  CHECK(cover.get(3 * kD + 2, mid) == 1 && cover.get(3 * kD - 3, mid) == 0);  // where it was
+  const gc::Sheet under = gc::under_edge(cover, kD, true), over = gc::under_edge(cover, kD, false);
+  CHECK(under.get(mid, 3 * kD) < under.get(mid, 6 * kD));
+  CHECK(std::abs(under.get(mid, mid) + over.get(mid, mid) - 6) < .5f);  // the bar's height
+}
+
+TEST(an_outline_covers_its_share_of_a_pixel) {
+  // A box from (1, 1) to (3, 2.5), two pixels a unit, a hole in its middle.
+  const std::vector<float> c =
+      shooters_edge::menu::outline_cover("M1 1 H3 V2.5 H1 Z M1.5 1.5 H2.25 V2 H1.5 Z", 8, 6, 2);
+  const auto at = [&](int x, int y) { return c[size_t(y) * 8 + size_t(x)]; };
+  CHECK(at(2, 2) == 1 && at(5, 4) == 1 && at(1, 2) == 0 && at(6, 3) == 0 && at(3, 5) == 0);
+  CHECK(at(3, 3) == 0 && std::abs(at(4, 3) - .5f) < .001f);
+}
+
+TEST(a_plaque_that_is_not_the_packs_is_left_as_it_is) {
+  const ge::ui::Image own = ge::ui::make_image(32, 144, {.4f, .3f, .2f, 1});
+  CHECK(shooters_edge::menu::large_plaque(own, 4).empty());
+  const ge::ui::Image wall = ge::ui::make_image(320, 200, {.4f, .3f, .2f, 1});
+  CHECK(shooters_edge::menu::large_wall(wall, wall, 2).empty());
+  const ge::ui::Image plate = ge::ui::make_image(38, 166, {.1f, .1f, .1f, 1});
+  CHECK(shooters_edge::menu::large_steel_plaque(plate, 4).empty());
 }
