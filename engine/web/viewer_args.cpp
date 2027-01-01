@@ -1,7 +1,7 @@
 // The web viewer's arguments, read (viewer_args.hpp).
 //
-// ge:summary The web viewer's arguments read: --demo, --run, --film, --view, --tv, --stream, --play,
-// ge:summary --bots, --join, --cert, --preview, --map, --pack, --game and --speed
+// ge:summary The web viewer's arguments read: --demo, --run, --film, --view, --tv, --stream,
+// ge:summary --play, --bots, --join, --cert, --preview, --map, --pack, --game and --speed
 // ge:keywords web viewer arguments parse_viewer_args
 // ge:skill net
 // ge:test tests/web_viewer_args_test.cpp
