@@ -25,6 +25,8 @@ void fill_page_settings(ge::hub::HubSpec& s) {
     if (const ge::console::Cvar* v = page.console.cvars().find(r.name)) {
       r.value = v->value;
       s.page_settings.push_back(std::move(r));
+    } else if (page.console.commands().contains(r.name)) {
+      s.page_settings.push_back(std::move(r));  // a line to run, with no value of its own
     }
   };
   Row row;
@@ -78,14 +80,26 @@ void fill_page_settings(ge::hub::HubSpec& s) {
   add(row);
 
   row = {};
+  row.name = "crosshair_code", row.label = "Crosshair code", row.kind = Row::Kind::text;
+  row.about = "A friend's crosshair: paste its code. Empty: the one picked above.";
+  add(row);
+
+  row = {};
   row.name = "r_quality", row.label = "Picture quality";
   row.min = 0, row.max = menu::kQualityLevels - 1, row.step = 1;
   row.about = "0 is the original picture. Lower it if the game runs slowly.";
+  row.along = {{.when = "0", .name = "vid_classic", .value = "1"},
+               {.when = "0", .other = true, .name = "vid_classic", .value = "0"}};
   add(row);
 
   row = {};
   row.name = "vid_classic", row.label = "Classic graphics", row.kind = Row::Kind::toggle;
   row.about = "Each game as it first looked, with its own crosshair: the same as quality 0.";
+  row.along = {{.when = "1", .name = "r_quality", .value = "0"},
+               {.when = "0",
+                .name = "r_quality",
+                .value = std::to_string(menu::kQualityShipped),
+                .was = "0"}};
   add(row);
 
   s.page_add_bot = "addbot";

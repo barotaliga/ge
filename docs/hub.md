@@ -700,12 +700,13 @@ A game that names no settings has no Settings page, and a button with no line is
 
 **Crosshair, quality and classic graphics.** Shooter's Edge's rows (`hub/settings.cpp`) pick one of the ten
 crosshairs every game shares (`r_crosshair`; the hub starts on 1, the dot), its colour and its size. A
-crosshair shared as a code goes in the config's text: `crosshair_code CH-...`. Classic graphics
+crosshair shared as a code is pasted into its own box (`crosshair_code`). Classic graphics
 (`vid_classic`) draw each game as it first looked, its own crosshair with it: the page holds what
 the window holds (`client/window/page_look.hpp`), makes its world again when the switch moves, and
 downloads no finer files while it is on. The picture's quality (`r_quality`) is the window's own
 table, 0 to 10, from 9; 0 is classic graphics, and either setting turns them on, in whichever order
-a config says them. The sizes a page reads its pictures at stay the page's at every level. All change the picture of a match already running in
+a config says them. The sizes a page reads its pictures at stay the page's at every level. The two rows move each other, so
+the page never shows one against the other. All change the picture of a match already running in
 another tab. Where the crosshair stands is the page's to get right: a status bar lifts the view, and
 the shots' point with it, so the bar and the crosshair are laid out by the same rise
 (`client/tv/watched_player.hpp`).
