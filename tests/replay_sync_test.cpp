@@ -3,15 +3,17 @@
 // recording, started late on its own clock. Views that carry the server's clock are placed
 // exactly; views without are placed by the events they share, to within the events' own grain;
 // players seen in two views refine that to a few milliseconds and find a clock that runs fast;
-// a player standing still refines nothing; a view that shares too little, or whose events fit
-// two offsets alike, is left unplaced with the reason; an eye may switch only where both views
-// are confirmed.
+// a clock that runs unevenly is followed; a player standing still refines nothing; a view that
+// shares too little, or saw another match, is left unplaced with the reason; an eye may switch only
+// where both views are confirmed.
 //
 // ge:summary Tests: replay sync by clock, events and paths against a made match's true offsets
 // ge:keywords test replay-merge sync offset drift confidence span can_switch events paths clock
 // ge:skill replay testing
+#include <algorithm>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -173,7 +175,71 @@ TEST(a_view_that_shares_too_little_is_left_unplaced_with_the_reason) {
   }
   CHECK(gr::sync_views(views, {}, s));
   CHECK(!s[1].placed);
-  CHECK(s[1].note.find("fit two offsets about as well") != std::string::npos);
+  CHECK(s[1].note.find("it shares 0 events") != std::string::npos);
+}
+
+TEST(a_recording_whose_own_clock_runs_unevenly_is_followed) {
+  const Truth t = match();
+  Recording a;
+  a.player = 0;
+  Recording b;
+  b.player = 1;
+  b.start_ms = 12345;
+  b.jitter_ms = 40;
+  b.fast_ppm = -20000;  // two parts in a hundred slow, and four parts faster and back
+  b.uneven = 0.04;
+  for (const bool paths : {true, false}) {
+    b.paths = paths;
+    const std::vector<gr::ViewTimeline> views = {view(t, a), view(t, b)};
+    std::vector<gr::ViewSync> s;
+    CHECK(gr::sync_views(views, {}, s));
+    if (s.size() != 2) return;
+    CHECK_MSG(s[1].placed, s[1].note);
+    CHECK(!s[1].bends.empty());
+    CHECK(s[1].method == (paths ? gr::SyncMethod::paths : gr::SyncMethod::events));
+    // Wherever the sync says it is sure it is right: to the width of a few pictures where paths
+    // were fitted, and by events alone to what a clock can wander between two of them.
+    int64_t worst = 0;
+    for (int64_t server = 20000; server < kMatchMs - 20000; server += 500) {
+      const int64_t at = gr::to_timeline(s[1], local(b, server));
+      if (gr::confidence_at(s[1], at) < (paths ? 0.9F : 0.5F)) continue;
+      worst = std::max(worst, off(at, server));
+    }
+    CHECK_MSG(worst <= (paths ? 130 : 600), std::to_string(worst));
+    // And back again.
+    for (const int64_t l :
+         {int64_t{-500}, int64_t{0}, int64_t{70000}, int64_t{300000}, int64_t{900000}})
+      CHECK(off(gr::to_local(s[1], gr::to_timeline(s[1], l)), l) <= 1);
+  }
+}
+
+TEST(another_match_on_the_map_is_never_joined) {
+  Truth one = match(), two = other_match();
+  add_calls(one);
+  add_calls(two);
+  Recording a;
+  a.player = 0;
+  Recording b;
+  b.player = 1;
+  b.start_ms = 700;
+  Recording c;
+  c.player = 2;
+  c.start_ms = 5000;
+  for (const bool clock : {false, true}) {
+    a.clock = b.clock = c.clock = clock;
+    // Their countdowns and minute calls line up to the millisecond: 19 events, a third of all.
+    std::vector<gr::ViewTimeline> views = {view(one, a), view(two, b), view(one, c)};
+    std::vector<gr::ViewSync> s;
+    CHECK(gr::sync_views(views, {}, s));
+    if (s.size() != 3) return;
+    CHECK(s[0].placed && s[2].placed);
+    CHECK(!s[1].placed);
+    CHECK_MSG(s[1].note.find("another match") != std::string::npos, s[1].note);
+    // The odd one given first does not keep the other two apart.
+    std::swap(views[0], views[1]);
+    CHECK(gr::sync_views(views, {}, s));
+    CHECK(!s[0].placed && s[1].placed && s[2].placed);
+  }
 }
 
 TEST(a_third_view_is_placed_against_those_already_placed) {

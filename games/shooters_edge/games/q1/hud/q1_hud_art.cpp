@@ -152,8 +152,12 @@ bool classic_art(const std::filesystem::path& dir, HudArt* out, std::string* err
   return false;
 }
 
-bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* error,
-                            const PictureUpgrade& upgrade) {
+namespace {
+
+// The set read at `least` picture pixels an art pixel or more; `most` the largest copy met of a
+// picture that keeps to the set's.
+bool from_packs_at(const FileFind& find, HudArt* out, std::string* error,
+                   const PictureUpgrade& upgrade, uint32_t least, uint32_t* most) {
   std::vector<uint8_t> pal_store, wad_store;
   const std::span<const uint8_t> palette = find("gfx/palette.lmp", pal_store);
   if (palette.size() != 768) {
@@ -172,7 +176,7 @@ bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* erro
   // The letters and the numbers may be sharper than the rest (a page that draws them alone large,
   // client/hud/page_letters.hpp): each kind's density is its first picture's, never under the
   // set's.
-  uint32_t density = 0, letters = 0, numbers = 0;
+  uint32_t density = least, letters = 0, numbers = 0;
   const PictureFind pictures = [&](std::string_view name, ui::Image* img) {
     const ge::vfs::WadEntry* e = ge::vfs::wad_find(wad, name);
     if (e == nullptr) return false;
@@ -191,6 +195,7 @@ bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* erro
                      : name.starts_with("num_") || name.starts_with("anum_") ? numbers
                                                                              : density;
     if (kind == 0) kind = std::max(k, density);
+    if (&kind == &density) *most = std::max(*most, k);
     if (k > 0 && kind % k == 0)  // a copy at its kind's density, or a whole step under it
       *img = ui::scaled_nearest(big, static_cast<int>(kind / k));
     else
@@ -204,6 +209,18 @@ bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* erro
   out->palette.assign(palette.begin(), palette.end());  // crosshair_color's indices
   out->finish();
   return true;
+}
+
+}  // namespace
+
+bool classic_art_from_packs(const FileFind& find, HudArt* out, std::string* error,
+                            const PictureUpgrade& upgrade) {
+  uint32_t most = 0;
+  if (!from_packs_at(find, out, error, upgrade, 0, &most)) return false;
+  // A copy finer than the set was read at (a player's own picture beside the pack's): all of it
+  // again at that one's.
+  return static_cast<float>(most) <= out->density ||
+         from_packs_at(find, out, error, upgrade, most, &most);
 }
 
 }  // namespace shooters_edge::hud

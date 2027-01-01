@@ -128,6 +128,19 @@ struct Q2ClientConfig {
   // as the user info carries them (`fov`, `hand`): the window fills them from its settings.
   int fov = 90, hand = 0;
   int msg = 1;  // the least important messages it is sent (0..3)
+  // THE MAP'S VERSION, with `keep_version` set (the window's): a server states its map's checksum,
+  // and a player whose copy is another version joins with the server's (q2_client_maps.cpp): one
+  // kept from before (`map_versions`), else the server's own file or its repositories', else one
+  // from his map sites (`cl_map_sources`; map_sites.hpp), kept beside his copy and drawn while he
+  // is there (`use_map`). When none has it the join ends in words that say what he can do. The
+  // hooks are JoinConfig's.
+  std::string map_sources;
+  std::function<std::vector<std::pair<std::string, std::vector<uint8_t>>>(const std::string& map)>
+      map_versions;
+  std::function<std::string(const std::string& map, uint32_t sum,
+                            const std::vector<uint8_t>& bytes)>
+      keep_version;
+  std::function<void(const std::string& map, const std::string& version)> use_map;
   // The user info's `gender` (male, female or none: how the server words his own deaths; "": not
   // sent).
   std::string gender;
@@ -304,6 +317,12 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   // end fetches from them or not (the settings page's map row offers their maps).
   std::string map_repo, map_repo_named;
   ge::shooter::MapRepoFetch repo;
+  // The map's version (q2_client_maps.cpp): the player's copy is another than the server's and its
+  // version is being fetched; his map sites asked for this level, and `repo` theirs; and why the
+  // level's map is nowhere to be had ("": it is, or nobody looked).
+  bool version_wanted = false, sites_asked = false, from_sites = false;
+  std::string map_nowhere;
+  std::set<std::string> versions_drawn;  // maps `use_map` was given a version of, till it leaves
   // The stage the level's fetch is at (games/q2/net/q2_fetch.hpp: 1 the map and models, 2 what they
   // and the level name, 3 the map's textures; 0 none begun) and every path asked for this
   // connection, each asked once.

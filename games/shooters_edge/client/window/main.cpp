@@ -778,6 +778,7 @@ int run_main(int argc, char** argv) {
   if (!args.timedemo.empty()) bench_ask = args.timedemo;
   if (!args.playdemo.empty() || (on_title && !playback.startup.empty())) {  // or demo_startup
     bench_ask = args.playdemo.empty() ? playback.startup : args.playdemo;
+    early.with_ask = args.playdemo_with;
     play_ask = true;
     attract_at_start = false;
   }
