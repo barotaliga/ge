@@ -64,6 +64,7 @@ struct ServerCfg {
   std::string base = "base";      // the base game directory, under the console's root
   std::string root, keep;         // the folder read first and the one over it ("": no second)
   std::vector<std::string> mods;  // the mods' directories, lowest first
+  std::string scope_names;        // ServerGame::scope_names
   std::string profile;            // a named profile (`duel` reads duel.cfg); "" none
   // The command line as `+commands` (the flags turned into `+set`), kept so a mod switch reads
   // the layers again (main.hpp's server_switch_mods).

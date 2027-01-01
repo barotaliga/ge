@@ -36,6 +36,30 @@ TEST(http_parses_a_request_head) {
   CHECK(http_parse(std::string(kMaxRequest + 10, 'a'), r) == HttpParse::too_big);
 }
 
+TEST(a_server_beside_the_hub_is_joined_by_the_name_the_visitor_used) {
+  const std::string page =
+      "<a href=\"se://join/127.0.0.1:27500\">Join</a><a href=\"/join/127.0.0.1:27500\">Play</a>"
+      "<code>127.0.0.1:27500</code><a href=\"se://join/192.0.2.7:27500\">Join</a>";
+  const auto read_at = [&page](std::string_view host) {
+    Answer a;
+    a.type = "text/html";
+    a.body = page;
+    name_own_machine(a, host);
+    return a.body;
+  };
+  CHECK(read_at("hub.example:28080") ==
+        "<a href=\"se://join/hub.example:27500\">Join</a><a href=\"/join/127.0.0.1:27500\">Play</a>"
+        "<code>hub.example:27500</code><a href=\"se://join/192.0.2.7:27500\">Join</a>");
+  CHECK(read_at("192.168.1.20").find("se://join/192.168.1.20:27500") != std::string::npos);
+  for (const char* same : {"", "localhost:28080", "127.0.0.1:28080", "[::1]:28080", "a\"b"})
+    CHECK(read_at(same) == page);
+  Answer json;
+  json.type = "application/json";
+  json.body = page;
+  name_own_machine(json, "hub.example");
+  CHECK(json.body == page);  // the API's addresses are its own names for the servers
+}
+
 TEST(http_writes_responses_and_events) {
   Answer a;
   a.body = "{\"a\":1}";

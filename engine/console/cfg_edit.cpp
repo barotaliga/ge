@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "console/lex.hpp"
+#include "console/scope.hpp"
 
 namespace ge::console {
 
@@ -19,13 +20,54 @@ namespace {
 // One command's place in the text, blanks round it left out, and the line it stands on.
 struct Span {
   size_t from = 0, to = 0;
-  size_t line = 0, line_end = 0;  // the line's first byte, and one past its last (its '\n' too)
-  bool alone = true;              // the only command of its line
+  size_t line = 0, line_end = 0;   // the line's first byte, and one past its last (its '\n' too)
+  bool alone = true;               // the only command of its line
+  std::vector<std::string> scope;  // the games it is for (console/scope.hpp); empty: everybody's
 };
+
+// The same where the text has scopes: what stands in one knows whose it is, and a scope's own
+// words are no command.
+std::vector<Span> scoped_commands_of(std::string_view text) {
+  std::vector<Span> out;
+  size_t last_end = 0;  // where the line of the part before ends
+  for (ScopePart& p : scope_parts(text)) {
+    const size_t before = p.from == 0 ? std::string_view::npos : text.rfind('\n', p.from - 1);
+    const size_t line = before == std::string_view::npos ? 0 : before + 1;
+    const size_t end = std::min(std::min(text.find('\n', p.to), text.size()) + 1, text.size());
+    const bool shares = line < last_end;
+    if (shares && !out.empty()) out.back().alone = false;
+    last_end = end;
+    if (p.mark) {
+      // Not handed out; what stands after it on its line is not alone.
+      out.push_back({p.from, p.from, line, end, false, {}});
+      continue;
+    }
+    out.push_back({p.from, p.to, line, end, !shares, std::move(p.names)});
+  }
+  std::erase_if(out, [](const Span& s) { return s.from == s.to; });
+  return out;
+}
+
+// Where a new line for everybody may be added at the end: before a scope with no braces, whose
+// lines run to the end of the file.
+size_t end_for_all(std::string_view text) {
+  if (!may_have_scopes(text)) return text.size();
+  size_t at = text.size();
+  bool open = false;
+  for (const ScopePart& p : scope_parts(text)) {
+    if (p.open && !open) {
+      const size_t before = p.from == 0 ? std::string_view::npos : text.rfind('\n', p.from - 1);
+      at = before == std::string_view::npos ? 0 : before + 1;
+    }
+    open = p.open;
+  }
+  return open ? at : text.size();
+}
 
 bool blank(char ch) { return ch == ' ' || ch == '\t' || ch == '\r'; }
 
 std::vector<Span> commands_of(std::string_view text) {
+  if (may_have_scopes(text)) return scoped_commands_of(text);
   std::vector<Span> out;
   for (size_t at = 0; at < text.size();) {
     const size_t end = std::min(text.find('\n', at), text.size());
@@ -35,7 +77,7 @@ std::vector<Span> commands_of(std::string_view text) {
     const auto close = [&](size_t to) {
       while (from < to && blank(text[from])) ++from;
       while (to > from && blank(text[to - 1])) --to;
-      if (to > from) out.push_back({from, to, at, next, true});
+      if (to > from) out.push_back({from, to, at, next, true, {}});
     };
     bool quoted = false;
     size_t i = at;
@@ -83,7 +125,7 @@ Wanted wanted(const Console& c, std::string_view name) {
   return w;
 }
 
-Sets sets(const Console& c, const Wanted& w, std::string_view command, std::string& verb) {
+Sets sets_bare(const Console& c, const Wanted& w, std::string_view command, std::string& verb) {
   const std::vector<std::string> words = tokenize(command);
   if (words.size() < 2) return Sets::none;
   verb = lower(words[0]);
@@ -102,23 +144,44 @@ Sets sets(const Console& c, const Wanted& w, std::string_view command, std::stri
   return scoped ? Sets::game : Sets::common;
 }
 
+// The same for a command where it stands: one in a scope is that game's own value, another
+// game's is none of ours, and one said for several games is never touched.
+Sets sets(const Console& c, const Wanted& w, std::string_view text, const Span& s,
+          std::string& verb) {
+  const Sets what = sets_bare(c, w, text.substr(s.from, s.to - s.from), verb);
+  if (s.scope.empty() || what == Sets::none) return what;
+  if (!std::ranges::any_of(s.scope, [&](const std::string& n) { return c.cvars().in_scope(n); }))
+    return Sets::none;
+  return s.scope.size() > 1 ? Sets::several : what == Sets::common ? Sets::game : what;
+}
+
 // `text` with `command` in place of the last of `found`, the others taken out; below the byte
 // `below` (the end of a line that says it with others), or at the end, when there is no place.
+// `in_scope`: what is written instead where the last one stands in a scope.
 std::string put(std::string_view text, std::vector<Span> found, size_t below,
-                const std::optional<std::string>& command) {
+                const std::optional<std::string>& command, const std::string& in_scope = {}) {
   std::string out(text);
-  const bool in_place = command && !found.empty() && found.back().from >= below;
-  if (in_place) {
-    out.replace(found.back().from, found.back().to - found.back().from, *command);
-    found.pop_back();
-  } else if (command) {
-    const size_t at = below != 0 ? below : out.size();
+  // The place: the last one, and never one in a scope for a line that is everybody's.
+  size_t place = found.size();
+  for (size_t k = found.size(); command && k-- > 0 && place == found.size();)
+    if (found[k].from >= below && (found[k].scope.empty() || !in_scope.empty())) place = k;
+  if (command && place == found.size()) {
+    const size_t at = below != 0 ? below : end_for_all(text);
     const bool open = at > 0 && out[at - 1] != '\n';  // the last line has no line break
     out.insert(at, (open ? "\n" : "") + *command + "\n");
+    for (Span& s : found)
+      if (s.from >= at) {
+        const size_t more = out.size() - text.size();
+        s.from += more, s.to += more, s.line += more, s.line_end += more;
+      }
   }
   // From the last back, so the places before stay right.
   for (size_t k = found.size(); k-- > 0;) {
     const Span& s = found[k];
+    if (k == place) {
+      out.replace(s.from, s.to - s.from, s.scope.empty() && command ? *command : in_scope);
+      continue;
+    }
     if (s.alone) {
       out.erase(s.line, s.line_end - s.line);
       continue;
@@ -146,6 +209,7 @@ std::string with_command(std::string_view text, std::string_view all, Says says,
   std::vector<Span> found;
   size_t below = 0;
   for (const Span& s : commands_of(text)) {
+    if (!s.scope.empty()) continue;  // one game's: everybody's line is the one asked for
     const std::vector<std::string> words = tokenize(text.substr(s.from, s.to - s.from));
     if (words.empty()) continue;
     if (lower(words[0]) == all) below = s.line_end;
@@ -174,7 +238,7 @@ bool cfg_sets(const Console& c, std::string_view text, std::string_view name) {
   const Wanted w = wanted(c, name);
   std::string verb;
   for (const Span& s : commands_of(text))
-    if (sets(c, w, text.substr(s.from, s.to - s.from), verb) != Sets::none) return true;
+    if (sets(c, w, text, s, verb) != Sets::none) return true;
   return false;
 }
 
@@ -184,29 +248,41 @@ std::string cfg_with(const Console& c, std::string_view text, std::string_view n
   std::vector<Span> found;
   std::string verb = w.cvar == nullptr ? "seta" : "";
   size_t below = 0;  // the end of the last line that sets it with others
+  bool shared = false;
   for (const Span& s : commands_of(text)) {
     std::string said;
-    const Sets what = sets(c, w, text.substr(s.from, s.to - s.from), said);
-    if (what == Sets::several) below = s.line_end;
+    const Sets what = sets(c, w, text, s, said);
+    // Said for several games in a scope, it stands over this game's line alone, which goes below it
+    // and says whose it is.
+    if (what == Sets::several && (s.scope.empty() || w.game)) {
+      below = s.line_end;
+      shared = !s.scope.empty();
+    }
     if (what == Sets::none || what == Sets::several || (w.game && what != Sets::game)) continue;
     found.push_back(s);
     if (w.cvar == nullptr && !said.empty()) verb = said;
   }
-  std::string command;
+  std::string command, in_scope;
   if (value) {
     // The name as asked for when it is this game's own, else the setting's.
-    command = (verb.empty() ? "" : verb + " ") +
-              (w.game || w.cvar == nullptr ? lower(name) : w.cvar->name) + " \"";
-    for (const char ch : *value) command.append(ch == '$' ? 2 : 1, ch);
-    command += "\"";
+    const std::string set = verb.empty() ? "" : verb + " ";
+    std::string said = " \"";
+    for (const char ch : *value) said.append(ch == '$' ? 2 : 1, ch);
+    said += "\"";
+    command = set + (w.game || w.cvar == nullptr ? lower(name) : w.cvar->name) + said;
+    if (shared && w.cvar != nullptr) command = set + "game:" + w.cvar->name + said;
+    if (w.game) in_scope = set + (w.cvar == nullptr ? w.name : w.cvar->name) + said;
   }
-  return put(text, std::move(found), below, value ? std::optional(command) : std::nullopt);
+  return put(text, std::move(found), below, value ? std::optional(command) : std::nullopt,
+             in_scope);
 }
 
 bool cfg_binds(std::string_view text, BindMode mode, const std::string& key) {
   for (const Span& s : commands_of(text))
-    if (const auto words = tokenize(text.substr(s.from, s.to - s.from));
-        !words.empty() && binds_key(words, mode, key))
+    if (!s.scope.empty())
+      continue;
+    else if (const auto words = tokenize(text.substr(s.from, s.to - s.from));
+             !words.empty() && binds_key(words, mode, key))
       return true;
   return false;
 }
@@ -227,8 +303,10 @@ std::string cfg_with_bind(std::string_view text, BindMode mode, const std::strin
 bool cfg_makes_alias(std::string_view text, std::string_view name) {
   const std::string n = lower(name);
   for (const Span& s : commands_of(text))
-    if (const auto w = tokenize(text.substr(s.from, s.to - s.from));
-        w.size() > 1 && lower(w[0]) == "alias" && lower(w[1]) == n)
+    if (!s.scope.empty())
+      continue;
+    else if (const auto w = tokenize(text.substr(s.from, s.to - s.from));
+             w.size() > 1 && lower(w[0]) == "alias" && lower(w[1]) == n)
       return true;
   return false;
 }
