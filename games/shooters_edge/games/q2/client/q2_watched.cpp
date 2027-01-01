@@ -17,6 +17,7 @@
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_dm2_internal.hpp"
+#include "shooters_edge/games/q2/defs/q2_item_table.hpp"
 #include "shooters_edge/games/q2/defs/q2_move.hpp"
 #include "shooters_edge/games/q2/net/q2_net_server.hpp"
 #include "shooters_edge/games/q2/net/q2_predict.hpp"
@@ -243,6 +244,20 @@ std::string rules(const Demo& d) {
   return out;
 }
 
+// Its armours go by other names than their colours, which is what people say.
+std::string item(std::string_view class_name, int) {
+  if (class_name == "item_health_mega") return "Megahealth";
+  for (const server::SqItem& i : server::kSqItems) {
+    if (class_name != i.classname) continue;
+    std::string name = i.pickup;
+    if (class_name == "item_armor_body") name += " (red armor)";
+    if (class_name == "item_armor_combat") name += " (yellow armor)";
+    if (class_name == "item_armor_jacket") name += " (green armor)";
+    return name;
+  }
+  return "";
+}
+
 }  // namespace
 
 int q2_followed(const DemoState& s) {
@@ -260,6 +275,7 @@ const WatchedRow kQ2WatchedRow{.hands = &hands,
                                .turned = &turned,
                                .ran_to = nullptr,
                                .move = &make_move,
-                               .rules = &rules};
+                               .rules = &rules,
+                               .item = &item};
 
 }  // namespace shooters_edge::client

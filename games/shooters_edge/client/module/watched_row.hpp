@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "input/controls_watch.hpp"
 #include "replay/commands.hpp"
@@ -58,6 +59,9 @@ struct WatchedRow {
   std::unique_ptr<WatchedMove> (*move)(const LoadedMap& map, const Demo& d);
   // The console lines for playing the map oneself by the match's rules ("deathmatch 1; ...").
   std::string (*rules)(const Demo& d);
+  // What people call a thing lying on the game's maps ("Red Armor"), by its class and its spawn
+  // flags; "" for none worth a name. It is how a way is asked for (client/demos/demo_controls.hpp).
+  std::string (*item)(std::string_view class_name, int flags);
   int longest_ms = 0;  // the longest stretch the game moves a player in one go; 0: any
 };
 
