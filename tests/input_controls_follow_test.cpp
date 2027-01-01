@@ -25,6 +25,8 @@ struct Walker {
   bool ground = true;
   double top = 300;
   double door = 1e9;  // a wall across x
+  double pad = 1e9;   // past this x a teleporter takes him to 2000, 0 and turns him to 120
+  double drift = 0;   // units a second to lower x and y, as a server that rounds places down
 
   void step(double yaw, double forward, double side, bool jump, double s) {
     p.angles[1] = yaw;
@@ -45,8 +47,14 @@ struct Walker {
     if (jump && ground) v[2] = 270;
     v[2] -= 800 * s;
     for (size_t i = 0; i < 3; i++) p.at[i] += v[i] * s;
+    for (size_t i = 0; i < 2; i++) p.at[i] -= drift * s;
     ground = p.at[2] <= 0;
     if (ground) p.at[2] = v[2] = 0;
+    if (p.at[0] > pad && p.at[0] < 1000) {
+      p.at = {2000, 0, 0};
+      p.angles[1] = 120;
+      v = {300 * std::cos(2 * std::numbers::pi / 3), 300 * std::sin(2 * std::numbers::pi / 3), 0};
+    }
     if (p.at[0] > door) {
       p.at[0] = door;
       v[0] = 0;
@@ -79,10 +87,56 @@ gi::ControlsFile way() {
   return rec.finish();
 }
 
+// Six seconds straight on, aslant to both axes.
+gi::ControlsFile straight() {
+  Walker he;
+  he.p.angles[1] = 30;
+  gi::ControlsWatch rec;
+  gi::WatchHands hands;
+  hands.degrees_a_count = {kEach, kEach};
+  gi::Watched w;
+  w.has_commands = true;
+  w.place = he.p;
+  rec.begin({}, hands, {}, w);
+  constexpr double s = 0.012;
+  for (int i = 1; i <= 500; i++) {
+    he.step(30, 1, 0, false, s);
+    w.t = i * s;
+    w.place = he.p;
+    w.commands = {{.seconds = s, .yaw = 30, .forward = 1, .also = {}}};
+    CHECK(rec.add(w));
+  }
+  return rec.finish();
+}
+
+// Along x into a teleporter, and on from where it lets him out.
+gi::ControlsFile through_a_teleporter() {
+  Walker he;
+  he.pad = 500;
+  gi::ControlsWatch rec;
+  gi::WatchHands hands;
+  hands.degrees_a_count = {kEach, kEach};
+  gi::Watched w;
+  w.has_commands = true;
+  rec.begin({}, hands, {}, w);
+  constexpr double s = 0.012;
+  for (int i = 1; i <= 330; i++) {
+    const double yaw = he.p.angles[1], x = he.p.at[0];
+    he.step(yaw, 1, 0, false, s);
+    w.t = i * s;
+    w.place = he.p;
+    w.at_once = he.p.at[0] > x + 1000;
+    w.commands = {{.seconds = s, .yaw = yaw, .forward = 1, .also = {}}};
+    CHECK(rec.add(w));
+  }
+  return rec.finish();
+}
+
 struct End {
   double off = 0;     // from where the recording ended
   double jumped = 0;  // where he left the ground: how far along the last leg
   double seconds = 0;
+  double beside = 0;  // the farthest beside `straight` after its first two seconds
   bool lost = false;
 };
 End play(const gi::ControlsFile& f, Walker he, bool follow) {
@@ -103,6 +157,9 @@ End play(const gi::ControlsFile& f, Walker he, bool follow) {
     sense.degrees_a_count = {kEach, kEach};
     const uint64_t clock = follow ? guide.frame(player, before + 1'000'000, q, window, sense)
                                   : player.frame(before + 1'000'000, q, window, &he.p);
+    if (clock - kStart > 2'000'000'000)
+      end.beside =
+          std::max(end.beside, std::fabs(he.p.at[0] * 0.5 - he.p.at[1] * std::numbers::sqrt3 / 2));
     CHECK(clock > before && clock - before < 30'000'000);
     double yaw = he.p.angles[1];
     for (const gi::Event& e : q.events)
@@ -151,6 +208,26 @@ TEST(a_slower_and_a_faster_player_jump_where_he_did) {
     CHECK_MSG(std::fabs(exact.jumped - there) > 15, std::to_string(exact.jumped - there));
     CHECK_MSG(!e.lost && std::fabs(e.jumped - there) < 12, std::to_string(e.jumped - there));
     CHECK_MSG(e.off < 15, std::to_string(e.off));
+  }
+}
+
+TEST(a_way_goes_on_behind_a_teleporter) {
+  const auto f = through_a_teleporter();
+  for (const double side : {-40.0, 0.0, 40.0}) {
+    Walker he;
+    he.pad = 500;
+    he.p.at = {0, side, 0};
+    const End e = play(f, he, true);
+    CHECK_MSG(!e.lost && e.off < 6, std::to_string(side) + ": " + std::to_string(e.off));
+  }
+}
+
+TEST(a_steady_drift_is_steered_out) {
+  for (const double drift : {-4.6, 4.6, 9.0}) {
+    Walker he;
+    he.drift = drift;
+    const End e = play(straight(), he, true);
+    CHECK_MSG(!e.lost && e.beside < 0.6, std::to_string(e.beside));
   }
 }
 

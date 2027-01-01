@@ -7,13 +7,16 @@
 // BEFORE EACH PICTURE the player's place is held against where the recording was then:
 //   beside the way  the view is turned a little (at most `kFollowTurn` degrees, and back again), so
 //                   the same keys take him back to it, on the ground and in the air
+//                   What keeps drifting him to one side is summed up and steered against, so he
+//                   walks on the way and not a few units beside it
 //   behind it       the picture is held: the keys stay as they are a picture longer, so a jump
 //                   comes at the edge he runs to and not at the moment it had
 //   ahead of it     two pictures are given at once, when no key changes in them
 //   far off it      `kFollowFar` units for `kFollowPatience` seconds, and it is `lost`: a door was
 //                   shut, a lift was away, someone stood in the way. Better than a run at a wall.
 // Between two places of the file the way is a curve through both with the speeds he had. A
-// teleporter's two ends have no way between them, and nothing is held against it there.
+// teleporter's two ends have no way between them, and nothing is held against it there; it sets his
+// view, so the turn he was steered by is gone with it.
 //
 // THE KEYS AND THE SHOTS ARE THE RECORDING'S, but not to the degree: a fault that is to come back
 // exactly is played without it.
@@ -25,6 +28,7 @@
 // ge:test tests/input_controls_follow_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -68,6 +72,7 @@ class ControlsFollow {
   std::vector<Spot> spots_;
   double turned_ = 0, want_ = 0;  // degrees to his left of where the recording looks: now, next
   double off_ = 0, far_for_ = 0;
+  std::array<double, 2> drift_{};  // units along x and y steered for beside the error itself
   int since_slip_ = 0;
   bool first_ = true;
 };

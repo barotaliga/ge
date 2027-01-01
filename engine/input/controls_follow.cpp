@@ -15,7 +15,11 @@ namespace {
 
 constexpr double kDegrees = 180 / std::numbers::pi;
 constexpr double kMakeGood = 0.4;   // the seconds an error is made good in
-constexpr double kNear = 1.0;       // units beside the way that are left alone
+constexpr double kNear = 0.25;      // units beside the way left alone: more, and he sways across it
+constexpr double kSumIn = 0.6;      // the seconds a lasting error is summed up in
+constexpr double kForget = 8;       // and those the sum is forgotten in
+constexpr double kSumFar = 8;       // units: farther off is a push, not a drift
+constexpr double kSumMost = 4;      // of the sum: a drift of some 10 units a second
 constexpr double kMoving = 60;      // slower than this, he has no way to be turned along
 constexpr double kTurnSpeed = 120;  // degrees a second the correction changes at
 constexpr int kSlipEvery = 3;       // one picture in so many is held or doubled at most
@@ -75,7 +79,17 @@ void ControlsFollow::steer(const ControlsPlace& to, const ControlsPlace& is, dou
   if (speed(to) > kMoving && speed(is) > kMoving) {
     const double x = to.velocity[0] / speed(to), y = to.velocity[1] / speed(to);
     double beside = x * (to.at[1] - is.at[1]) - y * (to.at[0] - is.at[0]);  // the way is that left
+    // Kept as a direction on the map: a server that rounds places down drifts him one way there,
+    // whichever way he turns.
+    for (double& d : drift_) d -= d * std::min(seconds / kForget, 1.0);
+    if (std::fabs(beside) < kSumFar) {
+      drift_[0] -= y * beside * seconds / kSumIn;
+      drift_[1] += x * beside * seconds / kSumIn;
+      if (const double n = std::hypot(drift_[0], drift_[1]); n > kSumMost)
+        for (double& d : drift_) d *= kSumMost / n;
+    }
     beside = std::copysign(std::max(std::fabs(beside) - kNear, 0.0), beside);
+    beside += x * drift_[1] - y * drift_[0];
     if (beside != 0) {
       const double back = std::atan2(beside, speed(to) * kMakeGood) * kDegrees;
       const double goes = turn(heading(x, y), heading(is.velocity[0], is.velocity[1]));
@@ -122,6 +136,9 @@ uint64_t ControlsFollow::frame(ControlsPlayer& player, uint64_t wall_ns, Queue& 
     const std::optional<ControlsPlace> to = way(now);
     off_ = to ? apart(*to, is) : 0;
     far_for_ = off_ > kFollowFar ? far_for_ + seconds : 0;
+    // Between a teleporter's ends: it sets his view, and he comes out looking where the recording
+    // did.
+    if (!to && !spots_.empty() && now > spots_.front().t && now < spots_.back().t) turned_ = 0;
     want_ = turned_;
     if (to && off_ <= kFollowFar) {
       steer(*to, is, seconds);

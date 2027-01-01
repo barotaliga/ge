@@ -259,7 +259,7 @@ bool move_copy(MoveState& m, std::string* error, const std::function<void(double
     if (stop != nullptr && stop->load()) return false;
     const fs::path old = from / f.rel;
     MovedFile out{.rel = f.rel.generic_string(),
-                  .to = names.place(to, f.rel),
+                  .to = names.place(to, m.place ? m.place(f.rel) : f.rel),
                   .size = f.size,
                   .time = f.time};
     const uint64_t at = done;
@@ -354,11 +354,13 @@ DataMove::~DataMove() {
   if (thread_.joinable()) thread_.join();
 }
 
-void DataMove::start(const std::string& from, const std::string& to) {
+void DataMove::start(const std::string& from, const std::string& to,
+                     std::function<fs::path(const fs::path&)> place) {
   if (thread_.joinable()) return;
   state_ = {};
   state_.from = from;
   state_.to = to;
+  state_.place = std::move(place);
   error_.clear();
   share_ = 0;
   done_ = false;

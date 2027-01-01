@@ -11,6 +11,7 @@
 #include <iterator>
 #include <utility>
 
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -39,6 +40,7 @@ bool keep_download(SearchPath& files, const std::string& basedir, const std::str
   if (origin != nullptr && !basedir.empty() && plain_folder(origin->folder)) {
     fs::path dir = on_disk_any_case(basedir, origin->folder);
     if (dir.empty()) dir = fs::path(basedir) / origin->folder;
+    dir = kept_path(dir.string());
     ge::vfs::Kept kept;
     if (ge::vfs::keep_in_partial(dir.string(), *origin, path, bytes, &kept, &out->why)) {
       out->on_disk = kept.on_disk;
@@ -60,7 +62,8 @@ bool keep_download(SearchPath& files, const std::string& basedir, const std::str
     }
   }
   // Loose, at its place in the game's folder.
-  const fs::path dir = ours ? fs::path(files.folder) : fs::path(basedir) / gamedir;
+  fs::path dir = ours ? fs::path(files.folder) : fs::path(basedir) / gamedir;
+  if (!dir.empty()) dir = kept_path(dir.string());
   if (dir.empty() || (!ours && !plain_folder(gamedir))) {
     error = "no game folder to keep " + path + " in";
     return false;
@@ -110,7 +113,7 @@ bool keep_in_map_pack(SearchPath& files, MapPackKeeper& keeper, const std::strin
   held.emplace_back(name, bytes);
   ge::vfs::MapPackWritten written;
   std::string why;
-  if (!ge::vfs::write_map_pack(files.folder, held, keeper.joining, &written, &why)) {
+  if (!ge::vfs::write_map_pack(kept_path(files.folder), held, keeper.joining, &written, &why)) {
     error = why;
     return false;
   }

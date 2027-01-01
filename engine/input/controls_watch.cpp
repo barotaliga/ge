@@ -20,6 +20,10 @@ namespace {
 constexpr DeviceId kKeyboard = 1, kMouse = 2;  // as the file numbers them
 constexpr double kSkipped = 1.0;  // the demo's time moved on by more than this: it was wound
 
+// A teleporter's turn: how late it may come (a server tells it apart from the new place), and the
+// degrees it is at least, as a step and as a speed, so that a hand's own turn is not taken for it.
+constexpr double kTurnLate = 0.3, kTurnLeast = 20, kTurnSpeed = 400;
+
 // The keys of the file: the event's name, the console's name for it.
 struct Key {
   std::string_view name, bound;
@@ -150,6 +154,8 @@ void ControlsWatch::begin(ControlsStart start, const WatchHands& hands, FitStep 
   start_.place = first.place;
   tick_t_ = first.t;
   way_ = first.place;
+  pitch_ = first.place.angles[0];
+  yaw_ = first.place.angles[1];
 }
 
 void ControlsWatch::picture(Picture p, const ControlsPlace* before) {
@@ -158,7 +164,16 @@ void ControlsWatch::picture(Picture p, const ControlsPlace* before) {
     next_place_us_ = us_ + kPlaceEveryNs / 1000;
   }
   us_ += static_cast<uint64_t>(std::llround(p.seconds * 1e6));
+  pitch_ = p.pitch;
+  yaw_ = p.yaw;
   pictures_.push_back(std::move(p));
+}
+
+bool ControlsWatch::turned_by_map(double pitch, double yaw, double seconds) {
+  const double step = std::max(std::fabs(turn(yaw_, yaw)), std::fabs(pitch - pitch_));
+  if (us_ >= turn_until_us_ || step < std::max(kTurnLeast, kTurnSpeed * seconds)) return false;
+  turn_until_us_ = 0;  // it turns him once
+  return true;
 }
 
 bool ControlsWatch::add(const Watched& w) {
@@ -172,6 +187,8 @@ bool ControlsWatch::add(const Watched& w) {
     ended_ = "The player died.";
   if (!ended_.empty()) return false;
 
+  if (w.at_once) turn_until_us_ = us_ + static_cast<uint64_t>(kTurnLate * 1e6);
+
   if (exact_) {
     // Where he was is known before the first one only.
     const ControlsPlace* before = &last_.place;
@@ -179,6 +196,7 @@ bool ControlsWatch::add(const Watched& w) {
     if (w.lost > 0 && !pictures_.empty()) {
       Picture same = pictures_.back();
       same.also.clear();
+      same.given = false;
       same.place.reset();
       for (int i = 0; i < std::min(w.lost, 1000); i++) {
         picture(same, before);
@@ -193,7 +211,9 @@ bool ControlsWatch::add(const Watched& w) {
           pictures_.back().also = c.also;
         continue;
       }
-      picture({c.seconds, c.pitch, c.yaw, c.forward, c.side, c.held, one_line(c.also), {}}, before);
+      const bool given = turned_by_map(c.pitch, c.yaw, c.seconds);
+      picture({c.seconds, c.pitch, c.yaw, c.forward, c.side, c.held, one_line(c.also), {}, given},
+              before);
       before = nullptr;
     }
     last_ = w;
@@ -222,14 +242,26 @@ void ControlsWatch::add_ways(const Watched& w) {
   }
   bool at_once = to.at_once;
   std::string also = one_line(to.also);
+  // The map turns him in one picture, however far apart the demo's moments are.
+  bool given =
+      tick_t_ + hands_.picture <= to.t + 1e-9 &&
+      turned_by_map(to.place.angles[0], to.place.angles[1], to.at_once ? 0.0 : to.t - tick_t_);
+  if (given) last_.place.angles = to.place.angles;
   for (; tick_t_ + hands_.picture <= to.t + 1e-9; tick_t_ += hands_.picture) {
     // A teleporter's two ends have no way between them.
     const double k = to.at_once ? 1.0 : (tick_t_ + hands_.picture - last_.t) / passed;
     const ControlsPlace at = between(last_.place, to.place, std::clamp(k, 0.0, 1.0));
     fit_.step(at, hands_.picture, to.held, std::exchange(at_once, false));
-    picture(
-        {hands_.picture, at.angles[0], at.angles[1], 0, 0, to.held, std::exchange(also, {}), {}},
-        &way_);
+    picture({hands_.picture,
+             at.angles[0],
+             at.angles[1],
+             0,
+             0,
+             to.held,
+             std::exchange(also, {}),
+             {},
+             std::exchange(given, false)},
+            &way_);
     way_ = at;
   }
   // Moments closer than a picture: what they told waits for the next.
@@ -310,6 +342,10 @@ ControlsFile ControlsWatch::finish() {
       h.hold(f, static_cast<Which>(k), part[k], length * 1000);
     }
     std::ranges::stable_sort(f.q.events, {}, &Event::t_ns);
+    if (p.given) {
+      h.pitch = p.pitch;
+      h.yaw = p.yaw;
+    }
     h.look(f, p.pitch, p.yaw);
   }
   const std::array<const std::string*, kAll> commands = {

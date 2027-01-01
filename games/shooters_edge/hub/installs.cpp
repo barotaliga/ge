@@ -17,6 +17,7 @@
 #include <utility>
 
 #include "cli/game/gamecli.hpp"
+#include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/client/content/install_search.hpp"
 #include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -64,6 +65,7 @@ cl::DataFolders hub_data_folders() {
 
 cl::BaseGame hub_games_loaded() {
   const cl::DataFolders folders = hub_data_folders();
+  cl::use_folders(folders, placed());  // where what is made for each game is kept
   cl::BaseGame base = cl::read_base_game(cl::series_settings_files(folders.root, placed()), {});
   base.from = placed();
   cl::settle_installs(base, folders, {});

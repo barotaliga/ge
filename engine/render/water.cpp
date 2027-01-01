@@ -105,6 +105,7 @@ void stage_body(Water::Slot& slot, const water::Body& body) {
   put(b.emission, o.emission);
   b.emission[3] = static_cast<float>(slot.draw.room);
   put(slot.veil, o.veil);
+  put(slot.shaft, o.shaft);
   const WaterDraw& d = slot.draw;
   b.air[0] = static_cast<float>(d.daylight < 0 ? d.open_sky : d.daylight);
   b.sun[0] = static_cast<float>(d.sunlit < 0 ? b.air[0] : d.sunlit);

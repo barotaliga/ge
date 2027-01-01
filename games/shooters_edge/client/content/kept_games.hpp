@@ -30,7 +30,13 @@
 
 namespace shooters_edge::client {
 
-// The games' files beside the series' config `series` (`<data folder>/settings/config.cfg`): one
+// The config every game shares for `series`: itself, or, for the one in a game's own `se/` folder
+// (classic/content/game_homes.hpp), the data folder's; empty when the program was started in that
+// folder and no other is touched.
+std::filesystem::path shared_config_of(const std::filesystem::path& series);
+
+// The games' files beside the series' config `series` (`<data folder>/settings/config.cfg`; beside
+// the shared one, `shared_config_of`, for a game's own folder, and none when there is none): one
 // for each game the content profiles know, there or not, in the profiles' order.
 std::vector<std::filesystem::path> game_files(const std::filesystem::path& series);
 

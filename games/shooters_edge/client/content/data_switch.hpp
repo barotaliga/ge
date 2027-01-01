@@ -30,6 +30,7 @@ namespace shooters_edge::client {
 struct DataSwitch {
   DataFolders folders;
   std::string placed;  // the folder the program is in
+  std::string note;    // the games whose folder cannot be written (game_home_setup.hpp)
   bool saved = false;  // the settings were saved: is another folder asked for?
   FolderChange change;
   DataMove move;

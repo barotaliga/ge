@@ -627,8 +627,7 @@ bool GameMenu::enhance_game(std::string* error) {
     std::string why;
     if (!ce::open_source(game_, &src, &why)) return refuse(why);
   }
-  const std::filesystem::path root = ge::classic::default_cache_root();
-  if (root.empty())
+  if (ge::classic::cache_root_for(game_).empty())
     return refuse("There is no folder on this computer to keep the enhanced files in.");
   ce::Wants wants;
   wants.install = game_;
@@ -637,7 +636,7 @@ bool GameMenu::enhance_game(std::string* error) {
   const ge::console::Cvar* living = con_ != nullptr ? con_->cvars().find("r_living") : nullptr;
   wants.light = living != nullptr && living->value == "0";  // nothing else reads the rebaked light
   // A pack that does not open fails its run's first stage, its reason in the news.
-  enhancing_->start(std::move(wants), root);
+  enhancing_->start(std::move(wants), {});  // each game's into its own cache
   return true;
 }
 

@@ -252,6 +252,63 @@ TEST(what_no_key_explains_is_counted_and_passed) {
   CHECK_MSG(rec.worst() < 4, std::to_string(rec.worst()));
 }
 
+// A teleporter turns him 90 degrees, in the moment he arrives or a few later (`late`), while his
+// own hand turns him 2 more: only those 2 are the mouse's.
+TEST(a_teleporters_turn_is_the_maps) {
+  for (const bool exact : {true, false}) {
+    for (const int late : {0, 3}) {
+      gi::FitBody he;
+      he.on_ground = true;
+      gi::ControlsWatch rec;
+      gi::Watched w = seen(he, 0);
+      w.has_commands = exact;
+      rec.begin({}, hands(), by_keys, w);
+      constexpr double s = 0.014;
+      for (int i = 1; i <= 100; i++) {
+        if (i == 40) he.place.at[1] += 300;
+        if (i == 40 + late) he.place.angles[1] += 90;
+        if (i == 70) he.place.angles[1] += 2;
+        he = walk(he, 1, 0, 0, s);
+        w = seen(he, i * s);
+        w.at_once = i == 40;
+        w.has_commands = exact;
+        if (exact)
+          w.commands = {{.seconds = s, .yaw = he.place.angles[1], .forward = 1, .also = {}}};
+        CHECK(rec.add(w));
+      }
+      double turned = 0;
+      for (const gi::ControlsFrame& f : rec.finish().frames)
+        for (const gi::Event& e : f.q.events)
+          if (e.type == gi::EventType::mouse_motion) turned -= static_cast<double>(e.v[0]) * 0.066;
+      CHECK_MSG(std::fabs(turned - 2) < 0.01, std::to_string(turned));
+    }
+  }
+}
+
+// A flick of the hand long after a teleporter, or without one, stays the hand's.
+TEST(a_flick_of_the_hand_stays_his) {
+  for (const int teleported : {0, 10}) {
+    gi::FitBody he;
+    gi::ControlsWatch rec;
+    gi::Watched w = seen(he, 0);
+    w.has_commands = true;
+    rec.begin({}, hands(), {}, w);
+    for (int i = 1; i <= 60; i++) {
+      if (i == 50) he.place.angles[1] = 90;
+      w = seen(he, i * 0.014);
+      w.has_commands = true;
+      w.at_once = i == teleported;
+      w.commands = {{.seconds = 0.014, .yaw = he.place.angles[1], .also = {}}};
+      CHECK(rec.add(w));
+    }
+    double turned = 0;
+    for (const gi::ControlsFrame& f : rec.finish().frames)
+      for (const gi::Event& e : f.q.events)
+        if (e.type == gi::EventType::mouse_motion) turned -= static_cast<double>(e.v[0]) * 0.066;
+    CHECK_MSG(std::fabs(turned - 90) < 0.01, std::to_string(turned));
+  }
+}
+
 TEST(it_ends_when_it_is_no_longer_one_players_one_way) {
   gi::FitBody he;
   const auto after = [&](auto change) {

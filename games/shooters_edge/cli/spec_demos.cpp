@@ -8,6 +8,7 @@
 // ge:keywords map-pack demos-pictures
 // ge:skill shooter agent-interface
 // ge:test tests/gamecli_cli_test.cpp
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/cli/spec.hpp"
 
 #include "shooters_edge/cli/bots_train.hpp"
@@ -736,7 +737,9 @@ int cmd_demos_merge(gc::Ctx& ctx) {
   if (out.extension() != ".geds") out += ".geds";
   if (!out.has_parent_path()) {
     const cl::Args a = folders(ctx);
-    out = fs::path(a.basedir) / a.game / "demos" / out;
+    out = fs::path(
+              ge::classic::content::kept_path((fs::path(a.basedir) / a.game / "demos").string())) /
+          out;
   }
   if (fs::exists(out))
     return gc::refuse(ctx, 1, out.string() + " is already there",

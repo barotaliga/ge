@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "shooters_edge/bots/bot_module.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q3/bots/q3_arsenal.hpp"
 #include "shooters_edge/games/q3/server/q3_bot_fill.hpp"
 #include "shooters_edge/games/q3/server/q3_brain.hpp"
@@ -221,7 +222,7 @@ bool on_host_map(GuestMatch& m, const server::RulesRunner& rules, std::string_vi
   ge::shooter::MapSpec spec;
   server::Q3ServerOptions opt;
   opt.read = m.files.read;
-  opt.folder = m.files.folder;
+  opt.folder = ge::classic::content::kept_path(m.files.folder);
   m.map = rules->map_name;
   ++m.generation;
   m.mirrored_at = -1;

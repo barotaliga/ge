@@ -42,6 +42,7 @@
 #include <vector>
 
 #include "server/macros.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q2/server/q2_native_host.hpp"
 
 namespace shooters_edge::server {
@@ -98,7 +99,7 @@ bool clean_path(const char* path, std::string& out) {
 // The folders a read searches, by the mode's path bits.
 std::vector<fs::path> search(const NativeHost& h, uint32_t mode) {
   if ((mode & native::kFsPathBase) != 0 && (mode & native::kFsPathGame) == 0) return {h.base_dir};
-  if ((mode & native::kFsPathGame) != 0 && (mode & native::kFsPathBase) == 0) return {h.write_dir};
+  if ((mode & native::kFsPathGame) != 0 && (mode & native::kFsPathBase) == 0) return h.game_dirs;
   return h.folders;
 }
 
@@ -147,7 +148,7 @@ int64_t fs_open(const char* path, int32_t* handle, uint32_t mode) {
     return -ENOENT;
   }
   const fs::path base = (mode & native::kFsPathBase) != 0 && (mode & native::kFsPathGame) == 0
-                            ? h.base_dir
+                            ? fs::path(ge::classic::content::kept_path(h.base_dir.string()))
                             : h.write_dir;
   if (base.empty()) return -ENOENT;
   const fs::path p = base / rel;
