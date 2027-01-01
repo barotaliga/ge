@@ -1,0 +1,27 @@
+topic: ktx-clan-arena
+title: KTX, clan arena
+about: Two teams in rounds: everybody starts with everything, nothing lies on the map, the last team standing takes the round.
+game: q1
+kind: qw
+mod: ktx
+get: Free: https://builds.quakeworld.nu/ktx/releases/latest/qvm/qwprogs.qvm, saved as ktx/qwprogs.qvm beside id1/.
+mod-settings: k_defmode k_mode k_free_mode k_allowed_free_modes k_defmap k_count
+mod-sets: deathmatch teamplay timelimit fraglimit sv_overtime sv_overtime_minutes sv_lobby
+source: KTX's own settings for the mode (https://github.com/QW-Group/ktx), which it puts in place when the mode starts
+source: The guide to the modes (https://www.quakeworld.nu/guide/gamemodes)
+note: KTX sets by itself: rounds, deathmatch 5, teamplay 4. To change one, players vote in the game or its admin does.
+---
+sv_hostname "KTX, clan arena"    // the name in the server list
+sv_maxclients 8                  // who plays
+sv_maxspectators 8               // who watches, a TV among them
+sv_map dm4                       // the first map
+sv_maprotation "dm6 dm4"         // the maps after it, in turn
+sv_antilag 2                     // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                        // the most moves a second, as leagues play
+
+// KTX's own settings.
+set k_defmode ca                 // the mode the server comes back to
+set k_mode 2                     // a match, not a practice
+set k_free_mode 5                // everybody may change the mode by its command (1on1, 2on2...)
+set k_allowed_free_modes 131071  // every mode of KTX's may be chosen
+set k_count 10                   // the seconds counted down before a match

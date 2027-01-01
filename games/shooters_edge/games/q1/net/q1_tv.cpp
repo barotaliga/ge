@@ -191,6 +191,7 @@ bool q1_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& 
   if (o.has_watch) {
     WatchTvConfig wc;
     if (!o.name.empty()) wc.name = o.name;
+    wc.match_of = o.match_of;
     wc.server_password = o.server_password;
     wc.delay_s = tv_delay(o.delay_s, false);  // a spectator on a live server
     wc.web_port = static_cast<uint16_t>(o.web_port);
