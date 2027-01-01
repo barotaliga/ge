@@ -6,6 +6,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_own_hands.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooter/controls.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace {
@@ -21,6 +22,28 @@ gc::RtcwCommand made(int right = 0) {
 }
 
 }  // namespace
+
+TEST(the_binoculars_stay_up_until_the_next_press_when_set_to_toggle) {
+  ge::console::Console con;
+  ge::shooter::KeyToggles toggles;
+  cl::rtcw_own_hands() = {};
+  cl::rtcw_own_hands().toggles = &toggles;
+  cl::add_rtcw_hand_words(con);
+  const auto press = [&] {
+    con.execute("+zoom");
+    con.execute("-zoom");
+    return (made().weapon_buttons & gc::kRtcwWeaponZoom) != 0 &&
+           (made().weapon_buttons & gc::kRtcwWeaponZoom) != 0;
+  };
+  CHECK(!press());  // held as the game has it: gone when the key is
+  toggles.zoom = true;
+  CHECK(press());
+  CHECK(!press());
+  CHECK(press());
+  toggles.zoom_on = false;  // the window lets go: he died, or the menu opened
+  CHECK(made().weapon_buttons == 0);
+  cl::rtcw_own_hands() = {};
+}
 
 TEST(own_keys_reach_the_next_move_and_words_wait_for_the_game) {
   ge::console::Console con;

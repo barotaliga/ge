@@ -50,6 +50,7 @@ struct Sides {
   RtcwHudOps& out;
   float foot = kFoot;  // no row goes below it
   bool scored = true, sided = true;
+  uint32_t muted = 0;  // a bit a client
 
   bool afar() const { return client < 0; }
   RtcwTint white() const { return {1, 1, 1, solid}; }
@@ -184,6 +185,11 @@ void draw_player(const Sides& b, float x, float y, const RtcwScoreRow& row) {
     name_x += 18;
     most -= 2;
   }
+  if (row.client >= 0 && row.client < 32 && (b.muted >> uint32_t(row.client) & 1U) != 0) {
+    put(b.out, RtcwHudOp::Kind::muted, {name_x, y + 1, 12, 12}, b.white());
+    name_x += 16;
+    most -= 2;
+  }
   std::string name = who.name;
   if (shown_letters(name) > int(most)) name = plain(name, most);
   b.write(name_x, y, std::move(name));
@@ -268,7 +274,8 @@ void rtcw_match_board(const RtcwHudInput& in, float solid, RtcwHudOps& out) {
                  .client = in.player->client,
                  .side = in.player->persistant[kKeptSide],
                  .solid = solid,
-                 .out = out},
+                 .out = out,
+                 .muted = in.match->muted},
                 in,
                 told,
                 *told.texts};

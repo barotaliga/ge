@@ -46,6 +46,7 @@ struct RtcwMatchNow {
   bool board = false;        // the scoreboard is asked for
   int32_t board_since = 0;   // when it last came up
   int32_t board_let_go = 0;  // when it last was no more; 0 never
+  uint32_t muted = 0;        // the places the player muted, a bit each
   bool side_menu = false;    // the page to choose a side and a class is up
 };
 
