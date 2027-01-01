@@ -102,7 +102,7 @@ struct Q3SceneFigure {
   int32_t flash_ms = -1;
   ToldDeath death{};  // a film's: how it died and how long ago (client/figures/told_death.hpp)
   // A film's: his expression and his limbs (client/figures/moved_body.hpp); null: as animated.
-  std::shared_ptr<const MovedBody> moved;
+  std::shared_ptr<const MovedBody> moved = {};
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // The viewer's own: its last hard landing, when on the scene's clock and how far it dips the
