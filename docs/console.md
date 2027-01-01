@@ -866,6 +866,9 @@ own look. A game that uses none of them keeps the menu it had.
   before the menu's input, and passes the events to `handle`. Apply shows the choice and opens the page
   that asks to keep it; unanswered, it goes back after 15 seconds, and until it is kept no setting has
   changed.
+- **The microphone's rows** (`mic_rows.hpp`). `MicRows::add(page)` puts Mic Device, Mic Test and the line
+  that says what is wrong before `voice_threshold` on an audio page; the game hands in its
+  `platform::Microphone`, calls `refresh` each frame and passes the events to `handle`.
 - **Search** (`menu_search.hpp`). `search_menu(menu, text)` gives the rows on every page a player can
   reach, best first, with the way there ("Video > Effects"). It looks at names, setting names, the
   row's other `words`, values, help and page titles; every word typed must be found. It finds

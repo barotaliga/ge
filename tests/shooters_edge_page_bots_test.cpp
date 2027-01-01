@@ -61,8 +61,9 @@ TEST(bots_join_a_pages_match_at_a_button_and_the_match_begins) {
   CHECK(bots.team->maps == 1);  // learnt once
   const auto& a = *bots.team->seats[0];
   const auto& b = *bots.team->seats[1];
-  CHECK(a.name != b.name && a.c->team() != b.c->team());
-  CHECK(a.fighter->team != b.fighter->team);
+  // A free for all: no two bots are mates (a bot with no team has none).
+  CHECK(a.name != b.name && a.c->team().empty() && b.c->team().empty());
+  CHECK(a.fighter->team.empty() && b.fighter->team.empty());
   CHECK(l.room->lobby.phase != sv::LobbyPhase::match);  // the player is not ready yet
 
   cl::listen_lobby(l, "ready");
