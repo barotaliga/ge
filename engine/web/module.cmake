@@ -7,6 +7,7 @@ set(GE_WEB_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/viewer_args.cpp
                     ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/file_list.cpp
                     ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/file_pak.cpp
                     ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/finer.cpp
+                    ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/follow.cpp
                     ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/lock.cpp
                     ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/match_log.cpp
                     ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/own_files.cpp)

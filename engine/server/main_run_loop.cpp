@@ -121,7 +121,7 @@ bool ServerRun::switch_mods() {
     server_tv_close(tv, s.now_us);
     rec = Recording{};
     if (record_begin(rec, s, why)) {
-      server_tv_open(tv, s, tv_sock);
+      tv_open();
       rec_write();
     } else {
       say(stderr, "%s: the TV is off for this match: %s\n", game.binary, why.c_str());

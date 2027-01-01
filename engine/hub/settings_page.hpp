@@ -8,11 +8,15 @@
 //   page in another tab goes to the running game at once (`page_commands`).
 // - The play buttons under a game played in the page send the game's own console lines
 //   (`HubSpec::page_add_bot`, `page_ready`, `page_break`) the same way.
+// - A row another turns off (`HubSetting::off_by`) is dimmed while that one is on and keeps its own
+//   value; a row with `pictures` opens a window to pick by them (pick_window.hpp), those of the
+//   game the visitor came from (`/settings?game=<id>`).
 // - A row may move another with it (`HubSetting::along`), and a text row takes a pasted line
 //   (page_config.hpp, the script that changes the config).
 //
-//   settings_answer(spec, target, out)  `/settings` answered; false for another path, or a game
-//                                       that names no settings
+//   settings_answer(spec, target, out, site)  `/settings` answered; false for another path, or a
+//   game
+//                                              that names no settings
 //
 // ge:summary The hub's Settings page (a visitor's config in the browser) and the play buttons
 // ge:keywords hub settings-page config cfg upload download sensitivity invert-mouse page_config
@@ -25,11 +29,13 @@
 #include <string_view>
 
 #include "hub/api.hpp"
+#include "hub/pages.hpp"
 #include "hub/spec.hpp"
 
 namespace ge::hub {
 
-bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out);
+bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out,
+                     const Site& site = {});
 
 // The script that gives the page's game the visitor's config; it follows `var Module=`.
 std::string page_settings_script(const HubSpec& spec);

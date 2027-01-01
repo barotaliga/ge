@@ -260,6 +260,21 @@ TEST(a_tv_node_naming_its_server_puts_a_watch_on_that_servers_record) {
   CHECK(p.nodes[0].status.streams[0].node == tv.address);
   CHECK(p.nodes[0].status.streams[0].viewers == 3);
   CHECK(p.nodes[2].status.streams.empty());
+  // One a browser can watch goes before one it cannot, and one of every view before a spectator's.
+  HubNode page = tv, every = tv;
+  page.address.port = 27901;
+  page.status.keys.emplace_back("web", "27901");
+  every.address.port = 27902;
+  every.status.keys.emplace_back("web", "27902");
+  every.status.keys.emplace_back(std::string(kViewsKey), "all");
+  p.nodes.push_back(page);
+  p.nodes.push_back(every);
+  poller_attach_broadcasts(p);
+  const auto& three = p.nodes[0].status.streams;
+  CHECK(three.size() == 3);
+  CHECK(three.size() == 3 && three[0].node == every.address && three[1].node == page.address &&
+        three[2].node == tv.address);
+  p.nodes.resize(3);
   // Again: the stream is laid once, not twice; gone with the node's record, gone from the card.
   poller_attach_broadcasts(p);
   CHECK(p.nodes[0].status.streams.size() == 1);

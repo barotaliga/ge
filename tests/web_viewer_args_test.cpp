@@ -53,7 +53,8 @@ TEST(wrong_words_are_refused_with_what_the_viewer_takes) {
   ViewerArgs a;
   std::string error;
   CHECK(!parse({}, a, error) &&
-        error.find("none of --demo, --run, --tv, --play and --join") != std::string::npos);
+        error.find("none of --demo, --run, --tv, --play, --join and --preview") !=
+            std::string::npos);
   CHECK(!parse({"--demo=/d/x", "--tv=ws://h:1/", "--stream=1"}, a, error));
   CHECK(error.find("more than one") != std::string::npos);
   CHECK(!parse({"--tv=ws://h:1/"}, a, error) && error.find("--stream") != std::string::npos);
@@ -137,5 +138,18 @@ TEST(a_run_page_s_words_are_read) {
   CHECK(!parse({"--demo=/d/x", "--view=chase"}, a, error) &&
         error.find("goes with --run") != std::string::npos);
   CHECK(!parse({"--demo=/d/x", "--run=/r/x.inputs"}, a, error) &&
+        error.find("more than one") != std::string::npos);
+}
+
+TEST(a_settings_page_s_words_are_read) {
+  ViewerArgs a;
+  std::string error;
+  CHECK(parse({"--preview", "--map=yard", "--game=beta", "--pack=/content/ab.pak.zst"}, a, error));
+  CHECK(a.preview && a.map == "yard" && a.game == "beta" && a.play.empty());
+  CHECK(!parse({"--preview"}, a, error) && error.find("go together") != std::string::npos);
+  CHECK(!parse({"--demo=/d/x", "--map=yard"}, a, error) &&
+        error.find("go together") != std::string::npos);
+  CHECK(!parse({"--preview", "--map=../x"}, a, error));
+  CHECK(!parse({"--play=yard", "--preview", "--map=yard"}, a, error) &&
         error.find("more than one") != std::string::npos);
 }

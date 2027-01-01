@@ -114,6 +114,20 @@ EM_JS(void, ge_web_following, (const char* name), {
   dispatchEvent(new CustomEvent("following", {detail : t}));
 });
 
+EM_JS(void, ge_web_tracking, (const char* state, int names), {
+  const o = {auto : UTF8ToString(state), names : names != 0};
+  dispatchEvent(new CustomEvent("tracking", {detail : o}));
+});
+EM_JS(char*, ge_web_follow, (), {
+  const t = Module.geFollow;
+  if (!t) return 0;
+  Module.geFollow = null;
+  const n = lengthBytesUTF8(t) + 1;
+  const p = _malloc(n);
+  stringToUTF8(t, p, n);
+  return p;
+});
+
 EM_JS(void, ge_web_log, (const char* json),
       { dispatchEvent(new CustomEvent("gamelog", {detail : JSON.parse(UTF8ToString(json))})); });
 
@@ -840,6 +854,25 @@ void page_following(const std::string& name) {
   if (name == told) return;
   told = name;
   ge_web_following(hex_of(name).c_str());  // a classic name is no UTF-8
+}
+
+void page_auto_track(AutoTrack state, bool names) {
+  static AutoTrack told = AutoTrack::none;
+  static bool told_names = false;
+  if (state == told && names == told_names) return;
+  told = state, told_names = names;
+  ge_web_tracking(state == AutoTrack::on    ? "on"
+                  : state == AutoTrack::off ? "off"
+                                            : "none",
+                  names ? 1 : 0);
+}
+
+FollowAsk page_follow() {
+  char* const p = ge_web_follow();
+  if (p == nullptr) return {};
+  FollowAsk a = read_follow_ask(p);
+  std::free(p);
+  return a;
 }
 
 void show_log(MatchLog& log) {

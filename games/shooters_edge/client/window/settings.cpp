@@ -30,6 +30,7 @@
 #include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/content/kept_games.hpp"
+#include "shooters_edge/client/window/settings_report.hpp"
 #include "ui/console_keys.hpp"
 
 namespace shooters_edge::client {
@@ -161,6 +162,7 @@ bool write_settings(ge::console::Console& con, const std::filesystem::path& seri
   const bool leave = to == SaveFor::game && !split && !one_file;  // that file is every game's
   const bool own_written = (leave || con.write_file(con_::kConfigFile, own)) &&
                            con.write_file(con_::kCatalogFile, con_::catalog_text(con.cvars()));
+  if (own_written) con.write_file(kCommandsFile, commands_text(con));
   // A game with its own config (classic/game_configs.hpp) keeps the player's changes there, and
   // the series' config stays as it was, so the other games never see them.
   const bool game_own =
