@@ -526,7 +526,7 @@ TEST(a_server_that_lets_nobody_in_is_heard_while_it_is_asked) {
 TEST(a_checking_servers_own_program_is_fetched_before_the_window_proves_its_packs) {
   const fs::path there = game_folder("ge_q3_remote_late_sv", true);
   const fs::path here = game_folder("ge_q3_remote_late_cl", true);
-  std::vector<uint8_t> filler(64 * 1024);  // some seconds of blocks, not one
+  std::vector<uint8_t> filler(size_t(64) * 1024);  // some seconds of blocks, not one
   for (size_t i = 0; i < filler.size(); i++) filler[i] = uint8_t(i * 31);
   write_pack(there / "baseq3" / "zz-game.pk3", stored_zip({{"vm/cgame.qvm", text("the newer game")},
                                                            {"vm/ui.qvm", text("the newer menus")},
