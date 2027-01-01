@@ -131,7 +131,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
   }
   let cos_i = clamp(dot(d, n), 0.0, 1.0);
   // Half the slope variance lost to the footprint tilts the normal in the plane of incidence.
-  // With no window (WaterQuality::window off) the sheet mirrors the water below at every angle.
+  // With no window (WaterQuality::window off) the surface mirrors the water below at every angle.
   let shut = body.c.w > 0.5;
   let refl3 = select(fresnel_exit_rough(cos_i, sqrt(0.5 * sl.z)), vec3f(1.0), shut);
   let refl = refl3.g;
@@ -188,11 +188,12 @@ fn fs_below(in: VertexOut) -> BelowOut {
   var veil = refl;
   let r = reflect(d, -n);
   let mirror = select(0.0, body.sun.w, body.view.x > 1.5);
+  let c = body.c.rgb * select(1.0, kShutFog, shut);
   if (mirror < 1.0 && body.deep.w < 0.5) {
     var hit = 0.0;
     let m = march_scene(in.rel, r, max(0.02 * dist, 0.25), &hit);
     if (m.a > 0.0) {
-      let through = exp(-body.c.rgb * hit);
+      let through = exp(-c * hit);
       below = m.rgb * m.a * through;
       veil = refl * (1.0 - m.a * dot(through, vec3f(0.2126, 0.7152, 0.0722)));
     }
@@ -200,13 +201,14 @@ fn fs_below(in: VertexOut) -> BelowOut {
   if (mirror > 0.0) {
     var leg = 0.0;
     let m = mirror_along(in.rel, normalize(vec3f(r.x, min(r.y, -0.01), r.z)), uv, dist, &leg);
-    let found = max(m.a, 0.0);
-    let through = exp(-body.c.rgb * leg);
+    // With no window the edge row's map stands in for an image that falls off the picture.
+    let found = select(max(m.a, 0.0), 1.0, shut && m.a == -1.0);
+    let through = exp(-c * leg);
     below = mix(below, m.rgb * found * through, mirror);
     veil = mix(veil, refl * (1.0 - found * dot(through, vec3f(0.2126, 0.7152, 0.0722))), mirror);
   }
   if (shut) {
-    below += shut_light(in.xz, d, n, max(length(px), length(py)), room);
+    below += shut_light(in.xz, d, px, py, room) * (0.5 + 0.5 * veil);
   }
   var out: BelowOut;
   out.colour = vec4f(above * (1.0 - refl3) * (kWaterEta.g * kWaterEta.g) + below * refl3, dist);

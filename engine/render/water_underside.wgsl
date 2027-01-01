@@ -205,15 +205,17 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   // where the water may not mirror the screen (WaterQuality::screen).
   let through = exp(-body.c.rgb * leg_in);
   var back = own;
+  var lacks = 1.0;  // the share of it that mirrors nothing
   if (refl_top.r > 0.02 && body.deep.w < 0.5) {
     let rt = reflect(tin, -top);
     var hit = 0.0;
     let m = march_scene(exit_rel, normalize(vec3f(rt.x, min(rt.y, -0.05), rt.z)), 0.25, &hit);
-    let fog = exp(-body.c.rgb * hit);
+    let fog = exp(-body.c.rgb * select(1.0, kShutFog, shut) * hit);
     back = mix(own, m.rgb * fog + own * (1.0 - fog), m.a);
+    lacks = 1.0 - m.a * dot(fog, vec3f(0.2126, 0.7152, 0.0722));
   }
   if (shut) {
-    back += shut_light(exit_xz, tin, top, max(length(px), length(py)), room);
+    back += shut_light(exit_xz, tin, px * grown, py * grown, room) * lacks;
   }
   let window = above * (1.0 - refl_top) * (kWaterEta.g * kWaterEta.g) + back * refl_top;
   let inside = window * through + own * (1.0 - through);

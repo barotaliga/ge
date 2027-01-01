@@ -37,7 +37,7 @@ struct WaterBody {
   up_view_proj: mat4x4f,  // the view up: world relative to the surface over the eye -> its clip
   levels: array<vec4f, 12>,  // origin x, z, spacing, 0
   pool: vec4f,                   // the living light's grid (wgsl/pool_light.wgsl): points along x, along
-                                 // z, 1 when there is one, 0
+                                 // z, 1 when there is one, its mean luma
   pool_light: array<vec4u, 64>,  // its points, rgb9e5
 }
 

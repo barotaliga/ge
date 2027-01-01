@@ -22,7 +22,7 @@ namespace ge::render {
 
 // As the shaders read it (wgsl/pool_light.wgsl), after a body's own block.
 struct PoolGpu {
-  float info[4] = {0, 0, 0, 0};               // points along x, along z, 1: there is a grid; 0
+  float info[4] = {0, 0, 0, 0};  // points along x, along z, 1: there is a grid; mean luma
   uint32_t light[relight::kPoolPoints] = {};  // x fastest, rgb9e5: shares of the frame's white
 };
 
