@@ -104,10 +104,10 @@ So a line in Quake's `autoexec.cfg` does not stay in Quake: `fov 90` or `bind F5
 quit. What is meant for one game needs one of these:
 
 - a **setting**: `secli settings set fov 120 --game=quake2 --one-game`, and no line for it in `autoexec.cfg`;
-- **keys, aliases or an `autoexec.cfg`** of one game: give that game its own config first. In its console `cfg_save_game`, or
-  from here a first line in it: `secli config bind F5 "cfg_load duel" --game=quake --file=<game>/settings/config.id1.cfg`. Tell the player what
-  that means: from then on what they change in that game stays there, and what they change elsewhere does not reach the
-  settings it has of its own.
+- **keys and aliases** of one game: `secli config bind F5 "cfg_load duel" --game=quake --one-game` (`config alias` the
+  same). It goes into that game's own config, which is made when there is none. Tell the player what that means: from then
+  on what they change in that game stays there, and what they change elsewhere does not reach the settings it has of its own;
+- an **`autoexec.cfg`** of one game: give that game its own config first, by such a key or by `cfg_save_game` in its console.
 
 `cfg_save_auto` says what quitting saves: `1` as above, `0` nothing (only `cfg_save` does), `2` always into the game's
 own config. A config for an occasion can begin with `cfg_save_auto 0` and the one that undoes it end with
