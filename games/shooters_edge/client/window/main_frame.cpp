@@ -513,13 +513,25 @@ FrameEnd main_frame(MainRun& r) {
   }
   // A live broadcast's blocks onto the demo, played once the lead came (tv_live.hpp); held while
   // the game asked at the start (`+set fs_basegame`) is still being opened, so its map is found.
+  if (!r.early.tv_ask.empty()) {  // `watch` in a game with no stream of its own
+    if (bench.active && !end_bench("another broadcast", t, true)) return exit_with(1);
+    cl::tv_watch_stop(tv_watch);
+    tv_watch.node = std::exchange(r.early.tv_ask, {});
+    con_view.set_open(false);
+    game_menu.hide();  // the wait for it is told over the screen
+    r.on_title = false;
+  } else if (tv_watch.on && !bench.active && (stop || remote.active)) {
+    cl::tv_watch_stop(tv_watch);  // waited for no longer
+    remote.left = true;           // with nothing behind it: the title
+  }
   const bool live_before = bench.active;
   const bool game_coming = !r.folder_ask.empty() || r.copy_in.running();
   if (std::string why;
       !game_coming &&
-      !cl::tv_watch_feed(tv_watch, cl::watched_demo(r.early.playback, bench), now / 1000, why) &&
-      !end_bench(why, t))
-    return exit_with(1);
+      !cl::tv_watch_feed(tv_watch, cl::watched_demo(r.early.playback, bench), now / 1000, why)) {
+    if (!end_bench(why, t)) return exit_with(1);
+    remote.left = true;  // the title, with nothing behind it
+  }
   // The broadcast came in: it takes the screen from a menu the game opened at its start.
   if (!live_before && bench.active && tv_watch.on) game_menu.hide();
   if (films_frame(r, t, wall)) return kNextFrame;  // a film: nothing else is drawn or heard

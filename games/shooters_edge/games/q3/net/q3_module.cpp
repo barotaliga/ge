@@ -169,7 +169,7 @@ bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
 }
 
 bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
-  return q3_serve_player_at(served, own_slot(r), at);
+  return q3_serve_player_at(served, own_slot(r), at, q3_remote(r).move_time);
 }
 
 }  // namespace

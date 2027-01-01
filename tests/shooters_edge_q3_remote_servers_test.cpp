@@ -378,6 +378,22 @@ TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   s.remote.hands.forward = 320;
   s.run(0.05);
   CHECK(serve.game->last_cmd[0].forward_move == 64);
+  // A key held for a part of the frame asks for that part, running and walking, whatever speeds
+  // the other games' settings name.
+  shooters_edge::client::ControlSettings keys_held;
+  keys_held.whole_key = kQ3WholeKey;
+  keys_held.forward_speed = 200;
+  const auto asks = [&](float part, bool walks) {
+    ge::shooter::Moves m;
+    m.forward = true;
+    m.part.forward = part;
+    m.speed = walks;  // cl_run is on: the key walks
+    remote_hands(s.remote, m, {}, keys_held, 0.01);
+    s.run(0.05);
+    return int(serve.game->last_cmd[0].forward_move);
+  };
+  CHECK(asks(1, false) == 127 && asks(0.5f, false) == 64 && asks(0.25f, false) == 32);
+  CHECK(asks(1, true) == 64 && asks(0.5f, true) == 32);
   s.remote.hands.forward = 0;
   s.remote.walking = false;
   // The console up: the talk button, and no "any key" though a button is held.
