@@ -237,6 +237,8 @@ struct HubSpec {
   bool stats = false;
   // Whether the hub reads classic servers, so the pages link their Results (results.hpp).
   bool results = false;
+  // Whether the folder of films is there, so the pages link Movies (movies.hpp); the hub's main.
+  bool movies = false;
   // THE VISITOR'S SETTINGS (settings_page.hpp) for the games shown in the page: the Settings
   // page's rows, and the console lines the buttons under a game played there send. Empty: no
   // Settings page, no such button.
