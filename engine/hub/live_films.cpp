@@ -131,7 +131,7 @@ std::map<std::string, LiveFilm> live_films(LiveFilms& l, const fs::path& dir,
       s.film = {};
       std::string error;
       if (!read_film(l, dir, name, stem, s, error))
-        said.push_back("movies: " + name + " is left out: " + error);
+        said.push_back(std::string("movies: ").append(name).append(" is left out: ").append(error));
       now = stamp_of(dir, name, s.beside);  // of the files it names now
       s.stamp = now.words;
       s.film.time_s = now.newest_s;

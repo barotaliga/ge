@@ -7,7 +7,7 @@
 //   packs.again(site, film)                 made anew on the next ask (a map it lacked has come)
 //
 // ge:summary The films' content packs made on a worker thread, one at a time, once a film
-// ge:keywords hub movies FilmPacks film_content worker thread queue live-film
+// ge:keywords hub movies film-packs film_content worker thread queue live-film
 // ge:skill net movie
 // ge:test tests/hub_live_films_test.cpp
 #pragma once

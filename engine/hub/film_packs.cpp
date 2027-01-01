@@ -1,7 +1,7 @@
 // The films' content packs made on a thread of their own (film_packs.hpp).
 //
 // ge:summary FilmPacks defined: the queue, the worker, a failed film tried again later
-// ge:keywords hub movies FilmPacks worker queue retry
+// ge:keywords hub movies film-packs worker queue retry
 // ge:skill net movie
 // ge:test tests/hub_live_films_test.cpp
 #include "hub/film_packs.hpp"
