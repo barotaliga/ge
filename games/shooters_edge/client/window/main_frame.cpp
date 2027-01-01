@@ -314,6 +314,7 @@ FrameEnd main_frame(MainRun& r) {
   const std::string demo_before =
       cl::demo_asked_before(bench_ask, demo_unfed, demo_fed, attract_asked);
   const bool joined_before = remote.active;
+  if (!remote.active) r.late.connection = {};  // the next server's line is judged anew
   // A game's own page over the level has every key and the pointer (game_screen.hpp).
   cl::GameScreen* const page = (listen.map || remote.active) && !bench.active
                                    ? cl::page_screen(game_cvars.screens)

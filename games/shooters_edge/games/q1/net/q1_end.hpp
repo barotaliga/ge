@@ -39,7 +39,7 @@ struct NqClientEnd : JoinedEnd {  // the stage and the frames read are the share
   int64_t moves = 0;      // moves sent
   int setangles = 0;      // the server's turns read
   // The transport: the sequences, the reliable message being joined, the one in flight.
-  uint32_t recv_seq = 0, send_seq = 0, unrel_out = 0;
+  uint32_t recv_seq = 0, send_seq = 0, unrel_out = 0, unrel_in = 0;
   std::vector<uint8_t> partial, in_flight;
   bool pending = false;
   int64_t flight_us = 0;

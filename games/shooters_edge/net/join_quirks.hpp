@@ -21,9 +21,6 @@
 namespace ge::console {
 class Console;
 }  // namespace ge::console
-namespace ge::hud {
-struct NetHistory;
-}  // namespace ge::hud
 namespace ge::server {
 struct SettingsSheet;
 }  // namespace ge::server
@@ -44,12 +41,11 @@ struct JoinQuirks {
   bool weapon_model = true;       // `$cl_weaponmodel` names the held weapon's model
 
   // Hooks; null takes the usual way.
-  const ge::hud::NetHistory* (*net_graph)(const Remote&) = nullptr;  // usual: the end's `net`
-  bool (*net_icon)(const Remote&) = nullptr;                         // usual: never shown
-  void (*each_frame)(Remote&, ge::console::Console&) = nullptr;      // joined or not, every frame
-  std::string (*account_tag)(const Remote&) = nullptr;               // usual: none in its info
-  bool (*phase)(const Remote&, std::string& status) = nullptr;       // usual: not said this way
-  void (*facts)(const Remote&, client::MatchFacts&) = nullptr;       // usual: the module's own path
+  bool (*net_icon)(const Remote&) = nullptr;                     // usual: never shown
+  void (*each_frame)(Remote&, ge::console::Console&) = nullptr;  // joined or not, every frame
+  std::string (*account_tag)(const Remote&) = nullptr;           // usual: none in its info
+  bool (*phase)(const Remote&, std::string& status) = nullptr;   // usual: not said this way
+  void (*facts)(const Remote&, client::MatchFacts&) = nullptr;   // usual: the module's own path
   std::string (*closed_line)(Remote&, const std::string& path, int64_t bytes,
                              bool plain) = nullptr;  // usual: `record_stopped`
   // The level kept for `record` (net/match_record.hpp) where the game's own recorder keeps it

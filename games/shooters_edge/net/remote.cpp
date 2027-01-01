@@ -189,7 +189,6 @@ std::string remote_coming_by_web(const ge::classic::content::WebDownloads& h, do
 
 const ge::hud::NetHistory* remote_net(const Remote& r) {
   if (!r.active || r.watch || r.joined == nullptr) return nullptr;
-  if (r.joined->quirks.net_graph != nullptr) return r.joined->quirks.net_graph(r);
   const JoinedEnd* j = joined_end(r);
   return j != nullptr ? &j->net : nullptr;
 }

@@ -41,9 +41,20 @@ ge::hud::Readings corner_readings(const Listen* l, double fallback_s) {
   return r;
 }
 
+void ConnectionWatch::follow(const ge::hud::NetHistory* net, int level_now, bool standing,
+                             double frame_s) {
+  if (net == nullptr || level_now != level) {
+    *this = {};
+    level = level_now;
+  }
+  if (net == nullptr) return;
+  if (!standing) play_s += frame_s;
+  ge::hud::watch_net(watch, *net, play_s);
+}
+
 void draw_corners(ge::ui::DrawList& dl, int w, int h, const ge::platform::Pacing& pacing,
                   const ge::hud::ReadoutSettings& s, const ge::hud::Readings& r,
-                  const ge::hud::NetHistory* net) {
+                  const ge::hud::NetHistory* net, const ConnectionWatch* connection) {
   const ge::hud::Style style = hud::hud_style();
   const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
   const ge::ui::Rect fps =
@@ -56,6 +67,8 @@ void draw_corners(ge::ui::DrawList& dl, int w, int h, const ge::platform::Pacing
   const float gap = frame.px(4);
   const float below = taken > 0 ? (top > 0 ? top + gap : 0) + taken - gap : top;
   ge::hud::draw_net_graph(dl, frame, style, *net, s.net, below);
+  if (connection != nullptr)
+    ge::hud::draw_net_sign(dl, frame, style, connection->watch, s.net, below);
 }
 
 }  // namespace shooters_edge::client
