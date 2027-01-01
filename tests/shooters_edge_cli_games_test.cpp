@@ -4,7 +4,8 @@
 // name, the rest of a shareware game added later, a mission pack refused without its game; and the
 // agent's skill naming the commands. Fixtures only, never a game's data.
 //
-// ge:summary Tests secli games, games find and games add: the plan, copying, what is skipped, the skill
+// ge:summary Tests secli games, games find and games add: the plan, copying, what is skipped,
+// ge:summary the skill
 // ge:keywords test secli games find add plan yes only select-game kept-games skill
 // ge:skill shooter agent-interface testing
 #include <algorithm>

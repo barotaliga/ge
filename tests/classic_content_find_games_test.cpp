@@ -6,7 +6,8 @@
 // zip and on a disc image; and a found one taken in under the names an install has, with nothing
 // where it was found changed.
 //
-// ge:summary Tests the game finder: odd folders, damaged and missing packs, copies, links, taking in
+// ge:summary Tests the game finder: odd folders, damaged and missing packs, copies, links,
+// ge:summary taking in
 // ge:keywords test find-games game-finder damaged cut-short missing copies combined symlink zip iso
 // ge:keywords import_found parts_of
 // ge:skill classic testing
@@ -280,8 +281,9 @@ TEST(a_found_game_is_taken_in_under_its_own_names) {
 TEST(a_damaged_pack_the_game_plays_without_is_left_out) {
   const fs::path d = fresh("update");
   save(d / "q/baseq3/pak0.pk3", vfs::write_stored_zip(part_files("q3", "baseq3", "pak0.pk3")));
-  const Files later = {{"maps/pro-q3dm6.bsp", Bytes(64, 0)}};  // all zeroes: no map
-  save(d / "q/baseq3/pak6.pk3", vfs::write_stored_zip(later));
+  Bytes later = vfs::write_stored_zip({{"maps/pro-q3dm6.bsp", Bytes(200, 7)}});
+  later[120] ^= 0xff;  // a byte of the map, so its checksum is wrong
+  save(d / "q/baseq3/pak6.pk3", later);
   const content::FindReport r = content::find_games({d.string()});
   const content::FoundGame* q3 = row(r, "q3");
   CHECK(q3 != nullptr);

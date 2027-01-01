@@ -16,7 +16,8 @@
 // them.
 //
 // ge:summary Each game's folder kept in a file of its own in the data folder, for every program
-// ge:keywords kept-games games-folder game_files save_game_files set_game_folder fs_basedir installs
+// ge:keywords kept-games games-folder game_files save_game_files set_game_folder fs_basedir
+// ge:keywords installs
 // ge:keywords one-file-per-game selected-games
 // ge:skill shooter console
 // ge:test tests/shooters_edge_kept_games_test.cpp

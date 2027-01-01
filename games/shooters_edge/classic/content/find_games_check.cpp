@@ -1,8 +1,10 @@
 // A found pack told apart, its bytes checked, and a game weighed by what its packs hold
 // (find_games.hpp § What a pack is, § What is checked, § What is missing).
 //
-// ge:summary The game finder's checks: a pack identified, hashed, its bad files named, a game weighed
-// ge:keywords find-games identify check_pack weigh verify sha256 crc damaged cut-short missing edition
+// ge:summary The game finder's checks: a pack identified, hashed, its bad files named, a game
+// ge:summary weighed
+// ge:keywords find-games identify check_pack weigh verify sha256 crc damaged cut-short missing
+// ge:keywords edition
 // ge:skill classic
 // ge:test tests/classic_content_find_games_test.cpp
 #include <algorithm>

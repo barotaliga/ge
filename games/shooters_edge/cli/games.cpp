@@ -1,6 +1,7 @@
 // The player CLI's games commands (games.hpp).
 //
-// ge:summary secli games, games find and games add: what was found as text and JSON, the plan, adding
+// ge:summary secli games, games find and games add: what was found as text and JSON, the plan,
+// ge:summary adding
 // ge:keywords secli games find add plan yes only anyway quick free-space set_game_folder status
 // ge:skill shooter agent-interface
 // ge:test tests/shooters_edge_cli_games_test.cpp
