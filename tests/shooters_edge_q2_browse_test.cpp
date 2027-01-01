@@ -76,6 +76,7 @@ TEST(the_mode_reads_coop_teams_and_the_single_game) {
   CHECK(mode("\\deathmatch\\1\\dmflags\\64") == "team");   // teams by skin
   CHECK(mode("\\deathmatch\\1\\dmflags\\128") == "team");  // teams by model
   CHECK(mode("\\deathmatch\\1\\dmflags\\16") == "ffa");
+  CHECK(mode("\\deathmatch\\1\\maxclients\\2") == "duel");
   CHECK(mode("\\deathmatch\\0") == "single");
   gn::ServerInfo base;
   CHECK(read(kHead + "\\gamedir\\baseq2\n", base) && base.game.empty());  // the base game

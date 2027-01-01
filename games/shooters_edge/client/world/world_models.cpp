@@ -375,7 +375,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
     m.shapes[model].indices.clear();
     if (model < m.morph.index_counts.size()) m.morph.index_counts[model] = 0;
   }
-  for (size_t i = 0; m.talking.there() && i < size_t(kTalkingPlaces); i++) {
+  for (size_t i = 0; m.talking.there() && i < m.talking.models(); i++) {
     const size_t model = m.talking.first + i;
     if (model < m.morph.index_counts.size()) m.morph.index_counts[model] = 0;
   }
@@ -578,6 +578,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       g.last.frame_a = g.last.frame_b = face->last;
       g.now.blend = g.last.blend = 0;
     }
+    if (p.rides >= 0) ride_hand(m.talking, p, g.now);
     g.warp = p.warp;
     g.alpha = p.alpha;
     g.cut = p.cut;
@@ -840,6 +841,18 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       inner.now.frame_a = inner.now.frame_b = g.now.frame_a - 1;
       inner.last.frame_a = inner.last.frame_b = g.last.frame_a > 0 ? g.last.frame_a - 1 : 0;
       inner.skin = m.fallen.pool.flesh;
+      inner.slot = gr::kNoSlot;
+      inner.material = false;
+      inner.blood = {};
+      inner.glow = 0;
+      m.morph_draws.push_back(inner);
+    }
+    // And the inside of a mouth a film has opened.
+    if (face != nullptr && face->opened && !p.shell_only &&
+        m.morph_draws.size() < gr::kMaxMorphDraws) {
+      gr::MorphDraw inner = g;
+      inner.model = m.talking.mouth(p.talks);
+      inner.skin = gr::kOwnSkin;
       inner.slot = gr::kNoSlot;
       inner.material = false;
       inner.blood = {};

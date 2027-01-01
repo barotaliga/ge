@@ -99,27 +99,6 @@ TEST(scale_cfg_a_kind_is_its_game_with_a_file_of_its_own) {
   CHECK(s.all[2].most == 3 && s.all[0].most == 0 && s.max_servers == 16);
 }
 
-TEST(scale_cfg_the_hub_and_its_recordings_tv) {
-  ServerGame g = two_games();
-  g.scale_hub = "hub --http={port}";
-  g.scale_demo_tv = "tv --port={port} --web={web} --source=hub:{hub}";
-  ScaleSettings s;
-  std::string error;
-  CHECK_MSG(load_scale_cfg(file(scale_cfg_text(g)), g, s, error), error);
-  CHECK(s.hub_on == 1 && s.demo_tv_port == 0 && served(s) == "aa:1000 bb:2000");
-  const auto says = [&](const std::string& text) {
-    return load_scale_cfg(file(text), g, s, error) ? served(s) : error;
-  };
-  CHECK(says("scale_demo_tv_port 900\nscale_demo_tv_web_port 900\n") == "aa:1000 bb:2000");
-  CHECK(says("scale_demo_tv_port 1000\n").find("both 1000") != std::string::npos);
-  CHECK(says("scale_demo_tv_port 900\nscale_demo_tv_web_port 28080\n").find("both 28080") !=
-        std::string::npos);
-  CHECK(says("scale_demo_tv_web_port 900\n").find("needs scale_demo_tv_port") != std::string::npos);
-  CHECK(says("scale_hub 0\nscale_demo_tv_port 900\n").find("set scale_hub 1") != std::string::npos);
-  CHECK(says("scale_hub 0\nscale_demo_tv_port 900\nscale_demo_tv_args \"--playlist=a\"\n") ==
-        "aa:1000 bb:2000");
-}
-
 TEST(scale_cfg_that_does_not_read_changes_nothing) {
   const ServerGame g = two_games();
   ScaleSettings s = scale_defaults(g);

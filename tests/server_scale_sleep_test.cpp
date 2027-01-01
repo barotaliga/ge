@@ -290,48 +290,6 @@ TEST(sleep_a_flood_is_answered_a_few_times_a_second) {
   CHECK(w.front->sleep.throttled == 42);
 }
 
-// A hub asks by the game's own number, which is not the one its players join with: a sleeping
-// server is learned by that one and answers to it, and to no other.
-TEST(sleep_a_hub_asks_by_the_games_own_number) {
-  Sleeper s;
-  static const SleepTalk native{.protocol = 0x1234};
-  s.talk = &native;
-  s.status_protocol = 0x77;
-  s.secret = 5;
-  const gn::Address hub = gn::loopback_v4(4000);
-  gn::Status real;
-  real.name = "Home";
-  uint8_t b[gn::kMaxPacket];
-  std::vector<SleepOut> out;
-  // The server's side: it answers its own number alone.
-  int64_t now = kS;
-  for (int i = 0; i < 100 && !sleep_probe(s, now, out); i++, now += kS / 10) {
-    for (const SleepOut& o : out) {
-      const auto* q = reinterpret_cast<const uint8_t*>(o.bytes.data());
-      const size_t n = gn::status_answer(q, o.bytes.size(), o.to, 0x77, 9, now, real, b, sizeof b);
-      if (n > 0) sleep_learn(s, b, n);
-    }
-    out.clear();
-  }
-  CHECK(s.learned && s.known.has_status);
-  const auto asked = [&](uint32_t number) {
-    uint64_t cookie = 0;
-    gn::Status read;
-    for (int i = 0; i < 2; i++) {
-      out.clear();
-      const size_t n = gn::status_ask(number, 3, cookie, b);
-      sleep_hear(s, SleepTakes::all, b, n, hub, now, out);
-      if (out.empty()) return false;
-      const auto* a = reinterpret_cast<const uint8_t*>(out[0].bytes.data());
-      if (gn::status_read_reply(a, out[0].bytes.size(), 3, cookie, read) == gn::StatusReply::status)
-        return read.name == "Home";
-    }
-    return false;
-  };
-  CHECK(asked(0x77));
-  CHECK(!asked(0x1234));
-}
-
 // The engine's own protocol needs no words: a node connects as to a server, and is held or told.
 TEST(sleep_the_engines_own_protocol_wakes_a_server_too) {
   World w;

@@ -65,10 +65,7 @@ struct Joiner {
 
 struct Sleeper {
   const SleepTalk* talk = nullptr;  // null: this game cannot sleep
-  // The protocol number a status question carries, the game's own (ServerGame::protocol), which
-  // need not be the one its players join with (SleepTalk::protocol). 0: that one.
-  uint32_t status_protocol = 0;
-  uint64_t secret = 0;  // shared with the servers, so they take our challenges
+  uint64_t secret = 0;              // shared with the servers, so they take our challenges
   // Why no server can start now, as the player reads it: the joins that wait are turned away with
   // it. "": one may.
   std::string refusal;

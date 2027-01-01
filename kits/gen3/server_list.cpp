@@ -103,4 +103,16 @@ bool read_master_list(const uint8_t* data, size_t size, std::vector<net::Address
   return true;
 }
 
+std::string plain_listed_name(std::string_view name) {
+  // A mark closing on the one before it is taken with it: `^^22` is `^2` with a `^2` inside.
+  std::string out;
+  for (const char c : name) {
+    if (c != '^' && static_cast<unsigned char>(c) > ' ' && !out.empty() && out.back() == '^')
+      out.pop_back();
+    else if (static_cast<unsigned char>(c) >= ' ' && static_cast<unsigned char>(c) < 127)
+      out += c;
+  }
+  return out;
+}
+
 }  // namespace ge::gen3

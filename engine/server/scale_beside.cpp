@@ -33,7 +33,7 @@ void start(Beside& b, const BesideHost& host, int64_t now_us, std::vector<std::s
   if (!fs::exists(argv[0], ec))
     error = "there is no " + argv[0] + ": put it beside this program";
   else
-    spawn_detached(argv, "", b.log, b.pid, error, b.gives_way);
+    spawn_detached(argv, "", b.log, b.pid, error);
   if (!error.empty()) {
     b.pid = 0;
     b.not_before_us = now_us + 60 * kSecond;
