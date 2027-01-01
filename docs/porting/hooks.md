@@ -118,7 +118,7 @@ The build finds a row by its file and its name (`se_module_table` in
 `attach`, `face_free`, `counts`.
 
 `JoinQuirks` (`net/join_quirks.hpp`), where its join is unlike the others': `client_port`,
-`skins_by_look`, `counts_unanswered`, `rules_words`, `weapon_model`, `net_graph`, `net_icon`,
+`skins_by_look`, `counts_unanswered`, `rules_words`, `weapon_model`, `net_icon`,
 `each_frame`, `account_tag`, `phase`, `facts`, `closed_line`, `level_kept`, `lobby_word`,
 `rules_word`, `own_sheet`, `sheet_info`; and a broadcast watched: `watch_open`, `watch_take`,
 `watch_why`, `watch_live`, `watch_close`.

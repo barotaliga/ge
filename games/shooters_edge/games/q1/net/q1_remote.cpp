@@ -251,6 +251,12 @@ void tick(Remote& r, NqClientEnd& c, int64_t now) {
         message(r, c, msg, true);
       }
     } else if ((word & kUnreliable) != 0 && !payload.empty()) {
+      if (seq < c.unrel_in) continue;        // late: a newer one was read
+      if (c.stage == ClientStage::active) {  // nothing in it says how long a move took
+        ge::hud::net_lost(c.net, seq - c.unrel_in);
+        ge::hud::net_arrived(c.net, -1);
+      }
+      c.unrel_in = seq + 1;
       message(r, c, payload, false);
     }
     if (c.stage == ClientStage::dropped) return;

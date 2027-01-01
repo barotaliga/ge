@@ -37,6 +37,31 @@ void read_told_move(QwClientEnd& c) {
   }
 }
 
+constexpr double kFullLink = 0.75;  // of the rate asked for: what comes in on a full link
+constexpr double kHeldS = 0.035;    // moves overtaken on their way up rarely span so long
+
+void meter_in(QwClientEnd& c, int bytes) {
+  c.in_rate_bytes += bytes;
+  const double passed = c.now - c.in_rate_at;
+  if (passed < 1) return;
+  c.in_rate = static_cast<double>(c.in_rate_bytes) / passed;
+  c.in_rate_at = c.now;
+  c.in_rate_bytes = 0;
+}
+
+// Whether the `told` packets before the one that answers move `ack` were held back for the rate.
+// A classic server says "held back" of a move the next one overtook before it was answered as well
+// (two that bunched on a shaky line, or that one slow frame sent together), so the line must carry
+// about the rate asked for, or have held them for long (a server with a lower limit of its own).
+// Our own protocol's server says it of the rate alone.
+bool full_link(const QwClientEnd& c, uint32_t ack, uint32_t told) {
+  if (told == 0) return false;
+  if (c.native_moved || (c.cfg.rate > 0 && c.in_rate > kFullLink * c.cfg.rate)) return true;
+  const uint32_t first = ack - told;
+  return told < 64 && c.sent_seq[first & 63] == first && c.sent_seq[ack & 63] == ack &&
+         c.sent_at[ack & 63] - c.sent_at[first & 63] > kHeldS;
+}
+
 std::string hex32(uint32_t v) {
   char b[16];
   std::snprintf(b, sizeof b, "0x%x", v);
@@ -371,9 +396,12 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
     } else {
       read_payload(c, buf, size, at);
     }
+    meter_in(c, n);
     // The frames the server says it held back are no loss.
-    const uint32_t held = std::min(c.ch.last_drop, std::exchange(c.choked, 0u));
+    const uint32_t told = std::exchange(c.choked, 0u);
+    const uint32_t held = std::min(c.ch.last_drop, told);
     c.ch.dropped -= held;
+    if (full_link(c, ack, told)) ge::hud::net_choked(c.net, told);
     ge::hud::net_lost(c.net, c.ch.last_drop - held);
     ge::hud::net_arrived(c.net, c.latency > 0 ? c.latency * 1e3 : -1, c.delta_misses != misses);
     if (!c.error.empty()) {
