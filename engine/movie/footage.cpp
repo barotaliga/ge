@@ -1,7 +1,8 @@
 // A recording's players by time, and the slow motion clock (footage.hpp).
 //
 // ge:summary Players between frames, leaps kept, the recording's clock and its inverse
-// ge:keywords movie footage recording player interpolate leap slow-motion clock inverse
+// ge:keywords movie footage find_ways facing
+// ge:keywords recording player interpolate leap slow-motion clock inverse
 // ge:skill movie
 // ge:test tests/movie_footage_test.cpp
 #include "movie/footage.hpp"
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "input/text.hpp"
 
@@ -49,6 +51,40 @@ bool leapt(const Taken& from, const Taken& to) {
   return far > kLeap * (to.at_s - from.at_s) || (!from.there && to.there && far > kElsewhere);
 }
 
+void find_ways(FootagePlayer& player) {
+  constexpr double kGoes = 60;    // units a second: slower, they keep the way they had
+  constexpr double kRound = 0.1;  // the way is from so long before to so long after, s
+  constexpr double kSoon = 0.04;  // a new one is turned to in about this, s
+  constexpr double kFar = 300;    // over the ground, before someone who never turned is one untold
+  std::vector<Taken>& f = player.frames;
+  double way = f.empty() ? 0 : f[0].yaw, far = 0;
+  bool going = false, turns = false;
+  size_t from = 0, to = 0;
+  for (size_t i = 0; i < f.size(); i++) {
+    turns |= f[i].yaw != f[0].yaw || f[i].pitch != f[0].pitch;
+    if (i > 0 && leapt(f[i - 1], f[i]))
+      from = i, going = false;
+    else if (i > 0)
+      far += core::hypot(f[i].pos.x - f[i - 1].pos.x, f[i].pos.z - f[i - 1].pos.z);
+    while (f[from].at_s < f[i].at_s - kRound) from++;
+    to = std::max(to, i);
+    while (to + 1 < f.size() && f[to + 1].at_s <= f[i].at_s + kRound && !leapt(f[to], f[to + 1]))
+      to++;
+    const double dx = f[to].pos.x - f[from].pos.x, dz = f[to].pos.z - f[from].pos.z;
+    const double gap = f[to].at_s - f[from].at_s;
+    if (gap > 0 && core::hypot(dx, dz) > kGoes * gap) {
+      const double now = core::libm::atan2(dx, dz);
+      const double since = going ? f[i].at_s - f[i - 1].at_s : kSoon;
+      way += core::angle_diff(way, now) * std::min(1.0, since / kSoon);
+      going = true;
+    }
+    f[i].way = way;
+  }
+  player.guessed = !turns && far > kFar;
+  if (player.guessed)
+    for (Taken& k : f) k.yaw = k.way;
+}
+
 Taken taken_at(const FootagePlayer& player, double at_s) {
   const std::vector<Taken>& f = player.frames;
   if (f.empty()) return {at_s, {}, 0, 0, false};
@@ -65,6 +101,7 @@ Taken taken_at(const FootagePlayer& player, double at_s) {
   out.pos = {core::lerp(a.pos.x, b.pos.x, t), core::lerp(a.pos.y, b.pos.y, t),
              core::lerp(a.pos.z, b.pos.z, t)};
   out.yaw = a.yaw + core::angle_diff(a.yaw, b.yaw) * t;
+  out.way = a.way + core::angle_diff(a.way, b.way) * t;
   out.pitch = core::lerp(a.pitch, b.pitch, t);
   return out;
 }

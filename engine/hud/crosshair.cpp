@@ -2,7 +2,7 @@
 //
 // ge:summary The crosshair: the colour words, the tint, the cvars, the picture
 // ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha r_crosshair
-// ge:keywords crosshair_image
+// ge:keywords crosshair_image crosshair_gap crosshair_thickness crosshair_outline
 // ge:skill ui
 // ge:test tests/hud_crosshair_test.cpp
 #include "hud/crosshair.hpp"
@@ -93,8 +93,8 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
               .fallback = size,
               .flags = gc::kArchive,
               .help = "How big the crosshair is.",
-              .min = 0.1,
-              .max = 9,
+              .min = kCrosshairSizeLeast,
+              .max = kCrosshairSizeMost,
               .values = "0.1..9: times its own size"},
              &s.size);
   cvars.bind({.name = "crosshair_alpha",
@@ -105,6 +105,35 @@ void add_crosshair_cvars(gc::Cvars& cvars, CrosshairSettings& s) {
               .max = 1,
               .values = "0: not seen; 0..1: see-through; 1: solid"},
              &s.alpha);
+  cvars.bind({.name = "crosshair_gap",
+              .fallback = gc::number_text(s.gap),
+              .flags = gc::kArchive,
+              .help = "How open the crosshair's middle is, for the ten styles r_crosshair picks.",
+              .min = kCrosshairGapLeast,
+              .max = kCrosshairGapMost,
+              .values = "0: the style's own (the default); -20..40: that many pixels wider, on a "
+                        "screen 1080 lines high, negative narrower",
+              .related = "r_crosshair crosshair_thickness crosshair_outline"},
+             &s.gap);
+  cvars.bind({.name = "crosshair_thickness",
+              .fallback = gc::number_text(s.thickness),
+              .flags = gc::kArchive,
+              .help = "How thick the crosshair's lines are, for the ten styles r_crosshair picks.",
+              .min = kCrosshairThinnest,
+              .max = kCrosshairThickest,
+              .values = "0.25..5: times the style's own; 1: the style's own (the default)",
+              .related = "r_crosshair crosshair_gap crosshair_outline"},
+             &s.thickness);
+  cvars.bind({.name = "crosshair_outline",
+              .fallback = gc::number_text(s.outline),
+              .flags = gc::kArchive,
+              .help = "How thick the dark edge round the crosshair is, for the ten styles "
+                      "r_crosshair picks.",
+              .min = 0,
+              .max = kCrosshairOutlineMost,
+              .values = "0: no edge; 0..5: times its own; 1: its own (the default)",
+              .related = "r_crosshair crosshair_gap crosshair_thickness"},
+             &s.outline);
   const char* names[2] = {"crosshair_x", "crosshair_y"};
   const char* helps[2] = {"Moves the crosshair right, in the HUD's pixels.",
                           "Moves the crosshair down, in the HUD's pixels."};
@@ -160,7 +189,7 @@ bool draws_crosshair_style(const CrosshairSettings& s) {
 
 Picture crosshair_picture(const CrosshairSettings& s, const ui::Image& own, float own_density,
                           std::span<const uint8_t> palette, bool* shown, int health) {
-  const double size = std::clamp(s.size, 0.1, 9.0);
+  const double size = std::clamp(s.size, kCrosshairSizeLeast, kCrosshairSizeMost);
   Picture p;
   const bool own_picture = players_picture(s);
   p.image = own_picture ? &s.picture : &own;

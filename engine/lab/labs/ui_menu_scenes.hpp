@@ -25,6 +25,7 @@
 #include "ui/menu.hpp"
 #include "ui/menu_view.hpp"
 #include "ui/raster.hpp"
+#include "ui/screen_rows.hpp"
 
 namespace ge::lab::menu_scenes {
 
@@ -205,6 +206,42 @@ inline Menu settings_page() {
                                         {.id = "back", .text = "BACK", .kind = ItemKind::back}};
   m.open("video");
   return m;
+}
+
+// A desk with two displays, for the screen's rows (ui/screen_rows.hpp).
+struct InventedDesk : ScreenDesk {
+  std::vector<ScreenFacts> all{{"DESK",
+                                {2560, 1440, 60},
+                                {{2560, 1440, 144},
+                                 {2560, 1440, 60},
+                                 {1920, 1080, 144},
+                                 {1920, 1080, 60},
+                                 {1280, 1024, 75},
+                                 {1024, 768, 75}}},
+                               {"LAPTOP", {1920, 1200, 60}, {{1920, 1200, 60}}}};
+  double left = 0;
+  const std::vector<ScreenFacts>& screens() const override { return all; }
+  int screen_under() const override { return 1; }
+  ScreenChoice now() const override { return {ScreenCover::full, 0, {2560, 1440, 60}}; }
+  void try_out(const ScreenChoice&) override { left = 15; }
+  double trial_left() const override { return left; }
+  void keep() override { left = 0; }
+  void go_back() override { left = 0; }
+};
+inline ScreenWords loud_screen_words() {
+  return {.cover = "DISPLAY MODE",
+          .window = "WINDOW",
+          .borderless = "BORDERLESS",
+          .full = "FULLSCREEN",
+          .display = "DISPLAY",
+          .aspect = "ASPECT RATIO",
+          .size = "RESOLUTION",
+          .rate = "REFRESH RATE",
+          .apply = "APPLY",
+          .keep_title = "KEEP THIS SCREEN?",
+          .back_in = "GOING BACK IN ",
+          .keep = "KEEP",
+          .back = "GO BACK"};
 }
 
 inline MenuStyle front_style() {

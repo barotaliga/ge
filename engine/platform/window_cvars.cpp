@@ -62,6 +62,17 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                     .values = "words: desktop (the desktop's own mode) or WxH, WxH@Hz, "
                               "WxH@Hz:bpp, WxH:bpp@Hz; the default the display's own list"},
                    &w.modelist);
+  con.cvars().bind({.name = "vid_resolution",
+                    .fallback = "",
+                    .flags = console::kArchive,
+                    .help = "The full-screen resolution and refresh rate. A display that does not "
+                            "have it is covered in its own.",
+                    .kind = console::CvarKind::text,
+                    .values = "WxH@Hz: that mode while vid_fullscreen is 1 (vid_modes lists them); "
+                              "desktop: the display's own; \"\": the first of vid_modelist (the "
+                              "default)",
+                    .related = "vid_fullscreen vid_display"},
+                   &w.resolution);
   con.cvars().bind({.name = "vid_hwgamma",
                     .fallback = "0",
                     .help = "Whether the brightness (gamma) is set by the display's gamma "
@@ -212,6 +223,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                                                               {"vid_noborder", "vid_geometry"},
                                                               {"vid_noresize", "vid_geometry"}};
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
+  add_screen_commands(con, w);
   add_mouse_sound(con, w);
 }
 
@@ -358,29 +370,13 @@ void follow_window_cvars(Window& window, WindowCvars& w, AudioOut* sound, consol
     if (con != nullptr)
       con->cvars().set("vid_fullscreen_last", std::to_string(w.fullscreen), console::Source::local);
   }
-  // A new mode list takes effect at once, only while full-screen.
-  const bool list_moved = w.fullscreen > 0 && w.modelist != w.modes_applied;
-  w.modes_applied = w.modelist;
-  if (w.fullscreen != w.full_applied || list_moved) {  // the size follows through `resized`
-    FullMode mode;
-    std::string why;
-    const bool own = w.fullscreen > 0 && full_mode_of(w.modelist, w.fullscreen, mode, &why);
-    if (!why.empty()) core::output::debug("platform: " + why + "; the desktop's own mode is used");
-    if (!set_fullscreen(window, w.fullscreen > 0, w.display, own ? &mode : nullptr))
-      w.fullscreen = w.full_applied;
-    w.full_applied = w.fullscreen;
-  }
+  follow_screen(window, w, con);  // the size follows through `resized`
+  const bool full = covers_screen(w);
   const WindowStyle want = window_style(w);
-  if (!w.fullscreen &&
-      (want.border != w.style_applied.border || want.on_top != w.style_applied.on_top ||
-       want.resizable != w.style_applied.resizable)) {
+  if (!full && (want.border != w.style_applied.border || want.on_top != w.style_applied.on_top ||
+                want.resizable != w.style_applied.resizable)) {
     set_window_style(window, want);  // a refusal is said once: it is not asked again
     w.style_applied = want;
-  }
-  if (!w.fullscreen && w.geometry != w.geometry_applied) {
-    WindowPlace place;
-    if (window_place_of(w.geometry, place)) set_window_place(window, place);  // else left as it is
-    w.geometry_applied = w.geometry;
   }
 }
 

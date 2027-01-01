@@ -183,8 +183,9 @@ does not hold up the others.
 puts everyone in it in slow motion while the cameras, words and sounds go on as they were.
 `scene "<name>" from <demo> <when> to <when> [at speed <n>]` is a stretch of a recording, as long as the
 stretch; the same moment may be shown again from elsewhere. `speed to 0.25 over 0.3` slows it, `speed to 1`
-brings it back. The players of a recording do what was recorded; everything else (cameras, music, titles,
-effects) works in it. A staged actor cannot walk into it.
+brings it back. The players of a recording go where it was recorded; everything else (cameras, music, titles,
+effects) works in it. Where they face and look can be said, for that scene: `ada turns ahead` (the way she
+goes), `ada turns to 90`, `ada looks at bo`, `ada looks up 15`; `ada looks as recorded` gives it back. A staged actor cannot walk into it.
 
 Good kills: begin 2 to 4 seconds before, so one sees what they are up against; slow down only the
 last half second; end a second after. Show the victim's side once. Not every kill needs slow motion.
@@ -209,7 +210,9 @@ scene "Everything they do"
   rook walks to desk via door         # or runs to; round walls by itself where the game knows a way
   rook turns to 90 over 0.5
   rook looks at knox                  # with head and eyes, as it goes on; looks ahead: no more
+  rook looks up 20                    # or down, left, right, degrees off the body: looks left 40 down 10
   rook looks ahead
+  rook turns ahead                    # the body the way it goes, as it is when walking or jumping
   rook says "Hello there." voice hello.wav
   knox plays wave                     # an animation of its figure, once
   knox plays fall and stays           # and lies there
@@ -352,7 +355,8 @@ are back when the film ends. Commands, binds and passwords in it are left out.
 
 - `movie_trace` says the camera `is pressed by a wall` or `stands in a wall`: another place for it, or
   nearer behind. It `whips round`: someone passes close by; farther off, or a cut before. Someone
-  `leaps` or `whirls` in view: put a cut there. A player of a recording `slides` or `skips`: the
+  `leaps` or `whirls` in view: put a cut there. A player `never turns`: the recording does
+  not say where they look, so say `ada turns ahead`. A player of a recording `slides` or `skips`: the
   recording is so; take another moment of it. Its file has, picture by picture, `step` (how far it went)
   and `change` (how much that differs from the picture before: near 0 is smooth).
 - The film does not open on a phone: it was saved on Linux, which makes AV1 with Opus. Turn it into what

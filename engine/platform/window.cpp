@@ -34,6 +34,7 @@
 #include "core/output.hpp"
 #include "prof/zones.hpp"
 #include "ui/pointer.hpp"
+#include "ui/screen_modes.hpp"
 
 namespace ge::platform {
 
@@ -57,6 +58,7 @@ struct Window::Impl {
   SDL_MetalView metal_view = nullptr;
   FolderPick pick;
   PointerHold pointer;
+  uint32_t displays_moved = 0;
   SDL_Cursor* picture = nullptr;  // the pointer's own picture; null: the system's arrow
 };
 
@@ -260,7 +262,8 @@ void Window::pixel_size(int& width, int& height) const {
 namespace {
 
 // Whether what came may have brought a hidden pointer back (pointer_hide.hpp).
-bool pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* queue) {
+bool pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* queue,
+          uint32_t& displays_moved) {
   in.pressed.fill(false);
   in.quit = in.focus_lost = in.focus_gained = in.resized = false;
   if (devices) {
@@ -321,6 +324,11 @@ bool pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
       case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
         shaken = true;
         break;
+      case SDL_EVENT_DISPLAY_ADDED:
+      case SDL_EVENT_DISPLAY_REMOVED:
+      case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+        ++displays_moved;
+        break;
       default:
         break;
     }
@@ -334,13 +342,13 @@ bool pump(Window& window, InputSnapshot& in, Devices* devices, input::Queue* que
 }  // namespace
 
 void poll_input(Window& window, InputSnapshot& in) {
-  const bool shaken = pump(window, in, nullptr, nullptr);
+  const bool shaken = pump(window, in, nullptr, nullptr, window.impl_->displays_moved);
   keep_pointer_hidden(window.impl_->window, window.impl_->pointer, shaken);
 }
 
 void poll_input(Window& window, InputSnapshot& in, Devices& devices, input::Queue& queue) {
   GE_ZONE("input");
-  const bool shaken = pump(window, in, &devices, &queue);
+  const bool shaken = pump(window, in, &devices, &queue, window.impl_->displays_moved);
   keep_pointer_hidden(window.impl_->window, window.impl_->pointer, shaken);
 }
 
@@ -560,19 +568,94 @@ bool set_window_place(Window& window, const WindowPlace& place) {
   return ok;
 }
 
-std::vector<std::string> display_modes() {
-  std::vector<std::string> out;
+namespace {
+
+// A mode by its pixels, whatever the platform counts in (a Mac's sizes are points, two pixels
+// each on most of its screens), and by whole hertz: 59.94 is asked for, and shown, as 60.
+ui::ScreenMode screen_mode(const SDL_DisplayMode& m) {
+  const auto pixels = [&m](int n) {
+    return static_cast<int>(std::lround(static_cast<double>(n) * double(m.pixel_density)));
+  };
+  return {pixels(m.w), pixels(m.h), static_cast<int>(std::lround(m.refresh_rate))};
+}
+
+// The display's full-screen modes, each once.
+std::vector<ui::ScreenMode> modes_of(SDL_DisplayID id) {
+  std::vector<ui::ScreenMode> out;
   int count = 0;
-  SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(SDL_GetPrimaryDisplay(), &count);
+  SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(id, &count);
   if (modes == nullptr) return out;
   for (int i = 0; i < count; i++) {
-    const SDL_DisplayMode& m = *modes[i];
-    const std::string one = std::to_string(m.w) + "x" + std::to_string(m.h) + "@" +
-                            std::to_string(std::lround(m.refresh_rate));
+    const ui::ScreenMode one = screen_mode(*modes[i]);
     if (std::find(out.begin(), out.end(), one) == out.end()) out.push_back(one);
   }
   SDL_free(reinterpret_cast<void*>(modes));  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
   return out;
+}
+
+// The display's mode of exactly the size asked for, its rate the nearest (`hz` 0: to the
+// desktop's); of two the same, the one the platform lists first.
+bool exact_mode(SDL_DisplayID id, const FullMode& want, SDL_DisplayMode& out) {
+  const SDL_DisplayMode* own = SDL_GetDesktopDisplayMode(id);
+  const int hz = want.hz > 0 ? want.hz : own != nullptr ? screen_mode(*own).hz : 60;
+  int count = 0, best = -1;
+  SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(id, &count);
+  for (int i = 0; modes != nullptr && i < count; i++) {
+    const ui::ScreenMode m = screen_mode(*modes[i]);
+    if (m.width != want.width || m.height != want.height) continue;
+    const int miss = std::abs(m.hz - hz);
+    if (best >= 0 && miss >= best) continue;
+    best = miss;
+    out = *modes[i];
+  }
+  SDL_free(reinterpret_cast<void*>(modes));  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+  return best >= 0;
+}
+
+}  // namespace
+
+std::vector<std::string> display_modes() {
+  std::vector<std::string> out;
+  for (const ui::ScreenMode& m : modes_of(SDL_GetPrimaryDisplay()))
+    out.push_back(std::to_string(m.width) + "x" + std::to_string(m.height) + "@" +
+                  std::to_string(m.hz));
+  return out;
+}
+
+std::vector<ui::ScreenFacts> screens() {
+  std::vector<ui::ScreenFacts> out;
+  if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return out;  // held for the call, as `displays`
+  int count = 0;
+  SDL_DisplayID* ids = SDL_GetDisplays(&count);
+  for (int i = 0; ids != nullptr && i < count; ++i) {
+    ui::ScreenFacts& s = out.emplace_back();
+    const char* name = SDL_GetDisplayName(ids[i]);
+    s.name = name != nullptr ? name : "";
+    if (const SDL_DisplayMode* own = SDL_GetDesktopDisplayMode(ids[i])) {
+      s.own = screen_mode(*own);
+      s.desk_width = own->w, s.desk_height = own->h;
+    }
+    s.modes = modes_of(ids[i]);
+  }
+  SDL_free(ids);
+  SDL_QuitSubSystem(SDL_INIT_VIDEO);
+  return out;
+}
+
+int display_under(const Window& window) {
+  const SDL_DisplayID under = SDL_GetDisplayForWindow(window.impl_->window);
+  int count = 0, number = 0;
+  SDL_DisplayID* ids = SDL_GetDisplays(&count);
+  for (int i = 0; ids != nullptr && i < count; ++i)
+    if (ids[i] == under) number = i + 1;
+  SDL_free(ids);
+  return number;
+}
+
+uint32_t displays_moved(const Window& window) { return window.impl_->displays_moved; }
+
+void window_size(const Window& window, int& width, int& height) {
+  if (!SDL_GetWindowSize(window.impl_->window, &width, &height)) width = height = 0;
 }
 
 bool set_fullscreen(Window& window, bool on, int display, const FullMode* mode) {
@@ -590,6 +673,11 @@ bool set_fullscreen(Window& window, bool on, int display, const FullMode* mode) 
     } else {
       const SDL_DisplayID id = ids[display - 1];
       SDL_free(ids);
+      // A window in a mode of its display's own stays there: out of the mode before the move.
+      if (SDL_GetWindowFullscreenMode(w) != nullptr && SDL_GetDisplayForWindow(w) != id) {
+        SDL_SetWindowFullscreenMode(w, nullptr);
+        SDL_SyncWindow(w);
+      }
       SDL_SetWindowPosition(w, int(SDL_WINDOWPOS_CENTERED_DISPLAY(id)),
                             int(SDL_WINDOWPOS_CENTERED_DISPLAY(id)));
       SDL_SyncWindow(w);
@@ -599,9 +687,11 @@ bool set_fullscreen(Window& window, bool on, int display, const FullMode* mode) 
   // display's mode closest to the one asked (a depth is not the platform's to choose).
   SDL_DisplayMode closest{};
   const SDL_DisplayMode* use = nullptr;
+  const SDL_DisplayID under = SDL_GetDisplayForWindow(w);
   if (on && mode != nullptr &&
-      SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(w), mode->width, mode->height,
-                                          static_cast<float>(mode->hz), false, &closest))
+      (exact_mode(under, *mode, closest) ||
+       SDL_GetClosestFullscreenDisplayMode(under, mode->width, mode->height,
+                                           static_cast<float>(mode->hz), false, &closest)))
     use = &closest;
   if (!SDL_SetWindowFullscreenMode(w, use) || !SDL_SetWindowFullscreen(w, on)) {
     out::error(std::string("platform: the window could not go ") +

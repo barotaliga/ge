@@ -247,9 +247,59 @@ struct Reader {
     return true;
   }
 
+  // `looks up 20`, `looks left 40 down 10`.
+  bool angles(Words& w, Direction& d) {
+    while (w.wrong.empty()) {
+      const bool up = w.take("up"), down = !up && w.take("down");
+      const bool right = !up && !down && w.take("right");
+      if (!up && !down && !right && !w.take("left")) break;
+      const double by = w.num("how many degrees");
+      (up || down ? d.up : d.side) = up || right ? by : -by;
+      d.angled = true;
+    }
+    if (std::fabs(d.up) > 85 || std::fabs(d.side) > 180)
+      w.refuse("nobody looks that far round: up and down to 85 degrees, left and right to 180");
+    return d.angled;
+  }
+  // Where somebody faces and looks; false when the line says neither.
+  bool facing_verb(Words& w, Direction& d) {
+    if (w.take("turns")) {
+      d.verb = Verb::turn;
+      if (w.take("ahead"))
+        d.ahead = true;
+      else if (w.take("to"))
+        d.facing = facing(w);
+      else
+        w.refuse(d.who + " turns to <degrees or someone>, or turns ahead: the way it goes");
+      return true;
+    }
+    if (!w.take("looks")) return false;
+    d.verb = Verb::look;
+    if (w.take("at"))
+      d.places = w.places("who or what");
+    else if (w.take("ahead"))
+      d.ahead = true;
+    else if (!angles(w, d))
+      w.refuse(w.found() + " where at, ahead, up, down, left or right may");
+    return true;
+  }
+
+  void recorded_verb(Words& w, Direction& d) {
+    if (w.take2("looks", "as") && w.take("recorded")) {
+      d.verb = Verb::look;
+      d.given = true;
+    } else if (!facing_verb(w, d)) {
+      w.refuse(
+          "\"" + d.who +
+          "\" is a player in a recording, who goes where it was recorded; a film can say where "
+          "they face and look: turns to, turns ahead, looks at, looks up, looks ahead, looks as "
+          "recorded");
+    }
+  }
+
   void actor_verb(Words& w, Direction& d) {
     if (const ActorLine& a = s.actors[static_cast<size_t>(s.actor(d.who))]; !a.player.empty())
-      return w.refuse("\"" + d.who + "\" is a player in a recording, who does what was recorded");
+      return recorded_verb(w, d);
     if (w.take2("shown", "at")) {
       d.verb = Verb::shown;
       if (!s.scenes.back().page)
@@ -288,15 +338,7 @@ struct Reader {
       if (w.take("at")) d.places = {w.place("a mark")};
     } else if (w.take("leaves")) {
       d.verb = Verb::leave;
-    } else if (w.take2("looks", "at")) {
-      d.verb = Verb::look;
-      d.places = w.places("who or what");
-    } else if (w.take2("looks", "ahead")) {
-      d.verb = Verb::look;
-      d.ahead = true;
-    } else if (w.take2("turns", "to")) {
-      d.verb = Verb::turn;
-      d.facing = facing(w);
+    } else if (facing_verb(w, d)) {
     } else if (w.take("says")) {
       d.verb = Verb::say;
       d.text = w.word("the words, in quotes");
@@ -313,7 +355,7 @@ struct Reader {
       w.refuse(
           w.found() +
           " where walks to, runs to, moves to, stands, appears, shown at, leaves, looks at, looks "
-          "ahead, turns to, says, plays, holds or fires may");
+          "ahead, looks up, turns to, says, plays, holds or fires may");
     }
   }
 

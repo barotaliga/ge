@@ -17,6 +17,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "server/main.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
@@ -25,7 +26,9 @@
 #include "shooters_edge/client/content/data_move.hpp"
 #include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/listen/host_dedicated.hpp"
 #include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
@@ -130,6 +133,38 @@ TEST(what_is_written_for_the_game_lands_in_its_se_folder) {
   std::vector<uint8_t> store;
   CHECK(!gcc::find_file(path, "sound/a.wav", store).empty());
   CHECK(files(p.quake / "id1") == before && files(p.data) == shared);
+}
+
+TEST(a_server_of_the_game_writes_in_se_and_reads_its_server_cfg_last) {
+  const Player p("ge_game_homes_server");
+  put(p.quake / "id1/server.cfg", "sv_hostname \"beside\"\nsv_maxclients \"5\"\n");
+  put(p.quake / "id1/account.key", "key");
+  put(p.quake / "id1/accounts.log", "ann");
+  cl::use_folders(p.open(), "");
+  const fs::path se = p.quake / "se";
+  // The accounts it had come along; `server.cfg` is the player's own file and is read where it is.
+  CHECK(get(se / "id1/account.key") == "key" && get(se / "id1/accounts.log") == "ann");
+  CHECK(!fs::exists(se / "id1/server.cfg"));
+  put(se / "id1/server.cfg", "sv_hostname \"ours\"\n");
+  const std::string install = p.quake.string();
+  CHECK(fs::path(gcc::kept_root(install)) == se);
+  CHECK(gcc::kept_root((p.data / "q2").string()).empty());  // in the library: beside the game
+  cl::DedicatedHost host;
+  host.root = install;
+  const ge::server::SpawnAsk ask = cl::dedicated_ask(host, "dm4", {});
+  CHECK(ask.root == install && fs::path(ask.keep) == se);
+  const shooters_edge::net::NetModule* quake = shooters_edge::net::net_module("q1");
+  if (quake == nullptr) return;  // a build of another game alone
+  ge::console::Console con;
+  ge::server::ServerConfig config;
+  ge::server::ServerCfg cfg;
+  std::string error;
+  CHECK_MSG(ge::server::server_configure(con, {"--root=" + ask.root, "--keep=" + ask.keep}, config,
+                                         cfg, quake->server_game(), error),
+            error);
+  CHECK(con.cvars().value_of("sv_hostname").value_or("") == "ours");
+  CHECK(con.cvars().value_of("sv_maxclients").value_or("") == "5");
+  CHECK(ge::server::kept_dir(config, "id1") == se / "id1");
 }
 
 TEST(the_settings_are_the_folder_s_own_while_the_shared_ones_say_what_is_played) {

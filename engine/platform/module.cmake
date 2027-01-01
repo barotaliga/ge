@@ -6,6 +6,7 @@ ge_module(ge_platform)
 if(GE_PLATFORM)
   add_library(ge_platform STATIC engine/platform/window.cpp engine/platform/audio.cpp
     engine/platform/devices.cpp engine/platform/pacing.cpp engine/platform/window_cvars.cpp
+    engine/platform/screen_settings.cpp
     engine/platform/reveal.cpp engine/platform/folder_access.cpp engine/platform/raw_mouse.cpp
     engine/platform/x11_errors.cpp engine/platform/controls_deck.cpp
     engine/platform/controls_deck_watch.cpp)
