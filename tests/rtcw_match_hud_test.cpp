@@ -106,7 +106,7 @@ TEST(a_matchs_texts_and_words_reach_the_hud) {
   CHECK(v.match.page_chat.size() == 2 && v.match.page_chat[1].text == "Bo: ready");
   // Shown by the match itself, the lines are for the console alone.
   const auto& prints = play.demo.state.prints;
-  CHECK(prints.size() == 3 && std::ranges::all_of(prints, &cl::DemoPrint::quiet));
+  CHECK(prints.size() == 4 && std::ranges::all_of(prints, &cl::DemoPrint::quiet));
 
   Drawn d(v);
   CHECK(d.over("7:59"));
@@ -116,6 +116,28 @@ TEST(a_matchs_texts_and_words_reach_the_hud) {
   CHECK(d.over("Reinforcements"));
   d.in.time += 1000;
   CHECK(!d.over("Reinforcements"));
+}
+
+// The record of lines a page keeps beside the picture: what everyone read across the screen is in
+// it, what was said to the one watched is not.
+TEST(everyones_news_across_the_screen_is_told_with_the_deaths) {
+  Match t;
+  t.begin();
+  t.tick();
+  t.tick({"cp \"[lof]Bo^7 [lon]joined the Allied team.\n\"", "cp \"Arming dynamite...\" 1",
+          "cp \"Dynamite planted near the Sea Wall!\" 1",
+          "cp \"Allies have stolen\nthe War Documents!\n\" 2",
+          "cp \"Ten seconds until inactivity drop!\n\""});
+  Watch play(std::move(t.file));
+  play.next();
+  play.next();
+  std::vector<std::string> told;
+  told.reserve(play.demo.state.prints.size());
+  for (const cl::DemoPrint& p : play.demo.state.prints) told.push_back(p.text);
+  const std::vector<std::string> news = {"Bo^7 joined the Allied team.\n",
+                                         "Dynamite planted near the Sea Wall!\n",
+                                         "Allies have stolen the War Documents!\n"};
+  CHECK(told == news);
 }
 
 // He alone may press jump, and who watches him reads "following" where he reads that.
