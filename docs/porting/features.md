@@ -200,6 +200,7 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
+- A live match reaches the page through the hub's own port, on http and https alike (M223).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the
   console synonyms it registers. A name its players know that is no synonym goes in
   `menu/modern/old_names.cpp`. To see it: Settings, Search, type `gamma`.

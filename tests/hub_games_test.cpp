@@ -232,7 +232,7 @@ TEST(a_channels_viewer_asks_for_each_map_by_its_name) {
   tv.status.keys = {{"web", "28080"}, {"viewers", "0"}, {"playlist", "12"}};
   f.p.nodes.push_back(tv);
   const std::string h = f.page(watch_path(tv.address, 0));
-  CHECK(has(h, "--tv=ws://") && packs(h) == 0 && !has(h, "--game="));
+  CHECK(has(h, "--tv=/live/") && packs(h) == 0 && !has(h, "--game="));
 }
 
 TEST(a_demos_pack_is_made_from_its_own_game) {
