@@ -225,6 +225,5 @@ These reach a game by themselves once the steps before them are done. Open each 
 
 - Quake: footsteps (it ships no step sounds; remix carries them).
 - Quake II: an item's return as an event in its recordings.
-- Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide), its
-  multiplayer's own pictures (`ui_mp/`: flags, boards, the page of the sides) upscaled (M185).
+- Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide).
 - Every game: maps from the web outside QuakeWorld (M181).
