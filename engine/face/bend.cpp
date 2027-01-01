@@ -1,0 +1,399 @@
+// Where an expression takes every corner of a face, and the face on a frame of its model
+// (face/face.hpp).
+//
+// ge:summary bend: an expression slides the skin's corners and drops the jaw; pose: on a frame
+// ge:keywords face bend pose lid brow smile jaw gaze slide push closest-point
+// ge:skill movie
+// ge:test tests/face_test.cpp
+#include <algorithm>
+#include <cmath>
+
+#include "core/math.hpp"
+#include "face/face_space.hpp"
+
+namespace ge::face {
+
+namespace {
+
+using core::clamp;
+using core::lerp;
+using core::smoothstep;
+
+Vec3 sub(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+Vec3 add(const Vec3& a, const Vec3& b, double k = 1) {
+  return {a.x + b.x * k, a.y + b.y * k, a.z + b.z * k};
+}
+double dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vec3 cross(const Vec3& a, const Vec3& b) {
+  return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+Vec3 unit(const Vec3& v) {
+  const double l = core::hypot3(v.x, v.y, v.z);
+  return l > 1e-12 ? Vec3{v.x / l, v.y / l, v.z / l} : Vec3{0, 0, 0};
+}
+
+// 1 at the middle, 0 from a distance of 1 on, smooth at both.
+double bump(double x, double y) {
+  const double d = 1 - x * x - y * y;
+  return d > 0 ? d * d : 0;
+}
+
+struct Moved {
+  double x = 0, y = 0;            // over the skin
+  double px = 0, py = 0, pz = 0;  // off it
+};
+
+// An eye's lids and what it looks at. Inside its painted edge the picture is pressed together
+// between the lids; the skin over and under it stretches after them.
+void eye(const Face& f, const Spots& s, const Expression& e, int i, const Vec3& p, Moved& m) {
+  const double w = f.marks.eye_wide, h = f.marks.eye_high;
+  const double x = (p.x - s.eye[i].x) / w, y = (p.y - s.eye[i].y) / h;
+  const double over = std::max(1.3, f.marks.brow / h * 0.9), under = -2.6;
+  if (std::abs(x) > 1.8 || y > over || y < under) return;
+  double gx = x, gy = y;
+  const double r = x * x + y * y;
+  if (r < 1) {
+    gx += e.look * 0.5 * (1 - r) * (1 - r) * 1.2;
+    gy += e.lift * 0.5 * (1 - r) * (1 - r) * 1.2;
+  }
+  const double share = e.lid[i] * (1 - smoothstep(0.95, 1.8, std::abs(x)));
+  // Where the lids' edges are: they meet a little under the middle.
+  constexpr double kMeet = -0.35;
+  const double top = share >= 0 ? lerp(1, kMeet, share) : 1 - 0.45 * share;
+  const double low = share >= 0 ? lerp(-1, kMeet, share) : -1 + 0.2 * share;
+  double to = 0;
+  if (gy > 1)
+    to = lerp(top, over, (gy - 1) / (over - 1));
+  else if (gy < -1)
+    to = lerp(low, under, (gy + 1) / (under + 1));
+  else
+    to = lerp(low, top, (gy + 1) / 2);
+  m.x += (gx - x) * w;
+  m.y += (to - y) * h;
+}
+
+void brow(const Face& f, const Spots& s, const Expression& e, int i, const Vec3& p, Moved& m) {
+  const double left = i == 0 ? 1 : -1, x = p.x - s.eye[i].x, y = p.y - s.eye[i].y - f.marks.brow;
+  const double all = bump(x / 0.55, y / 0.34);
+  m.y += e.brow[i] * 0.15 * all;
+  const double in = bump((x + left * 0.24) / 0.36, y / 0.34);
+  const double out = bump((x - left * 0.22) / 0.34, y / 0.34);
+  m.y += e.knit * (-0.14 * in + 0.05 * out);
+  m.x -= left * e.knit * 0.05 * in;
+  m.pz += (std::max(0.0, e.knit) * 0.035 * in) + std::max(0.0, -e.brow[i]) * 0.02 * all;
+}
+
+void mouth(const Face& f, const Spots& s, const Expression& e, const Vec3& p, int half, Moved& m) {
+  const double wide = 0.5 * std::abs(s.corner[0].x - s.corner[1].x);
+  const OnMouth on = on_mouth(f, p);
+  for (int i = 0; i < 2; i++) {
+    const double left = i == 0 ? 1 : -1;
+    const double x = p.x - s.corner[i].x, y = p.y - s.corner[i].y, r = wide * 1.35;
+    const double near = bump(x / r, y / r);
+    m.y += e.corner[i] * (e.corner[i] > 0 ? 0.62 : 0.5) * wide * near;
+    m.x += left * (0.34 * e.wide + 0.1 * std::abs(e.corner[i])) * wide * near;
+    // The cheek over the corner goes up with a smile and bunches.
+    const double cx = x - left * 0.06, cy = p.y - lerp(s.corner[i].y, s.eye[i].y, 0.45);
+    const double cheek = bump(cx / 0.5, cy / 0.45);
+    const double up = std::max(0.0, e.corner[i]);
+    m.y += 0.07 * up * cheek;
+    m.pz += (0.07 * up + 0.13 * e.puff) * cheek;
+    m.px += left * 0.05 * e.puff * cheek;
+  }
+  const double mid = clamp(1 - on.along * on.along, 0, 1);
+  const bool upper = half == 1 || (half == 0 && on.over >= 0);
+  if (upper) {
+    const double fall = 1 - smoothstep(0, 0.4, on.over);
+    m.y += (0.13 * e.lip + 0.03 * e.open) * mid * fall;
+    return;
+  }
+  // The jaw: the lip's middle comes down the most, the corners stay, the chin goes whole.
+  const double drop = 0.4 * e.open, chin = std::max(0.15, -on_mouth(f, s.chin).over);
+  const double across = 1 - smoothstep(0.55, 1.15, std::abs(p.x - s.chin.x));
+  const double down = smoothstep(0, chin * 0.8, -on.over);
+  const double neck = 1 - smoothstep(chin * 1.05, chin * 1.05 + 0.7, -on.over);
+  const double share = lerp(mid, across, down) * neck;
+  m.py -= drop * share;
+  m.pz -= drop * 0.25 * share * down;
+}
+
+}  // namespace
+
+Vec3 to_face(const Face& f, const Vec3& model) {
+  const Vec3 d = sub(model, f.middle);
+  return {dot(d, f.side) / f.unit, dot(d, f.up) / f.unit, dot(d, f.out) / f.unit};
+}
+
+Spots spots_of(const Face& f) {
+  Spots s;
+  for (int i = 0; i < 2; i++) {
+    s.eye[i] = to_face(f, f.marks.eye[i]);
+    s.corner[i] = to_face(f, f.marks.mouth[i]);
+  }
+  s.mouth = {(s.corner[0].x + s.corner[1].x) / 2, (s.corner[0].y + s.corner[1].y) / 2,
+             (s.corner[0].z + s.corner[1].z) / 2};
+  s.chin = to_face(f, f.marks.chin);
+  return s;
+}
+
+bool set_space(const Skin& skin, Face& f, std::string& error) {
+  const Marks& m = f.marks;
+  const Vec3 across = sub(m.eye[0], m.eye[1]);
+  f.unit = core::hypot3(across.x, across.y, across.z);
+  if (!(f.unit > 0)) {
+    error = "the two eyes are at one place: give each eye's own middle";
+    return false;
+  }
+  f.side = unit(across);
+  f.middle = add(m.eye[1], across, 0.5);
+  const Vec3 lips = add(m.mouth[1], sub(m.mouth[0], m.mouth[1]), 0.5);
+  const Vec3 rise = sub(f.middle, lips);
+  f.up = unit(add(rise, f.side, -dot(rise, f.side)));
+  if (dot(rise, f.up) < 0.1 * f.unit || dot(sub(m.mouth[0], m.mouth[1]), f.side) <= 0) {
+    error =
+        "the mouth is not under the eyes, or its corners are the other way round: his left eye and "
+        "his left corner come first";
+    return false;
+  }
+  f.out = cross(f.side, f.up);
+  // The head lies behind its face.
+  double ahead = 0;
+  for (size_t v = 0; v + 2 < skin.positions.size(); v += 3) {
+    const Vec3 d = sub({skin.positions[v], skin.positions[v + 1], skin.positions[v + 2]}, f.middle);
+    if (core::hypot3(d.x, d.y, d.z) < f.unit * 2.5) ahead += dot(d, f.out);
+  }
+  f.mirrored = ahead > 0;
+  if (f.mirrored) f.out = {-f.out.x, -f.out.y, -f.out.z};
+  return true;
+}
+
+void set_ground(const Skin& skin, Face& f) {
+  f.ground.clear(), f.ground_at.clear();
+  for (size_t t = 0; t + 2 < skin.indices.size(); t += 3) {
+    Vec3 p[3];
+    bool near = false;
+    if (!f.worn.empty() && f.worn[skin.indices[t]] >= 0) continue;
+    for (int i = 0; i < 3; i++) {
+      p[i] = place_of(f, skin.indices[t + i]);
+      near = near || core::hypot3(p[i].x, p[i].y + 0.5, p[i].z) < 3.2;
+    }
+    if (!near) continue;
+    for (int i = 0; i < 3; i++) {
+      f.ground.push_back(skin.indices[t + i]);
+      for (const double v : {p[i].x, p[i].y, p[i].z}) f.ground_at.push_back(static_cast<float>(v));
+    }
+  }
+}
+
+OnMouth on_mouth(const Face& f, const Vec3& p) {
+  const Spots s = spots_of(f);
+  OnMouth m;
+  const double half = std::max(1e-6, 0.5 * (s.corner[0].x - s.corner[1].x));
+  m.along = (p.x - s.mouth.x) / half;
+  const double line = lerp(s.corner[1].y, s.corner[0].y, clamp(0.5 + 0.5 * m.along, 0, 1));
+  m.over = p.y - line - f.marks.lip * clamp(1 - m.along * m.along, 0, 1);
+  return m;
+}
+
+Vec3 mouth_at(const Face& f, double along) {
+  const Spots s = spots_of(f);
+  const double k = 0.5 + 0.5 * along, mid = 1 - along * along;
+  return {lerp(s.corner[1].x, s.corner[0].x, k),
+          lerp(s.corner[1].y, s.corner[0].y, k) + f.marks.lip * mid,
+          lerp(s.corner[1].z, s.corner[0].z, k) + 0.35 * mid};
+}
+
+double weight_out(const Face& f, const Vec3& p) {
+  const Spots s = spots_of(f);
+  const double eyes = 0.5 * (s.eye[0].z + s.eye[1].z);
+  const double k = s.mouth.y < -1e-6 ? clamp(p.y / s.mouth.y, 0, 1.3) : 0;
+  const double over = p.z - lerp(eyes, s.mouth.z, k);
+  return smoothstep(-1.3, -0.75, over) * (1 - smoothstep(0.7, 1.0, over));
+}
+
+Landing land(const Face& f, const Vec3& p) {
+  Landing best;
+  double least = 1e18;
+  for (size_t t = 0; t < f.ground.size(); t += 3) {
+    const float* g = &f.ground_at[t * 3];
+    const Vec3 a{g[0], g[1], g[2]}, b{g[3], g[4], g[5]}, c{g[6], g[7], g[8]};
+    // The nearest place of a triangle: inside it, or on the nearest of its edges.
+    const Vec3 ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), n = cross(ab, ac);
+    const double area = dot(n, n);
+    double s[3] = {1, 0, 0};
+    bool inside = false;
+    if (area > 1e-18) {
+      s[1] = dot(cross(ap, ac), n) / area;
+      s[2] = dot(cross(ab, ap), n) / area;
+      s[0] = 1 - s[1] - s[2];
+      inside = s[0] >= 0 && s[1] >= 0 && s[2] >= 0;
+    }
+    const Vec3 v[3] = {a, b, c};
+    const auto far = [&](const double* w) {
+      Vec3 q{0, 0, 0};
+      for (int i = 0; i < 3; i++) q = add(q, v[i], w[i]);
+      const Vec3 d = sub(q, p);
+      return dot(d, d);
+    };
+    double away = inside ? far(s) : 1e18;
+    if (!inside)
+      for (int i = 0; i < 3; i++) {
+        const int j = (i + 1) % 3;
+        const Vec3 d = sub(v[j], v[i]);
+        const double l = dot(d, d), k = l > 0 ? clamp(dot(sub(p, v[i]), d) / l, 0, 1) : 0;
+        double w[3] = {0, 0, 0};
+        w[i] = 1 - k, w[j] = k;
+        const double q = far(w);
+        if (q < away) away = q, std::copy(w, w + 3, s);
+      }
+    if (away >= least) continue;
+    least = away;
+    for (int i = 0; i < 3; i++) best.of[i] = f.ground[t + i], best.share[i] = float(s[i]);
+  }
+  return best;
+}
+
+Vec3 landed_at(const Face& f, const Landing& l) {
+  Vec3 p{0, 0, 0};
+  for (int k = 0; k < 3; k++) p = add(p, place_of(f, l.of[k]), l.share[k]);
+  return p;
+}
+
+namespace {
+
+Moved moved(const Face& f, const Spots& s, const Expression& e, const Vec3& p, int half) {
+  Moved m;
+  const double w = weight_out(f, p);
+  if (w <= 0 || core::hypot3(p.x, p.y + 0.5, 0) > 3) return m;
+  // One after the other, each from where the last one left it: none of them alone folds the skin
+  // over itself, so together they do not either.
+  for (int i = 0; i < 2; i++) eye(f, s, e, i, p, m);
+  for (int i = 0; i < 2; i++) brow(f, s, e, i, {p.x + m.x, p.y + m.y, p.z}, m);
+  mouth(f, s, e, {p.x + m.x, p.y + m.y, p.z}, half, m);
+  for (double* v : {&m.x, &m.y, &m.px, &m.py, &m.pz}) *v *= w;
+  return m;
+}
+
+void set_push(Landing& l, double x, double y, double z) {
+  l.push[0] = static_cast<float>(x), l.push[1] = static_cast<float>(y);
+  l.push[2] = static_cast<float>(z);
+}
+
+// THE INSIDE: a sheet hung from the upper lip and the lower one, set back from both: the gum and
+// the teeth go with the upper lip, the tongue's dark with the lower. Toward the corners the teeth
+// are in the cheek's shade.
+void hang_inside(const Face& f, const Spots& s, const Expression& e, Patch& out) {
+  constexpr uint32_t kColumns = 40, kTooth = 4;
+  struct Row {
+    double over, back;  // off its lip; a negative `over` of the upper's is held to the gap
+    bool upper, teeth;
+    uint8_t rgb[3];
+  };
+  constexpr Row kRows[] = {
+      {0.1, 0.05, true, false, {58, 22, 20}},     {0.02, 0.035, true, true, {150, 138, 116}},
+      {-0.09, 0.04, true, true, {196, 188, 166}}, {-0.095, 0.1, true, false, {20, 6, 6}},
+      {0.03, 0.12, false, false, {62, 20, 20}},   {-0.13, 0.06, false, false, {34, 11, 11}}};
+  for (const Row& row : kRows)
+    for (uint32_t i = 0; i <= kColumns; i++) {
+      const double along = -0.995 + 1.99 * i / kColumns;
+      const Vec3 p = landed_at(f, land(f, mouth_at(f, along)));
+      const Moved u = moved(f, s, e, p, 1), d = moved(f, s, e, p, 2);
+      const double gap = std::max(0.0, u.y + u.py - d.y - d.py), ends = 1 - along * along;
+      const Moved& m = row.upper ? u : d;
+      Landing l = land(f, {p.x + m.x, p.y + m.y, p.z});
+      const double over = row.over < 0 && row.upper ? std::max(row.over, -0.6 * gap)
+                          : row.upper               ? row.over
+                                                    : std::min(row.over, 0.3 * gap);
+      set_push(l, m.px, m.py + over * std::min(1.0, 0.3 + ends), m.pz - row.back);
+      out.inside.push_back(l);
+      const double lit = !row.teeth ? 1
+                                    : (i % kTooth == 0 ? 0.55 : 1) *
+                                          lerp(1, 0.12, smoothstep(0.35, 0.95, std::abs(along)));
+      for (const uint8_t c : row.rgb) out.inside_rgb.push_back(static_cast<uint8_t>(c * lit));
+    }
+  for (uint32_t k = 0; k + 1 < std::size(kRows); k++)
+    for (uint32_t i = 0; i < kColumns; i++) {
+      const uint32_t a = k * (kColumns + 1) + i, b = a + 1, c = a + kColumns + 1, d = c + 1;
+      // Both ways round: the sheet folds where the lips nearly touch.
+      out.inside_indices.insert(out.inside_indices.end(), {a, b, c, b, d, c, a, c, b, b, c, d});
+    }
+}
+
+}  // namespace
+
+void bend(const Face& f, const Expression& expression, Patch& out) {
+  out = f.rest;
+  const Expression e = held(expression);
+  if (still(e)) return;
+  const Spots s = spots_of(f);
+  std::vector<Moved> carried;
+  carried.reserve(f.pieces.size());
+  for (const Vec3& p : f.pieces) carried.push_back(moved(f, s, e, p, 0));
+  for (uint32_t c = 0; c < out.at.size(); c++) {
+    Landing& l = out.at[c];
+    const int piece = f.worn[l.of[0]];
+    if (piece >= 0) {
+      const Moved& m = carried[static_cast<size_t>(piece)];
+      set_push(l, m.x + m.px, m.y + m.py, m.pz);
+      continue;
+    }
+    const Vec3 p = place_of(f, c);
+    const Moved m = moved(f, s, e, p, f.half[c]);
+    if (m.x != 0 || m.y != 0) l = land(f, {p.x + m.x, p.y + m.y, p.z});
+    set_push(l, m.px, m.py, m.pz);
+    if (m.pz == 0) continue;
+    // A bulge turns the light: its slope along both ways.
+    constexpr double kStep = 0.02;
+    const double h = moved(f, s, e, {p.x + kStep, p.y, p.z}, f.half[c]).pz;
+    const double v = moved(f, s, e, {p.x, p.y + kStep, p.z}, f.half[c]).pz;
+    l.tilt[0] = static_cast<float>((m.pz - h) / kStep);
+    l.tilt[1] = static_cast<float>((m.pz - v) / kStep);
+  }
+  if (f.marks.opens && (e.open > 0 || e.lip > 0)) hang_inside(f, s, e, out);
+}
+
+Turned turned(const Face& f, std::span<const float> frame) {
+  Vec3 at[4];
+  for (int i = 0; i < 4; i++) {
+    at[i] = {0, 0, 0};
+    for (int k = 0; k < 3; k++) {
+      const float* v = &frame[size_t{f.hold[i].of[k]} * 3];
+      at[i] = add(at[i], {v[0], v[1], v[2]}, f.hold[i].share[k]);
+    }
+  }
+  Turned t;
+  const Vec3 across = sub(at[0], at[1]);
+  t.unit = core::hypot3(across.x, across.y, across.z);
+  t.side = unit(across);
+  const Vec3 rise = sub(add(at[1], across, 0.5), at[2]);
+  t.up = unit(add(rise, t.side, -dot(rise, t.side)));
+  t.out = cross(t.side, t.up);
+  if (f.mirrored) t.out = {-t.out.x, -t.out.y, -t.out.z};
+  return t;
+}
+
+void pose(const Turned& t, std::span<const Landing> at, std::span<const float> frame,
+          std::span<const float> frame_normals, std::vector<float>& positions,
+          std::vector<float>& normals) {
+  positions.resize(at.size() * 3);
+  normals.resize(at.size() * 3);
+  for (size_t c = 0; c < at.size(); c++) {
+    const Landing& l = at[c];
+    Vec3 p{0, 0, 0}, n{0, 0, 0};
+    for (int k = 0; k < 3; k++) {
+      const size_t v = size_t{l.of[k]} * 3;
+      p = add(p, {frame[v], frame[v + 1], frame[v + 2]}, l.share[k]);
+      n = add(n, {frame_normals[v], frame_normals[v + 1], frame_normals[v + 2]}, l.share[k]);
+    }
+    p = add(p, t.side, l.push[0] * t.unit);
+    p = add(p, t.up, l.push[1] * t.unit);
+    p = add(p, t.out, l.push[2] * t.unit);
+    n = add(add(unit(n), t.side, l.tilt[0]), t.up, l.tilt[1]);
+    n = unit(n);
+    const double q[3] = {p.x, p.y, p.z}, m[3] = {n.x, n.y, n.z};
+    for (int k = 0; k < 3; k++)
+      positions[c * 3 + k] = float(q[k]), normals[c * 3 + k] = float(m[k]);
+  }
+}
+
+}  // namespace ge::face

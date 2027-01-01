@@ -57,6 +57,7 @@ scene "The round"
   knox looks at rook
   cut to close
   rook looks at knox
+  rook raises an eyebrow
   rook says "Did you hear that?" voice rook-01.wav
   knox says "It is only the lift. It has done that every night since they put it in, and nobody has ever come up in it." 
   effect explosion at stairs
@@ -64,6 +65,7 @@ scene "The round"
   cut to low
   low dolly zooms to 0.45 over 1.5
   knox looks at stairs
+  knox looks scared over 0.2
   wait 1.5
   together
     rook runs to stairs
@@ -208,6 +210,7 @@ Stage practice_stage() {
   f.eyes = 52;
   f.deaths = {"fall"};
   f.limp = f.gibs = true;
+  f.face = f.limbs = true;
   s.figures = {f};
   s.sounds = {"bell.wav"};
   s.effects = {{"explosion", 0.8, 0}, {"rocket", 5, 900}};
