@@ -12,8 +12,8 @@
 //
 // A value is part of a file's name, so one with a picture is a plain word (`still_name_ok`).
 //
-// ge:summary The window a setting's choices are picked in by their pictures, and the pictures' route
-// ge:keywords hub pick-window setting picture hud crosshair card choices /pick
+// ge:summary The window a setting's choices are picked in by their pictures; the pictures' route
+// ge:keywords hub pick-window setting picture hud crosshair card choices
 // ge:skill net
 // ge:test tests/hub_controls_test.cpp
 #pragma once

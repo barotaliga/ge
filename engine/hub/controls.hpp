@@ -18,7 +18,7 @@
 //
 // ge:summary The hub's own sliders, checkboxes, dropdowns and windows: their style and script
 // ge:keywords hub controls slider checkbox dropdown select listbox combobox dialog window modal
-// ge:keywords dimmed disabled accessibility keyboard controls.js
+// ge:keywords dimmed disabled accessibility keyboard
 // ge:skill net
 // ge:test tests/hub_controls_test.cpp
 #pragma once
