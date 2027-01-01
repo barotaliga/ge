@@ -91,8 +91,9 @@ void root_from_window(const std::string& game, const std::string& placed,
     owned.push_back("--root=" + basedir);
 }
 
-// Whether this run only starts other servers as they are needed (`--scale`, engine/server/scale.hpp):
-// each of them is this program again and finds its own game's install, so none is settled here.
+// Whether this run only starts other servers as they are needed (`--scale`,
+// engine/server/scale.hpp): each of them is this program again and finds its own game's install, so
+// none is settled here.
 bool starts_others(int argc, char** argv) {
   return std::any_of(argv + 1, argv + argc, [](const char* w) {
     const std::string_view word(w);
@@ -201,7 +202,8 @@ int main(int argc, char** argv) {
   bool help = false;
   std::vector<char*> args;
   std::vector<std::string> owned;
-  owned.reserve(words.size() + 8 + 3 * (said.games.size() + 2));  // `args` points into it: never reallocated
+  owned.reserve(words.size() + 8 +
+                3 * (said.games.size() + 2));  // `args` points into it: never reallocated
   const shooters_edge::net::NetModule* module = nullptr;
   if (!pick_game(argc, argv, args, owned, help, module, said)) return 1;
   if (starts_others(argc, argv)) {
