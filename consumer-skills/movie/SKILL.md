@@ -19,9 +19,9 @@ pictures, change it, and save it as a video. The game does the acting and the fi
    `map` or the `demo` files, one `camera` at any place and one empty scene. Ask one kind at a time
    (`movie_has night figures`): `figures`, `effects`, `things` (to hold), `fonts`, `maps`, `models`, `sounds`,
    `demos`. A sound of the game's own is written as it is listed, `sound/misc/bell.wav`.
-   **Find the place** with a scouting film: two figures where the map's own stand (the game's CLI lists them:
-   `<game's CLI> map ents <map>`; a place it prints can stand in the film as it is), six or eight cameras round them, `cut to` and `wait 0.5` for each. Its `movie_map`
-   gives the ground with numbers to read places off, its sheet what each corner looks like.
+   **Find the place** with a scouting film: two figures where the map's own stand (`<game's CLI> map ents <map>`
+   lists them; a place it prints can stand in the film as it is), six or eight cameras round them,
+   `cut to` and `wait 0.5` for each. Its `movie_map` gives the ground with numbers to read places off, its sheet what each corner looks like.
    A recorded match on the map you stage on ties the two together.
 3. **Write the outline first**: the scenes in order, each with one line of what it is for and how long.
    Show the player that, not the file.
