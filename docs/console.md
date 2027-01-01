@@ -181,7 +181,8 @@ scope                  // everybody's again
 - **Any other command** (`bind`, `alias`, `exec`, `map`) runs only when that game is the one loaded,
   and is passed over quietly otherwise; so is a setting that only another game registers.
 - **The names** are the game's folder and its id (`Cvars::set_scope_names`, `know_scope`; `GameSwitch`
-  tells the loaded one's), `game` for the loaded one, and on a server its mods' folders too. A name
+  tells the loaded one's; Shooter's Edge: `know_scopes`, every game's id and folders, `qw` and `q1`
+  being one game), `game` for the loaded one, and on a server its mods' folders too. A name
   no game has is a warning with its line, and its lines are passed over.
 - **It ends with its file.** A file run by `exec` inside a scope starts with none; a typed line has
   none. The innermost scope counts; the `{` may stand on the line below.
