@@ -17,6 +17,8 @@
 // next pack: `whole` again. A fetch that fails is tried again as many as kFinerTries times, then
 // says `failed`; the game goes on with what it has.
 //
+// WHAT THE BROWSER LACKS COMES IN PAKS (web/file_pak.hpp), each read a few files a poll.
+//
 // EVERY FILE IS CHECKED against its hash before it is given or kept in the browser's store
 // (web/unlock.hpp says how); a poll stops at the file that takes it past kPollBytes of unchecked
 // bytes, so a frame is never held long.
@@ -30,6 +32,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,6 +40,7 @@
 
 #include "web/fetch_files.hpp"
 #include "web/file_list.hpp"
+#include "web/file_pak.hpp"
 
 namespace ge::web {
 
@@ -57,19 +61,18 @@ struct FinerNow {
   uint64_t bytes = 0, total = 0;  // of this pass: come and in all, unpacked
 };
 
-// One file asked for: by its place in the pass's list, from the browser's store first.
+// One file looked for in the browser's store, by its place in the pass's list.
 struct FinerAsk {
   size_t index = 0;
   std::string url, sha;
-  bool hub_only = false;  // the browser's copy was not the file
 };
-// ... and as it came.
+// ... and what came: the browser's copy (404: it has none), or a pak of the hub's.
 struct FinerGot {
-  size_t index = 0;
+  size_t index = 0;            // the file's place, or the pak's among those asked for
   int status = 200;            // the hub's, -1 when it did not answer
   bool from_browser = false;   // plain, but not checked
   bool checked = false;        // its bytes are the hash's already (the browser worked it out)
-  std::vector<uint8_t> bytes;  // plain, or one zstd frame
+  std::vector<uint8_t> bytes;  // plain; a pak's files plain or one zstd frame each
 };
 
 // What the fetch asks of the page; nothing here waits but `all_kept`.
@@ -77,8 +80,10 @@ struct FinerIo {
   std::function<void(const std::string& url)> ask_list;
   // The list asked for: 0 while it is coming, -1 no answer, else the status with the text.
   std::function<int(std::string& text)> list_come;
-  std::function<void(const std::vector<FinerAsk>&)> ask_files;  // added to those on their way
-  std::function<bool(FinerGot& out)> file_come;                 // one that came, false none now
+  std::function<void(const std::vector<FinerAsk>&)> ask_browser;
+  std::function<void(const std::vector<std::string>& urls)> ask_paks;  // web/file_pak.hpp
+  std::function<bool(FinerGot& out)> come;          // one that came, false none now
+  std::function<void(std::vector<uint8_t>&)> open;  // a file of a pak, when it is locked
   std::function<void(const std::string& url, const std::vector<uint8_t>& bytes)> keep;
   std::function<void()> drop;  // what was asked for before is not wanted any more
   // Before the first frame, may suspend: the list's text (false: none), and whether the browser
@@ -105,8 +110,12 @@ class Finer {
  private:
   void again(double in_s);
   void fail();
+  void let_go();
   void read_list(const std::string& text, int status, const FileStore& store);
   void read_files(FileStore& store);
+  void read_kept(FinerGot& got, FileStore& store);
+  bool read_sent(FileStore& store);
+  void ask_paks();
 
   enum class Step : uint8_t { idle, resting, listing, fetching };
   FinerIo io_;
@@ -118,7 +127,13 @@ class Finer {
   bool more_ = false;
   std::vector<ListedFile> want_;
   std::vector<std::vector<uint8_t>> come_;
-  size_t left_ = 0;
+  size_t left_ = 0;           // files not come
+  size_t unseen_ = 0;         // ... and not looked for in the browser yet
+  std::vector<size_t> lack_;  // ... and not there: the hub's to send
+  std::vector<PakAsk> paks_;
+  size_t pak_ = 0, pak_at_ = 0;     // the pak being read, and its next file
+  std::vector<uint8_t> pak_bytes_;  // ("": none)
+  std::vector<std::span<const uint8_t>> pak_files_;
   std::vector<std::pair<std::string, std::vector<uint8_t>>> ready_;
 };
 

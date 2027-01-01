@@ -211,13 +211,13 @@ bool load_hub_cfg(const std::string& path, HubOptions& o, std::string& error) {
   return true;
 }
 
-std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& args,
-                          const std::string& name) {
-  HubOptions o;
+void bind_hub_console(const HubSpec& spec, cn::Console& con, HubOptions& o) {
   seed_map_backends(spec, o);
   seed_browse_games(spec, o);
-  cn::Console con(false);
   bind_hub_settings(con, o);
+}
+
+void read_hub_settings(cn::Console& con, const std::vector<std::string>& args) {
   if (const std::string cfg = hub_cfg_path(args); !cfg.empty()) run_file(con, cfg);
   std::vector<std::string> line;
   for (const std::string& a : args) {
@@ -229,6 +229,14 @@ std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& a
   }
   con.append_command_line(line);
   con.run();
+}
+
+std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& args,
+                          const std::string& name) {
+  HubOptions o;
+  cn::Console con(false);
+  bind_hub_console(spec, con, o);
+  read_hub_settings(con, args);
   std::string out;
   const auto say = [&](const std::string& l) { out += l + "\n"; };
   if (!name.empty()) {

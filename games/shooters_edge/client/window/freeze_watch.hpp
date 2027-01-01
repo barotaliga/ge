@@ -33,8 +33,9 @@ namespace shooters_edge::client {
 // What the frame loop knows once a frame's input is read; `frame_s` the time since the last one's.
 struct FreezeFacts {
   double frame_s = 0;
-  bool in_level = false;  // a level is shown and none is loading
-  bool fire = false;      // the fire key or button is down
+  bool in_level = false;         // a level is shown and none is loading
+  bool screen_changing = false;  // full screen entered, left or changed, or a display came or went
+  bool fire = false;             // the fire key or button is down
   bool focused = true;
   bool mouse_held = false;
   bool mouse_moved = false;  // some of the input is the mouse's motion

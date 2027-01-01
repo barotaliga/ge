@@ -48,8 +48,9 @@ text, or one JSON object with `--json` (`ok`, `result`, `summary`, `next`; a ref
 
 ## Check it
 
-- `<game>_cli help`, `<game>_cli path --json`, and `<game>_cli skill`, which prints the SKILL.md a
-  player's agent gets with `<game>_cli install-skills`: it is generated from the rows, so a new row appears there at once.
+- `<game>_cli help`, `<game>_cli path --json`, and `<game>_cli skill`, which prints every command as a
+  player's agent gets it with `<game>_cli install-skills`: generated from the rows, so a new row appears there at once.
+  Topics of the game's own go in `Spec::topics` (`ge_embed_topics`).
 - Test the Spec with `ge::gamecli::run(spec, args, out, bin_dir)`: answers parse with
   `core/json_read.hpp`'s `read_flat(out, j, error, true)`. A stand-in server on the loopback
   answers the browser's queries in a test without the game's server.

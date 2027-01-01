@@ -20,7 +20,7 @@
 // ge:summary Shooter's Edge's picture quality 0 to 10: the table of what each level writes
 // ge:keywords quality r_quality quality-preset quality-slider graphics-preset preset-table
 // ge:keywords picture-quality classic-look custom menu-quality quality_table add_quality
-// ge:keywords hold_level_zero
+// ge:keywords hold_level_zero add_classic vid_classic
 // ge:skill console render
 // ge:test tests/shooters_edge_quality_test.cpp
 #pragma once
@@ -56,6 +56,13 @@ struct QualityAuto {
 // The `r_quality` command on `con` (after the picture's cvars are registered), with `auto` and
 // `r_budget` when `automatic` is given (the window's; a lab passes none).
 void add_quality(ge::console::Console& con, QualityAuto* automatic = nullptr);
+
+// Classic mode alone (`vid_classic`, classic/classic_mode.hpp) on a console that offers no quality
+// levels: the switch, and its hold on every setting `con` has that the original game had not.
+void add_classic(ge::console::Console& con);
+// That hold put on or taken off by hand, for a console whose classic mode follows more than the
+// switch (client/window/page_settings.hpp).
+void hold_classic(ge::console::Cvars& cvars, bool on);
 
 // One drawn frame's GPU busy time in ms (NaN: not measured) at the window's size: the level
 // `r_quality auto` stepped to this frame, or -1 when it held.
