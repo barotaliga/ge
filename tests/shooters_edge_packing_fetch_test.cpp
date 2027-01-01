@@ -14,7 +14,9 @@
 #include <vector>
 
 #include "assets/sha256.hpp"
+#include "cli/game/gamecli.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/games/q1/net/qizmo_files.hpp"
 #include "temp_dir.hpp"
 #include "tv_web_server.hpp"
@@ -153,6 +155,14 @@ TEST(another_file_by_that_name_is_kept_beside) {
   CHECK(read(root / "qizmo" / "qizmo.old") == "another version");
   sn::qizmo_look_in({});
   ge::test::clear_dir(root);
+}
+
+TEST(the_command_line_fetches_them_and_takes_no_name) {
+  std::string out;
+  const int code = ge::gamecli::run(shooters_edge::cli::spec(), {"demos", "fetch-files", "qizmo"},
+                                    out, fs::temp_directory_path().string());
+  CHECK(code == 2);
+  CHECK_MSG(out.find("demos fetch-files takes no name") != std::string::npos, out);
 }
 
 TEST(the_question_and_the_setting_name_the_program) {
