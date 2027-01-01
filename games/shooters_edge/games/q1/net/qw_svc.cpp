@@ -66,6 +66,9 @@ const SvcDef kDefs[] = {
     {svc::spawnbaseline2, true, "spawnbaseline2", "*"},
     {svc::updatestatstring, true, "updatestatstring", "bs"},
     {svc::updatestatfloat, true, "updatestatfloat", "bf"},
+    {svc::qizmo_text, false, "qizmo_text", "s"},
+    {svc::qizmo_block, false, "qizmo_block", "*"},
+    {svc::qizmo_voice, false, "qizmo_voice", "*"},
     {svc::voice, false, "voice", "*"},
     {svc::spawnstaticsound2, true, "spawnstaticsound2", "CCCbhbb"},
     {svc::ge_point, false, "ge_point", "sCCCcccb"},
@@ -301,6 +304,10 @@ bool write_svc(gn::Writer& w, const SvcMsg& m, const WireCtx& ctx) {
       write_short(w, static_cast<int>(m.data.size()));
       gn::write_bytes(w, m.data.data(), m.data.size());
       return true;
+    case svc::qizmo_block:
+    case svc::qizmo_voice:
+      gn::write_bytes(w, m.data.data(), m.data.size());
+      return true;
     case svc::voice:
       write_byte(w, at(m.ints, 0));
       write_byte(w, at(m.ints, 1));
@@ -442,6 +449,13 @@ bool read_svc(gn::Reader& r, SvcMsg& m, const WireCtx& ctx, std::string& error) 
         break;
       case svc::ge_watched: {
         const auto n = static_cast<size_t>(read_short(r) & 0xffff);
+        const uint8_t* p = gn::read_view(r, n);
+        if (p) m.data.assign(p, p + n);
+        break;
+      }
+      case svc::qizmo_block:
+      case svc::qizmo_voice: {
+        const size_t n = m.id == svc::qizmo_block ? kQizmoBlockBytes : kQizmoVoiceBytes;
         const uint8_t* p = gn::read_view(r, n);
         if (p) m.data.assign(p, p + n);
         break;

@@ -73,6 +73,8 @@ constexpr uint8_t deltapacketentities = 48, maxspeed = 49, entgravity = 50, seti
 constexpr uint8_t serverinfo = 52, updatepl = 53, soundextended = 55, soundlistshort = 56;
 constexpr uint8_t modellistshort = 60, spawnbaseline2 = 66, updatestatstring = 78;
 constexpr uint8_t updatestatfloat = 79, voice = 84, spawnstaticsound2 = 94;
+// Qizmo's own to the client behind it, met in recordings only: a text, a block, a piece of voice.
+constexpr uint8_t qizmo_text = 81, qizmo_block = 82, qizmo_voice = 83;
 // The game's own (the ge set's named effects; only on a connection that agreed it, `*ge_ext`):
 // a named effect at a point (name, origin, way as three chars of 1/127, count) and along a
 // trail (name, from, to); the aim help's bend of this player's shot onto an entity (a short); the
@@ -109,6 +111,8 @@ constexpr uint8_t lightningblood = 13;
 
 constexpr int kChunkBytes = 1024;
 constexpr int kStats = 32;
+
+inline constexpr int kQizmoBlockBytes = 162, kQizmoVoiceBytes = 34;
 
 struct SvcDef {
   uint8_t id;

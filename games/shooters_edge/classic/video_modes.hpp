@@ -5,7 +5,8 @@
 //
 // - in a window, the window takes that size (`vid_geometry`, its place on the desktop kept);
 // - on the full screen, the display's mode of that size (and rate, when one is asked for) in
-//   `vid_modelist` is picked (`vid_fullscreen`); a size the display lacks keeps the mode it has.
+//   `vid_modelist` is picked (`vid_fullscreen`), and one the list does not name is asked of the
+//   display by its size (`vid_resolution`), whose own mode stands in for a size it lacks.
 //
 // Nothing moves when the settings are registered, nor while the configs a game runs as it starts
 // set them (`ClassicModeQuiet`): those restate the mode the game was saved with, and the window

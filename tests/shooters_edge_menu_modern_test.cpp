@@ -218,10 +218,10 @@ TEST(a_game_leaves_a_shared_key_out_and_adds_keys_under_a_heading) {
 TEST(a_row_whose_setting_the_console_lacks_is_left_out) {
   Window w(sm::q1_menu());
   CHECK(w.row("video", "r_quality") != nullptr);
-  CHECK(w.row("video", "vid_fullscreen") == nullptr);
+  CHECK(w.row("video", "vid_hdr") == nullptr);
   CHECK(w.row("video", "vid_ref") == nullptr);  // at the shipped quality: only Classic has two
-  w.con.cvars().add({.name = "vid_fullscreen", .fallback = "0"});
-  CHECK(w.row("video", "vid_fullscreen") != nullptr);  // there once the console has it
+  w.con.cvars().add({.name = "vid_hdr", .fallback = "0"});
+  CHECK(w.row("video", "vid_hdr") != nullptr);  // there once the console has it
 }
 
 #if SE_CLASSIC_ENHANCE

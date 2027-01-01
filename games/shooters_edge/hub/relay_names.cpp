@@ -26,7 +26,7 @@ bool relay_demo_name(std::string_view name, ge::hub::RelayDemoRow& out) {
 namespace {
 
 constexpr std::string_view kEndings[] = {
-    ".dem",   ".qwd", ".mvd", ".mvdz", ".dm2", ".mvd2", ".dm_68", ".dm_67", ".dm_66",
+    ".dem",   ".qwd", ".mvd", ".mvdz", ".qwz", ".dm2", ".mvd2", ".dm_68", ".dm_67", ".dm_66",
     ".dm_60",  // Wolfenstein's: a multiplayer match
     ".dm_49",  // and the campaign
 };

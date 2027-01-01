@@ -45,6 +45,7 @@
 #include "platform/menu_keys.hpp"
 #include "platform/pacing.hpp"
 #include "platform/reveal.hpp"
+#include "platform/screen_settings.hpp"
 #include "platform/window.hpp"
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
@@ -377,8 +378,9 @@ FrameEnd main_frame(MainRun& r) {
                           (ge::input::key_held(held, ge::input::key::left_shift) ||
                            ge::input::key_held(held, ge::input::key::right_shift));
   const ge::input::CaptureFacts facts{
-      .focused = focused && cl::takes_mouse(game_cvars.session,
-                                            ge::platform::grab_allowed(win, win.fullscreen)),
+      .focused = focused &&
+                 cl::takes_mouse(game_cvars.session,
+                                 ge::platform::grab_allowed(win, ge::platform::covers_screen(win))),
       .console = con_view.open(),
       .menu = game_menu.open() || page_up,
       .watching = bench.active && bench.paced && !shift_look};

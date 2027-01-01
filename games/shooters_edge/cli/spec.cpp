@@ -50,6 +50,7 @@
 #include "shooters_edge/client/content/kept_games.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
 #include "shooters_edge/client/demos/demo_convert.hpp"
 #include "shooters_edge/client/demos/demo_export.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
@@ -806,6 +807,19 @@ bool game_files(const gc::Ctx& ctx, std::string_view id, ge::classic::content::S
   }
   const std::string game = ctx.has("game") ? ctx.flag("game") : cl::game_of(dir, *profile);
   return cl::open_game_dir(dir, game, out, error, *profile);
+}
+
+void prepare_recordings(const std::vector<std::string>& args, const std::string& self_dir) {
+  gc::Ctx ctx(spec());
+  ctx.self_dir = self_dir;
+  bool reads = false;
+  for (const std::string& a : args) {
+    reads = reads || a == "demos" || a == "replay" || a == "hotspots";
+    const size_t eq = a.find('=');
+    if (a.starts_with("--fs_") && eq != std::string::npos)
+      ctx.flags[a.substr(2, eq - 2)] = a.substr(eq + 1);
+  }
+  if (reads) cl::demo_packings_look_in(base_game(ctx), data_folder(ctx));
 }
 
 const gc::Spec& spec() {

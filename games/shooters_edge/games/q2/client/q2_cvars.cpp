@@ -485,6 +485,12 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
                       "66 and blue from 66 to 99 (white at full health), black when dead",
             .related = "ch_red ch_green ch_blue"},
            &b.crosshair->by_health);
+    b.crosshair->plain_colour =
+        [cvars = &c.cvars()] {  // a shared crosshair put on: its own colour shows
+          for (const char* name : {"ch_red", "ch_green", "ch_blue"})
+            cvars->set(name, "1", con::Source::local);
+          cvars->set("ch_health", "0", con::Source::local);
+        };
   }
   // Its own `cl_gun`, not our `r_viewmodel`: its 2 and 3 force the side, where Quake's 2 hides
   // the weapon at a wide lens. Both have to allow the weapon for it to be drawn.

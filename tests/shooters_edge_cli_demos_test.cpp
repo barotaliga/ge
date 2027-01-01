@@ -124,6 +124,8 @@ TEST(demos_go_to_the_games_own_packing_and_back) {
   CHECK(same("again.mvd"));
   CHECK_MSG(run({"demos", "unpack", "small.mvdz"}, out, root) == 0, out);
   CHECK(same("small.mvd"));
+  CHECK(run({"demos", "convert", "final.mvd", "old.qwz"}, out, root) != 0);
+  CHECK_MSG(out.find("never written") != std::string::npos, out);
   CHECK_MSG(run({"demos", "pack", "final"}, out, root) == 0, out);
   CHECK_MSG(run({"demos", "convert", "final.ged", "from-ged.mvdz"}, out, root) == 0, out);
   CHECK(fs::file_size(root / "id1" / "from-ged.mvdz") ==

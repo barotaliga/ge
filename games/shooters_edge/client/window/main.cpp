@@ -480,6 +480,7 @@ int run_main(int argc, char** argv) {
                                            .height = args.height,
                                            .hidden = args.hidden});
   if (!window) return 1;
+  game_menu.set_screen(&early.desk);
   auto device = ge::gpu::create_device();
   // The window's later state, owned here and read by the frame's stages (main_internal.hpp).
   MainLate late;

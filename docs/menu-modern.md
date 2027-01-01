@@ -144,7 +144,9 @@ Top of the page:
 | HDR | Off, On | `vid_hdr` | S |
 | Show FPS | Off, On, Graph | `scr_showfps` | S |
 
-The rows from Display Mode to Apply are the engine's (`engine/ui/screen_rows.hpp`).
+The rows from Display Mode to Apply are the engine's (`engine/ui/screen_rows.hpp`), put on the page by
+`games/shooters_edge/menu/screen_page.hpp`. Window Frame (`vid_noborder`, advanced) is the title and the
+edges of a window. Reset leaves the screen as it is.
 
 *Custom* appears by itself once a graphics row differs from the preset. It can't be picked.
 
