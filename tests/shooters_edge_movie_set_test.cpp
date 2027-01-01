@@ -324,9 +324,11 @@ TEST(a_trace_tells_where_a_missile_trails) {
     trace.tails(std::span(&m, 1), out);
     CHECK(out[0].tail.has_value() == (i > 0));
   }
-  CHECK(out[0].tail->pos.x == 12 && out[0].tail->pos.y == 16);
-  CHECK(std::fabs(out[0].tail->yaw - ge::core::kPi / 2) < 1e-5);
-  CHECK(std::fabs(std::sin(out[0].tail->pitch) - 0.8) < 1e-5);
+  const auto last = out[0].tail;
+  if (!last.has_value()) return;
+  CHECK(last->pos.x == 12 && last->pos.y == 16);
+  CHECK(std::fabs(last->yaw - ge::core::kPi / 2) < 1e-5);
+  CHECK(std::fabs(std::sin(last->pitch) - 0.8) < 1e-5);
   trace.cut();
   trace.tails(std::span(&m, 1), out);
 }

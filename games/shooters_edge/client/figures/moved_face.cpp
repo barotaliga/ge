@@ -47,10 +47,11 @@ const Mouth& mouth() {
     const uint32_t rows = uint32_t(open.inside.size()) / across;
     m.picture.width = int(across), m.picture.height = int(rows);
     for (uint32_t i = 0; i < across * rows; i++) {
+      const uint32_t row = i / across;
       const uint8_t* rgb = &open.inside_rgb[size_t{i} * 3];
       m.picture.rgba.insert(m.picture.rgba.end(), {rgb[0], rgb[1], rgb[2], 255});
       m.mesh.uv.push_back((float(i % across) + 0.5f) / float(across));
-      m.mesh.uv.push_back((float(i / across) + 0.5f) / float(rows));
+      m.mesh.uv.push_back((float(row) + 0.5f) / float(rows));
     }
     m.mesh.tris = open.inside_indices;
     return m;
