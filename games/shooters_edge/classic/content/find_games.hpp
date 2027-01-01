@@ -25,7 +25,8 @@
 // place holds a whole game but all of them together do, one more row says so (`combined`).
 //
 // ge:summary Finds classic games on a disk by what their files hold, and checks each one's data
-// ge:keywords find-games game-finder search scan disk folder detect verify missing damaged cut-short
+// ge:keywords find-games game-finder search scan disk folder detect verify missing
+// ge:keywords damaged cut-short
 // ge:keywords duplicate-copies mods zip iso installer re-release edition import_found find_games
 // ge:skill classic vfs
 // ge:test tests/classic_content_find_games_test.cpp
