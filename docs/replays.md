@@ -612,7 +612,7 @@ is drawn at the instant its victim is in view with no wall between (`demo_moment
 whose victim never is, or on a map the game's files lack, has no picture. They are
 drawn from the finished recording, with no HUD, chat or words over a moment. A recording that has
 pictures keeps them unless `--again`; its day stays. DEMOS and the hub show them, and a click on a
-moment starts there. With `demo_pictures 1` (off as shipped) a game recorded in the window gets them
+moment starts there. With `demo_pictures 1` (as shipped; 0 is off) a game recorded in the window gets them
 when its recording ends, made by the program beside the game at the lowest priority. Recordings in the
 games' own formats have no place for pictures.
 
