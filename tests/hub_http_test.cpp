@@ -280,3 +280,18 @@ TEST(http_lets_go_of_a_client_that_stopped_reading) {
   http_close(s);
   ge::test::clear_dir(dir);
 }
+
+TEST(a_kept_file_is_asked_about_and_not_sent_again) {
+  HttpRequest r;
+  const std::string req =
+      "GET /viewer/v.js HTTP/1.1\r\nHost: hub\r\nIf-None-Match: W/\"5-1\"\r\n\r\n";
+  CHECK(http_parse(req, r) == HttpParse::ok && r.have == "W/\"5-1\"");
+  Answer a;
+  a.code = 304;
+  a.etag = r.have;
+  a.max_age_s = 60;
+  const std::string text = http_response(a, false);
+  CHECK(text.find("304 Not Modified") != std::string::npos);
+  CHECK(text.find("ETag: W/\"5-1\"\r\n") != std::string::npos);
+  CHECK(text.find("Cache-Control: no-cache\r\n") != std::string::npos);
+}

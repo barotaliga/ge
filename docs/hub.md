@@ -280,6 +280,7 @@ there. What a game gives, and what the hub does with it:
 | `browse`, `known_masters` | Its servers browsed in its own protocol from its own masters, side by side with the others' (`browses.hpp`). Its masters and servers by hand are `hub_browse_master_<game>` and `hub_browse_server_<game>`; the settings with no game's name are the first game's. One game may fill only its share of the index, so a crowded one leaves the others room |
 | `open` | Its own files, opened once on a thread of their own (`games.hpp`), found from the `--content` word. A game whose files cannot be opened gives the reason in a visitor's words, and that is what stands in the picture's place |
 | `map_files`, `map_shown` | What a match on its map needs, and which of its maps the Play page lists |
+| `played_in_page` | False for a game that is only watched: the Play page and its form for a visitor's own map leave it out |
 
 **Each game's own files.** A demo's pack is made from the demo's own game, a match's from the
 match's: the Watch page hands the viewer only the map's pack. Two games may each have a map of one
@@ -752,12 +753,17 @@ may not share a file must not send it (§ Only free content).
 | --- | --- |
 | A locked file (`engine/web/lock.hpp`) | `GELOCK01`, the file's hash, a nonce, the tag, the bytes. Content packs, their files (plain and finer) and the packs beside the viewer go out so; file lists, pages, pictures and demos do not |
 | The keys (`engine/hub/lock.hpp`) | Each file's is made of the hub's master key and the file's hash, so it never changes. The master key is drawn once and kept in the archive's `lock.key`, its owner's to read. Delete it and every visitor fetches the files once more |
-| A visit | The page opens one with a key pair made for it (`/unlock/visit`), and the hub answers with its own half; `/unlock/<visit>/<hash or list>` then gives the keys, sealed for that page alone. Only a browser's request from the hub's own pages is answered (`Sec-Fetch-Site`), and a visit ends after 15 minutes |
+| A ticket | A page that draws asks its own address for one (`HEAD`, answered in `X-Ge-Ticket`, to the hub's own pages alone): signed with the master key, good once and for a minute, naming the pack the page draws from. The page's text is the same for everyone |
+| A visit | The page opens one with its ticket and a key pair made for it (`/unlock/visit`), and the hub answers with its own half; `/unlock/<visit>/<pack or list>` then gives the keys, sealed for that page alone. It ends after 15 minutes |
+| The pace | A visit gives its page's map at once and another map every 20 s, for a match that goes on to the next; the page waits by itself. One visitor is given the keys of `hub_lock_maps` maps an hour (40; 0 no limit), then told when to come back |
+| No ticket | Whoever asks without a ticket of this hub's, or not from the hub's own pages (`Sec-Fetch-Site`), is answered the same way with keys that open nothing. A ticket that is this hub's and over is told so, so a real page is never answered that way |
 | The page (`engine/web/unlock.hpp`) | Opens each file where it lies in memory. What the browser keeps (`ge-locked`) is locked too |
 | A later visit | A visit that has ended is opened again by itself, and the new one's keys open what the browser kept before, so nothing is fetched twice |
 
 The files on the hub's disk stay as they are and are locked as they are sent: 75 MB takes about 0.2 s.
 `hub_lock 0` sends them plain.
+Behind a proxy on the hub's own machine a visitor is told apart by `X-Forwarded-For`; without that
+header the limit an hour does not count.
 
 ## A visitor's own files
 
