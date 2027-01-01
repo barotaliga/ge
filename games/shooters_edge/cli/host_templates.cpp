@@ -377,6 +377,7 @@ int cmd_new(gc::Ctx& ctx) {
     text += "To start it only while people play: add " + kind +
             " to scale_games in scaling.cfg (secli scale init) and\n" + scope;
   std::vector<std::string> notes;
+  notes.reserve(t->notes.size());
   for (const std::string& n : t->notes) notes.push_back(json_str(n));
   return gc::answer(
       ctx,
@@ -477,9 +478,10 @@ bool fill_template(std::string& cfg, const Values& set, std::string& error) {
         found = true;
         const std::string comment =
             l.comment == std::string::npos ? "" : "  " + line.substr(l.comment);
-        line = line.substr(0, l.value) + quoted(value) + comment;
+        line.resize(l.value);
+        line.append(quoted(value)).append(comment);
       }
-      out += line + "\n";
+      out.append(line).append("\n");
     }
     cfg = out;
     if (!found) added += name + " " + quoted(value) + "\n";
