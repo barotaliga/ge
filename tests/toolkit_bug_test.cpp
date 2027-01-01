@@ -211,14 +211,14 @@ TEST(what_is_private_is_masked) {
 
 TEST(a_strangers_text_cannot_act) {
   CHECK(inert("@bob fixes #12 and GH-7") ==
-        "@\xe2\x80\x8b"
-        "bob fixes #\xe2\x80\x8b"
-        "12 and GH-\xe2\x80\x8b"
+        "@\u200b"
+        "bob fixes #\u200b"
+        "12 and GH-\u200b"
         "7");
   CHECK(inert("<img src=x> [a](b) `c` **d** r_fov") ==
         "\\<img src=x\\> \\[a\\](b) \\`c\\` \\*\\*d\\*\\* r_fov");
   CHECK(inert("# big\n---\n    code") == "\\# big\n\\---\ncode");
-  CHECK(plain("a\x1b[31mb\x07\xff\xe2\x80\xae\xe2\x80\x8b\xc3\xa5") == "ab?\xc3\xa5");
+  CHECK(plain("a\x1b[31mb\x07\xff\u202e\u200b\xc3\xa5") == "ab?\xc3\xa5");
   CHECK(plain("x\xe2\x82") == "x??");
   BugReport r;
   r.title = "t";
