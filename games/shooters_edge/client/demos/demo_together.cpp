@@ -325,11 +325,13 @@ double match_at(const Together& m, int view, double line_s) {
 double line_at(const Together& m, int view, double match_s) {
   const TogetherLevel* l = running(m, view, match_s);
   if (l == nullptr) return -1;
-  // The place on the common clock back on the view's own: its drift is parts in a million.
+  // The place on the common clock back on the view's own, whole milliseconds and what is over.
   const TogetherSpan& at = m.levels[static_cast<size_t>(l->level)];
   const double common = (match_s - at.from_s) * 1000 + static_cast<double>(at.origin_ms);
+  const double whole = std::floor(common);
   const double local =
-      (common - static_cast<double>(l->sync.offset_ms)) / (1 + l->sync.drift_ppm / 1e6) / 1000;
+      (static_cast<double>(rp::to_local(l->sync, static_cast<int64_t>(whole))) + common - whole) /
+      1000;
   TogetherCorner from = l->corners.front();
   double most = -1;  // the timeline may not pass the next corner: a stall it leaves out
   for (const TogetherCorner& c : l->corners) {
