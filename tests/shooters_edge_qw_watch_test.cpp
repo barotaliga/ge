@@ -162,6 +162,21 @@ TEST(through_our_node_with_a_password_the_client_answers_the_challenge) {
   gn::tcp_close_listener(port.listener);
 }
 
+// A game whose servers have no stream of their own: the window is asked to play our TV's.
+TEST(a_game_without_a_stream_has_our_tvs_broadcast_watched) {
+  if (cn::net_module("q3") == nullptr) return;
+  cn::Remote r;
+  r.game = [] { return cn::net_module("q3"); };
+  std::string error, asked;
+  CHECK(!cn::remote_watch(r, "127.0.0.1:27900", "eve", "", error) && !error.empty());
+  r.watch_tv = [&asked](const std::string& node) {
+    asked = node;
+    return true;
+  };
+  CHECK_MSG(cn::remote_watch(r, "localhost:27900", "eve", "", error), error);
+  CHECK(asked == "127.0.0.1:27900" && !r.active);
+}
+
 TEST(a_broadcast_address_needs_its_port) {
   cn::Remote r;
   std::string error;

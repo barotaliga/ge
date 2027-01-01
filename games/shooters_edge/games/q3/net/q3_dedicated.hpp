@@ -55,8 +55,9 @@ extern const char* const kQ3CommunityMasters[3];
 // The served match behind a game `q3_dedicated_game().create` made (a test's and a lab's look).
 Q3Serve& q3_dedicated_serve(void* game);
 // Where the player in `slot` of that game stands, and the same player stood somewhere: false when
-// nobody alive plays there (NetModule::served_player and serve_player_at).
+// nobody alive plays there (NetModule::served_player and serve_player_at). `sent_to` is the time of
+// the last command he sent: the ones up to it that are still to come run nowhere.
 bool q3_served_player(void* game, int slot, server::PlayerPlace& out);
-bool q3_serve_player_at(void* game, int slot, const server::PlayerPlace& at);
+bool q3_serve_player_at(void* game, int slot, const server::PlayerPlace& at, int32_t sent_to = 0);
 
 }  // namespace shooters_edge::net

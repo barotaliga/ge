@@ -418,6 +418,9 @@ class Console {
   void append_file(std::string_view name, std::string_view path, std::string_view text,
                    Source source = Source::local);
   bool write_file(std::string_view name, std::string_view text) const;
+  // From here on `write_file` and `remove_file` touch no file and say they did, so a config can be
+  // run only to see what it does (report.hpp § NOTHING SAVED).
+  void hold_files() { files_held_ = true; }
 
   // OUTPUT: every printed line goes to the sink (default: kept in `output()`).
   void set_sink(std::function<void(std::string_view)> sink);
@@ -720,6 +723,7 @@ class Console {
   int held_runs_ = 0;   // `wait n`: runs still to pass with nothing run
   bool quiet_ = false;  // inside print_quiet
   bool waiting_ = false;
+  bool files_held_ = false;             // hold_files
   mutable bool expanded_team_ = false;  // the last expansion used a team macro
   bool current_team_ = false;           // the running line is held by a team macro limit
 };

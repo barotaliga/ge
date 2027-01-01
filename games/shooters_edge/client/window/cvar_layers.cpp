@@ -174,6 +174,8 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     b.controls->mouse.rule = ge::shooter::AccelRule::per_ms;
   if (b.controls != nullptr)  // a key held at a read moves whole, unless the game counts parts
     b.controls->held_parts = false;
+  if (b.controls != nullptr)  // and asks for its cl_forwardspeed and kin
+    b.controls->whole_key = 0;
   if (b.q3fx != nullptr)  // the maps' flames as scripted, unless the game asks for livelier ones
     b.q3fx->flame_pace = ge::classic::Q3FxSwitches{}.flame_pace;
   GameBindings bound = b;

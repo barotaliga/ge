@@ -59,6 +59,8 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   // Its move and turn keys count the share of the frame they were held, at each edge's own time:
   // a tap shorter than a frame moves by its length.
   if (b.controls != nullptr) b.controls->held_parts = true;
+  // And they ask for a share of a run or a walk, never for a speed: the server's own.
+  if (b.controls != nullptr) b.controls->whole_key = net::kQ3WholeKey;
   // The lens +zoom narrows to (ours keeps its own in every other game).
   if (b.controls != nullptr)
     c.cvars().bind({.name = "cg_zoomfov",
