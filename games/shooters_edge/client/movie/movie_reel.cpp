@@ -628,6 +628,7 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
     // Nothing of the game's is heard from here in a film but its bodies.
     hear_fx(o->fx, o->t.heard.started, o->t.heard.started.size() + kMostBodySounds);
   } else {
+    demo_missiles_at(s, o->demo_fx);
     step(s, at_s, dt);
   }
   const int through = own != nullptr ? moment.eyes : slot;

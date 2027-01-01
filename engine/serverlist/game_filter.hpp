@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "console/console.hpp"
@@ -66,10 +67,16 @@ struct FilterSet {
   std::string words(int index, const console::Console* con) const;
   // One press: the next choice (`way` -1: the one before), written to the setting.
   void step(int index, console::Console* con, int way = 1);
+  // The choice whose words are `words` (any case), or every server for "" and "all"; false when it
+  // has no such choice.
+  bool set(int index, console::Console* con, std::string_view words);
   // The servers known by an answer (this one or a kept one) the choices in force hide taken out of
   // `rows` (indices of list.entries).
   void drop_hidden(const net::ServerList& list, const console::Console* con,
                    std::vector<int>& rows) const;
+
+ private:
+  void keep(const GameFilter& f, console::Console* con, int32_t value);
 };
 
 }  // namespace ge::serverlist

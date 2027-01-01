@@ -56,6 +56,7 @@ int ServerRun::open() {
           "write with --keep.\n",
           game.binary, game_dir.string().c_str(), ec.message().c_str());
   }
+  front_settings();
   c.answer_status = true;  // the process's socket outlives every server it opens: hubs may ask
   if (!c.offline) {
     gn::Address bind;
@@ -64,7 +65,17 @@ int ServerRun::open() {
       say(stderr, "%s: net_ip '%s' is not an IPv4 or IPv6 address\n", game.binary, c.ip.c_str());
       return 1;
     }
-    if (!gn::open_udp_transport(sock, bind, &error)) {
+    if (front != nullptr) {
+      gn::Address near;
+      gn::parse_address("127.0.0.1:0", near);
+      if (!gn::open_udp_transport(front->link, near, &error) ||
+          !gn::open_pipe_transport(sock, gn::front_link_pipe(*front))) {
+        say(stderr, "%s: cannot open a socket to the process that holds the port: %s\n",
+            game.binary, error.c_str());
+        return 1;
+      }
+      sock.local = bind;  // what the players reach it at
+    } else if (!gn::open_udp_transport(sock, bind, &error)) {
       say(stderr,
           "%s: cannot listen on %s: %s. Pick another --port, or use --offline to run "
           "without a socket.\n",
@@ -75,7 +86,8 @@ int ServerRun::open() {
     open_ipv6(sock, c.ipv6, c.ip6, c.port, said6);
     if (!said6.empty()) say(stderr, "%s: %s", game.binary, said6.c_str());
     // One LAN discovery port for the machine: a host of several servers gives it to its first.
-    if (game.discovery_port && (g_host == nullptr || g_index == 0)) {
+    if (game.discovery_port && (g_host == nullptr || g_index == 0) &&
+        (front == nullptr || front->place.slot == 1)) {
       gn::Address disc = bind;
       disc.port = game.discovery_port;
       std::string why;
@@ -186,6 +198,7 @@ void ServerRun::close_all() {
   server_accounts_close(accounts);
   if (have_lan) gn::close_transport(lan);
   if (!c.offline) gn::close_transport(sock);
+  if (front != nullptr) gn::close_transport(front->link);
 }
 
 void ServerRun::rec_write() {
@@ -437,6 +450,12 @@ void ServerRun::add_commands() {
                   "net_restart: open the server's socket again on net_ip and net_port",
                   [&](console::Console& cn, const console::Args&) {
                     if (c.offline) return;
+                    if (front != nullptr) {
+                      cn.print(
+                          "net_restart: this server shares its port; change the port in "
+                          "scaling.cfg");
+                      return;
+                    }
                     for (const char* name : {"net_ip", "net_port", "net_ip6", "net_ipv6"}) {
                       console::Cvar* v = con.cvars().find(name);
                       if (v == nullptr || !v->has_latched) continue;

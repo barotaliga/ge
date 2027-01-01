@@ -99,6 +99,7 @@ struct StandIn {
              "3 12 5 40 \"Ann\" \"base\" 4 4 \"red\"\n"
              "4 7 3 55 \"Bo\" \"base\" 13 13 \"blue\"\n";
     const std::string good = "rcon secret ";
+    if (starts("rcon secret set ")) return "\n";  // a setting taken: nothing to say
     if (starts(good.c_str())) return "ran: " + asked.substr(good.size()) + "\n";
     if (starts("rcon ")) return "Bad rcon_password.\n";
     return "";
@@ -270,6 +271,20 @@ TEST(servers_players_and_rcon_on_the_loopback) {
         0);
   CHECK_MSG(parse(out)["result.reply"].text == "ran: kick Bo\n", out);
   CHECK(run({"rcon", s.address(), "status"}, out, root) == 1);  // no password anywhere
+  // The password from a file's first line, and a command that worked without a word says so.
+  const std::string file = (root / "rcon.txt").string();
+  std::ofstream(file, std::ios::binary) << "secret\r\nnot this\n";
+  CHECK(run({"rcon", s.address(), "--password-file=" + file, "--", "status"}, out, root) == 0);
+  CHECK_MSG(out == "ran: status\n", out);
+  CHECK(run({"rcon", s.address(), "--password-file=" + file, "--", "set", "fraglimit", "20"}, out,
+            root) == 0);
+  CHECK_MSG(out == "done: " + s.address() + " ran 'set fraglimit 20' and had nothing to say\n",
+            out);
+  std::ofstream(file, std::ios::binary) << "\n";
+  CHECK(run({"rcon", s.address(), "--password-file=" + file, "status"}, out, root) == 1);
+  CHECK(run({"rcon", s.address(), "--password-file=" + file + ".none", "status"}, out, root) == 1);
+  CHECK(run({"rcon", s.address(), "--password=x", "--password-file=" + file, "status"}, out,
+            root) == 2);
   // A server that does not answer is said with the next step.
   CHECK(run({"players", "127.0.0.1:1", "--wait=0.3", "--json"}, out, root) == 1);
   CHECK(parse(out)["error"].text.find("did not answer") != std::string::npos);

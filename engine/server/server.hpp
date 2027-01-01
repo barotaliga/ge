@@ -307,6 +307,52 @@ struct GameWord {
   const char* related = nullptr;
 };
 
+// What strangers say to a game's server, for a port that answers with no server running
+// (scale_sleep.hpp): whole datagrams, as they go over the wire.
+struct SleepAsk {
+  std::string_view words;  // what is asked
+  bool echo = false;       // a word of the asker's follows it and comes back in the answer
+  bool any = false;        // whatever follows it, the answer is the same
+};
+struct SleepTalk {
+  // What browsers and masters ask; the first that fits is answered, so `any` and `echo` go last.
+  std::span<const SleepAsk> asks{};
+  // What asks for the number a join must bring (none: the game has none). The first form is the
+  // plainest, which the servers are asked with too.
+  std::span<const SleepAsk> challenges{};
+  std::string_view join{};  // how a join begins ("": only the engine's own protocol joins)
+  // A player turned away: the datagram before and after the sentence he reads.
+  std::string_view refuse_head{}, refuse_tail{};
+  // A join whose number cannot be read as it comes, because it is packed: undone (`pack` false)
+  // and done again. Null: none is. One that came plain is never given to it.
+  bool (*recode)(bool pack, const std::string& in, std::string& out) = nullptr;
+  uint32_t protocol = 0;  // the engine's own session protocol, when the servers speak it (0: not)
+};
+
+// One of the games a program serves when it starts servers as they are needed (`--scale`,
+// scale_config.hpp): its id in scaling.cfg, its name for a person, the port it always answers on
+// and the words that make the program serve it ("+set fs_basegame q2"), split by spaces. None: the
+// program serves its one game, under its base folder's name on its default port.
+struct ScaleEntry {
+  const char* id;
+  const char* title;
+  uint16_t port;
+  const char* args;
+  // How the port answers while no server of the game runs (scale_sleep.hpp). Null: it cannot, so
+  // one server of it always does.
+  const SleepTalk* sleep = nullptr;
+  // The programs that stand beside its servers when scaling.cfg gives them ports: a name next to
+  // this program's and its words, `{server}` the address they serve, `{port}` their own, `{web}`
+  // a TV's page, `{public}` the port the players join, for a TV to name as what it shows, so a hub
+  // puts its Watch on that server (a word whose braces come to nothing is left out). Null: none.
+  const char* tv = nullptr;  // "setv --watch={server} --port={port} --web={web}"
+  // A game whose TV reads its own port instead of a spectator's place: the server's words for
+  // it, "+set sv_tvport {feed}", and {server} above is then that port.
+  const char* tv_feed = nullptr;
+  const char* forward = nullptr;  // "sefwd --server={server} --port={port}"
+  const char* proxy = nullptr;    // "seproxy far --server={server} --port={port}"
+};
+
 // A game's server, as functions over its own state (`void*`, made by `create`). Called once a
 // frame, so the indirection costs nothing that matters; nothing is registered at run time.
 struct ServerGame {
@@ -326,6 +372,9 @@ struct ServerGame {
   // How long a silent client keeps its slot while nothing sets `sv_timeout`, s.
   double default_timeout_s = ServerConfig{}.timeout_s;
   const char* base_dir = "base";  // the base game directory, whose server.cfg is read first
+  // More names this game goes by in a file's `scope` (console/scope.hpp), a space between ("q2"):
+  // its folder's name and the mods' are always its own.
+  const char* scope_names = "";
   // The player's data folder, where the shared servers folder is (`shared` in sv_master). Null:
   // none.
   std::string (*data_folder)() = nullptr;
@@ -341,6 +390,13 @@ struct ServerGame {
   int command_name_count = 0;
   const GameMeta* metas = nullptr;  // the game's meta-cvars' levels (GameMeta), `meta_count`
   int meta_count = 0;
+  int scale_count = 0;
+  // The hub `--scale` runs beside them, a page of every server and recording: its program and its
+  // words (ScaleEntry::tv), `{port}` its web port, `{servers}` every port served and its TVs',
+  // `{cfg}` the hub.cfg beside scaling.cfg, and `{careful}` 2 when there is none: what it sends of
+  // the games' files is then only what is free to send. Null: none.
+  const char* scale_hub = nullptr;  // "sehub --http={port} --servers={servers} --cfg={cfg} ..."
+  const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
 
   // The game on `config`'s map with its bots; null with `error` (what and the next action).
   void* (*create)(const ServerConfig& config, std::string& error) = nullptr;
@@ -353,6 +409,10 @@ struct ServerGame {
   // The people in the game (players and spectators, never a bot). Null: the core cannot tell, and
   // the match never rests for want of them.
   int (*people)(const void* game) = nullptr;
+  // The bots among `people`: those that joined over the network as a person does and say what they
+  // are. They neither start nor hold a server of `--scale`; nothing else leaves them out. Null:
+  // none.
+  int (*joined_bots)(const void* game) = nullptr;
   // ONLY BOTS LEFT (`sv_bots_rest`, `server_bots_alone`): told when the match starts and stops
   // resting. While it rests the core runs no `frame` of the game; a game of its own protocol keeps
   // its `net_frame` (it takes the next person's connection there) and stops its own match. May be

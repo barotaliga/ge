@@ -21,6 +21,14 @@ DemoVoices::~DemoVoices() {
     if (t.stream.valid()) synth_.stop(t.stream);
 }
 
+void DemoVoices::hear_at(float volume, float most_s) {
+  most_s_ = most_s;
+  if (volume == volume_) return;
+  volume_ = volume;
+  for (Talker& t : talkers_)
+    if (t.stream.valid()) synth_.steer(t.stream, volume_, 0, 0.05f);
+}
+
 void DemoVoices::play(const DemoVoice& v) {
   stats_.messages++;
   std::vector<std::span<const uint8_t>> frames;
@@ -55,7 +63,11 @@ void DemoVoices::play(const DemoVoice& v) {
   t.gen = v.gen;
   for (const std::span<const uint8_t> f : frames) {
     if (!t.decoder.decode(f.data(), f.size(), pcm)) stats_.bad++;
-    synth_.feed(t.stream, pcm, gn::kVoiceFrame);
+    const int ahead = synth_.queued(t.stream) + gn::kVoiceFrame;
+    if (most_s_ > 0 && static_cast<float>(ahead) > most_s_ * gn::kVoiceRate)
+      stats_.late++;
+    else
+      synth_.feed(t.stream, pcm, gn::kVoiceFrame);
     stats_.frames++;
   }
   t.next_seq = (v.seq + static_cast<int>(frames.size())) & 0xFF;

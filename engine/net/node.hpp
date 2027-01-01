@@ -103,8 +103,14 @@ enum class Reason : uint8_t {
   remote_closed,      // the peer said disconnect
   denied_full,        // the host had no free slot
   denied_closed,      // the host takes no one now
+  denied_no_room,     // no server runs there, and the machine has no room to start one
   connect_timed_out,  // no accept before connect_timeout_us
 };
+// The cookie a host with `secret` gives `from` for the request at `packet` (kMaxPacket bytes, a
+// response the same), its token's tag bound in when it carries one: for whoever answers in a
+// host's place while it is not running (server/scale_sleep.hpp), and so without its key.
+uint64_t node_cookie(uint64_t secret, const Address& from, const uint8_t* packet, PacketType type,
+                     uint64_t salt);
 const char* event_name(EventType t);
 const char* reason_name(Reason r);
 

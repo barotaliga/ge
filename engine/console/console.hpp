@@ -413,6 +413,10 @@ class Console {
   void note_missing(std::string_view name) {
     trace_.read({.name = std::string(name), .path = {}, .from = {}, .found = false});
   }
+  // A config the host read itself and runs as `text`: appended, and listed by `cfg_trace` as `name`
+  // at `path`, its settings counted as an `exec`'d file's are.
+  void append_file(std::string_view name, std::string_view path, std::string_view text,
+                   Source source = Source::local);
   bool write_file(std::string_view name, std::string_view text) const;
 
   // OUTPUT: every printed line goes to the sink (default: kept in `output()`).
@@ -625,6 +629,9 @@ class Console {
   // a line by its name, a game's own `set <game>:<name>`, and the older file's `seta`), and one
   // line in the scrollback saying which; any other text as it is.
   std::string without_gone_settings(std::string_view text, const Origin& where);
+  // A file's text with its scopes settled (scope.hpp): a setting under its game's name, another
+  // game's commands out. A name no game here has is a warning.
+  std::string scopes_settled(std::string_view text, const Origin& where);
   void register_builtins();
   friend void register_script(Console&);
   friend void register_bind_commands(Console&);

@@ -53,7 +53,8 @@ struct Player {
   size_t written = 0;  // the first of `files` a change may go to
 };
 
-bool load_player(Ctx& ctx, Player& p, bool run_config = true);
+// `catalog`: the game is started hidden once to write its catalog when there is none yet.
+bool load_player(Ctx& ctx, Player& p, bool run_config = true, bool catalog = true);
 
 // Whether `name` holds a password or another secret, and a value of it as an answer shows it.
 bool secret_name(std::string_view name);

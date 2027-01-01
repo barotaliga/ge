@@ -35,6 +35,94 @@ double trial_lost(const TrialResult& r) {
   return sent > 0 ? 1.0 - static_cast<double>(r.got_up + r.got_down) / sent : 1.0;
 }
 
+JoinsResult run_proxy_joins(const JoinsConfig& c) {
+  net::LinkConditions clean;
+  clean.latency_ms = 1;
+  net::SimNetwork sim = net::make_sim_network(c.seed, clean);
+  net::LinkConditions slow;
+  slow.latency_ms = c.latency_ms;
+  slow.loss = c.loss;
+  net::sim_set_path(sim, 0, 1, slow);
+  const net::Address near_at = net::sim_address(0, 27000), far_at = net::sim_address(1, 31000);
+  const net::Address server_at = net::sim_address(2, 27500);
+  net::Transport near_client, near_link, far_link, server;
+  net::open_sim_transport(near_client, sim, near_at);
+  net::open_sim_transport(near_link, sim, net::sim_address(0, 27001));
+  net::open_sim_transport(far_link, sim, far_at);
+  net::open_sim_transport(server, sim, server_at);
+  ProxyConfig pc;
+  pc.link.repeat = c.repeat;
+  pc.link.pack = c.pack;
+  pc.link.code = c.code;
+  pc.seed = c.seed + 1;
+  ProxyNear near;
+  proxy_near_init(near, pc, near_client, near_link, far_at, server_at);
+  pc.allow = {server_at};
+  pc.seed = c.seed + 2;
+  ProxyFar far;
+  uint16_t next_up = 40000;
+  proxy_far_init(far, pc, far_link, [&](net::Transport& t) {
+    return net::open_sim_transport(t, sim, net::sim_address(1, next_up++));
+  });
+  // What the server says to a player as its `thing`th: nothing in it is like the thing before.
+  const auto said = [](int player, int thing) {
+    std::vector<uint8_t> d(net::kMaxDatagram - static_cast<size_t>(thing));
+    uint32_t x = static_cast<uint32_t>(player * 1000 + thing + 1) * 2654435761u;
+    for (uint8_t& b : d) {
+      x ^= x << 13;
+      x ^= x >> 17;
+      x ^= x << 5;
+      b = static_cast<uint8_t>(x);
+    }
+    d[0] = static_cast<uint8_t>(thing);
+    return d;
+  };
+  JoinsResult r;
+  const auto players = static_cast<size_t>(c.players);
+  r.heard.assign(players, 0);
+  r.took_s.assign(players, 0);
+  std::vector<net::Transport> player(players);
+  for (size_t p = 0; p < players; p++)
+    net::open_sim_transport(player[p], sim, net::sim_address(0, static_cast<uint16_t>(5000 + p)));
+  uint8_t buf[net::kMaxDatagram];
+  net::Address from;
+  for (int64_t t = 0; t < int64_t{c.seconds} * 1000000 && r.joined < c.players; t += 1000) {
+    for (size_t p = 0; p < players; p++) {
+      const int64_t start = static_cast<int64_t>(p) * c.apart_ms * 1000;
+      if (t < start || r.heard[p] >= c.things || (t - start) % 100000 != 0) continue;
+      const uint8_t ask[2] = {static_cast<uint8_t>(p), static_cast<uint8_t>(r.heard[p])};
+      net::transport_send(player[p], near_at, ask, sizeof ask, t);
+    }
+    proxy_near_update(near, t);
+    proxy_far_update(far, t);
+    const int64_t now = t + 1000;
+    net::sim_advance(sim, now);
+    int n = 0;
+    while ((n = net::transport_receive(server, buf, sizeof buf, from, now)) >= 0) {
+      if (n != 2) continue;
+      const auto d = said(buf[0], buf[1]);
+      net::transport_send(server, from, d.data(), d.size(), now);
+    }
+    for (size_t p = 0; p < players; p++)
+      while ((n = net::transport_receive(player[p], buf, sizeof buf, from, now)) >= 0) {
+        if (n == 0 || buf[0] != r.heard[p]) continue;  // said again
+        const auto d = said(static_cast<int>(p), r.heard[p]);
+        if (!std::equal(d.begin(), d.end(), buf, buf + n)) {
+          r.wrong++;
+          continue;
+        }
+        if (++r.heard[p] < c.things) continue;
+        r.joined++;
+        r.took_s[p] = static_cast<double>(now - static_cast<int64_t>(p) * c.apart_ms * 1000) / 1e6;
+      }
+  }
+  proxy_far_close(far);
+  for (net::Transport& t : player) net::close_transport(t);
+  for (net::Transport* tr : {&near_client, &near_link, &far_link, &server})
+    net::close_transport(*tr);
+  return r;
+}
+
 TrialResult run_proxy_trial(const TrialConfig& c) {
   net::LinkConditions clean;
   clean.latency_ms = 1;

@@ -23,11 +23,6 @@ namespace {
 
 constexpr size_t kCardsAFrame = 64;  // read ahead of a search, so its first letter waits for few
 
-std::filesystem::path index_file(const BrowserGame& g) {
-  if (g.folder.empty() || g.id.empty()) return {};
-  return std::filesystem::path(g.folder) / "servers" / (g.id + ".servers");
-}
-
 }  // namespace
 
 ServerBrowser::State::Told ServerBrowser::State::told_of(const net::ServerEntry& e) {
@@ -44,10 +39,12 @@ int64_t ServerBrowser::State::unix_s() const {
 }
 
 void ServerBrowser::State::open_known() {
-  const std::string whose = game.folder + '\n' + game.id;
+  const std::filesystem::path folder = servers_folder();
+  const std::string whose = folder.string() + '\n' + game.id;
   if (known_for == whose) return;
   known_for = whose;
-  known.open(index_file(game));
+  known.open(folder.empty() || game.id.empty() ? std::filesystem::path()
+                                               : folder / (game.id + ".servers"));
 }
 
 bool ServerBrowser::State::source_asked(std::string_view source, bool pressed) const {
@@ -66,18 +63,20 @@ void ServerBrowser::State::choose_sources(bool pressed) {
   list.config.servers.clear();
   for (const Named& n : named)
     if (known.find(n.address) < 0) list.config.servers.push_back(n.address);
+  for (const net::Address& a : game.also)
+    if (known.find(a) < 0) list.config.servers.push_back(a);
 }
 
 // With every source switched off the page says how to name one, whatever was met before.
 bool ServerBrowser::State::has_sources() const {
   return dir_on || !masters.empty() || !own_masters.empty() || !web.empty() || !hubs.empty() ||
-         !named.empty() || !list.config.lan.empty();
+         !named.empty() || !game.also.empty() || !list.config.lan.empty();
 }
 
 void ServerBrowser::State::lay_known() {
   const int64_t now_s = unix_s();
-  const auto lay = [&](const KeptServer& s, uint8_t from) {
-    const bool due = ask_due(s, now_s);
+  const auto lay = [&](const KeptServer& s, uint8_t from, bool always = false) {
+    const bool due = always || ask_due(s, now_s);
     if (s.heard_s == 0 && due) {  // nothing to show yet
       net::server_list_add(list, s.address, from, now_us);
       return;
@@ -87,6 +86,9 @@ void ServerBrowser::State::lay_known() {
                                                 : net::KeptStand::holds;
     net::server_list_keep(list, s.address, from, s.info, s.ping_ms, stand, now_us);
   };
+  for (const net::Address& a : game.also)
+    if (const int at = known.find(a); at >= 0)
+      lay(known.servers()[static_cast<size_t>(at)], net::kServerFromNamed, true);
   for (const Named& n : named)
     if (const int at = known.find(n.address); at >= 0)
       lay(known.servers()[static_cast<size_t>(at)], net::kServerFromNamed);

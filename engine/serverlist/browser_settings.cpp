@@ -297,7 +297,14 @@ void ServerBrowser::attach(console::Console& con) {
     const Target where = row.at(st.k);
     std::visit(
         [&](auto field) {
-          if constexpr (std::is_pointer_v<decltype(field)>) con.cvars().bind(row.spec, field);
+          if constexpr (std::is_pointer_v<decltype(field)>) {
+            // Another page registered it on this console first: this one's field follows it too.
+            console::Cvar& c = con.cvars().bind(row.spec, field);
+            if (c.target == where || std::find(c.also.begin(), c.also.end(), where) != c.also.end())
+              return;
+            c.also.push_back(where);
+            console::write_fields(c);
+          }
         },
         where);
   }

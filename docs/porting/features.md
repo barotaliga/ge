@@ -105,6 +105,7 @@ and another did not is on in its own game and off in the others
 
 | Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
+| Lines for one game in any config (`scope qw { ... }`, M231) | `engine/console/scope.hpp`, `docs/console.md` § Scopes in a file | its id and folder by `Cvars::know_scope` at the start (every game, M231b); `ServerGame::scope_names` for its server | `console_scope_test`; a `scope` in `autoexec.cfg`, then `cfg_trace` | on |
 | One modern menu (`menu_modern`; `menu_scale`, `menu_fill`, `menu_padding`, `menu_align`, M169) | `menu/modern/` (`modern_menu.hpp`, the `*_pages.cpp`) | `games/<id>/menu/<id>_modern.cpp`, handed in as `MenuTable::modern` (`menu/modern/modern_parts.hpp`): its own rows and keys, the shared rows it does without, its own pages kept. Its look draws it (`docs/menu-modern.md` § Where it lives) | lab `se-menu`; `shooters_edge_menu_modern_test`; each page once in the window (`window-recipes` skill) | on |
 | Aspect ratio, resolution and refresh rate from the display's lists, a choice asked about before it is kept (M188) | `engine/ui/screen_rows.hpp`, `engine/platform/screen_settings.hpp` | nothing: the shared video page has the rows (`games/shooters_edge/menu/screen_page.hpp`); a classic page of its own may add them by `ScreenRows::add` | lab `menu`; `ui_screen_rows_test`, `platform_screen_settings_test`; `vid_try` in the console | on |
 | Its classic menus in its own look, in every game (`cr_menu`) | `menu/own_look.hpp` | `GameAdapter::menu`, `OwnLook::load`, `OwnLook::draw`, `OwnLook::lists` | lab `se-menu` | its own |
@@ -123,7 +124,7 @@ and another did not is on in its own game and off in the others
 | What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
-| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture | `platform_microphone_test`; lab `mic-test` | on; gap: no game connected yet (M191) |
+| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture (a game in the window of Shooter's Edge: nothing, `menu/mic_page.hpp` and `mic_frame` do it for all) | `platform_microphone_test`, `shooters_edge_menu_mic_test`, `shooters_edge_talk_gate_test`; lab `mic-test` | on; Wolfenstein: the shared rows not looked at |
 
 ## Fair play
 
@@ -182,7 +183,9 @@ and another did not is on in its own game and off in the others
 | Found on a player's disk by what its files hold, each pack checked, and added (`secli games find`, `games add`, M217) | `classic/content/find_games.hpp`, `classic/content/known_packs.hpp`, `cli/games.cpp` | its rows in `known_packs.cpp`: the released packs by SHA-256, and the parts with their maps. Now: every game | `secli games find <folder>`; `classic_content_find_games_test`, `shooters_edge_cli_games_test` | - |
 | Everything written for it kept in `se/` inside the player's own folder, which starts on its own when copied (M177) | `classic/content/game_homes.hpp`, `client/content/game_home_setup.hpp` | passing each folder its module writes in through `content::kept_path` (its server's logs, bans, recordings). Now: every game | `shooters_edge_game_homes_test`, `rtcw_dedicated_test` | on, for a folder outside the data folder |
 | Discord presence, a stream, a demo saved as video (M23) | `client/window/discord_presence.hpp`, `client/window/window_stream.hpp`, `client/demos/video_save.hpp` | nothing; its map and mode names are read off its profile | lab `discord`; `shooters_edge_window_stream_test`, `shooters_edge_video_save_test` | off |
+| Servers that start as they are needed, on its one port (`sesv --scale`, M227) | `engine/server/scale_run.hpp`, `docs/servers.md` | its row in `ServerGame::scale_games` (M227b) with its `SleepTalk`, so no server runs until somebody joins (M229); the words of its TV, forwarder and proxy there; `ServerGame::people` leaving bots out | `server_scale_run_test`, `server_scale_sleep_test`; `sesv --scale`, then `status` | off |
 | Its server's facts for lists, reports and accounts | `engine/server/`, `docs/servers.md` | `GameModule::match_phase`, `GameModule::lobby_team`, `ServerGame::fill_status` | lab `se-dedicated` | on |
+| Servers found over every game and joined from the CLI (M220) | `engine/cli/game/server_finder.hpp`, `engine/serverlist/server_browser.hpp` | `Spec::browser_game`: the filters, words, `has_map` and `needs` its window gives its page; the password in `join_words` and `spectate_words` | `secli servers filters --game=<word>`; `secli servers find` with a local server; `gamecli_servers_test` | every shared filter; the games' own are open in M220 |
 | A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | its server (`Spec::server_game_of`) and its word for `--game` (`Spec::game_words`); `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
 | The standalone bots play it | `bot/`, `docs/sebot.md` | its module `bot/<id>/` and its [`BotModule`](hooks.md) | `sebot connect --game=<id>` | - |
 
@@ -209,6 +212,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The rocket, rail and nail looks (M158) and natural slime, flashlight and lamps (M160): fixes in the
   shared drawing, seen in the rows above.
 - The pointer hides with the play bar (M161).
+- Joining through the near and far proxies (M224): the hops carry any game's packets, up to the
+  largest. To see it: several players join a server through `seproxy near` and `seproxy far`.
 - Quake II's capture the flag (M147): one game's own mode. A game with flags has its own rows above
   (the mark over a carrier, the signs).
 - The games' folder under `games/shooters_edge/games/` (M163): where the module is put.
