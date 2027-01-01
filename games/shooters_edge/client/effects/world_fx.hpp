@@ -751,6 +751,7 @@ struct FxFrame {
   // The jumps in time of what is watched so far (DemoPlayback::jumps, by demo_fx_jump): a drawer
   // that keeps anything by entity (its clips, its dead) lets go of it when this changes.
   uint32_t jumps = 0;
+  bool told_deaths = false;  // a film's own scene: who falls is told (told_death.hpp)
   // The players seen through walls (xray.hpp's demo_xray): set only while the window watches (TV,
   // a recording, a spectator's seat), never for a player in a live match; null draws none.
   const XraySettings* xray = nullptr;

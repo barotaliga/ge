@@ -550,14 +550,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                  .gravity_m = kGravityUnits * kFallenGravity * ge::bsp::kUnitM,
                                  .movers = {},  // fall_models lists this frame's
                                  .burst_damage = fx.burst_damage};
-  const bool falls = f.has_map && f.picture && f.picture->ce.ragdolls;
+  const bool falls = f.has_map && f.picture && (f.picture->ce.ragdolls || fx.told_deaths);
   const std::span<const Placed> with_fallen = fall_models(&d, f.models, f.scene.map, fx.models,
                                                           {.world = falls ? &fallen_world : nullptr,
                                                            .gibbed = fx.burst_now,
                                                            .own = fx.has_own ? fx.own.entity : 0,
                                                            .t = view.time_s,
                                                            .eye = view.eye,
-                                                           .jumps = fx.jumps});
+                                                           .jumps = fx.jumps,
+                                                           .told = fx.told_deaths});
   std::span<const Placed> drawn =
       f.picture ? filtered_models(
                       f.models,

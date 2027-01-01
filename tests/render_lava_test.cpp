@@ -64,6 +64,50 @@ TEST(a_bodys_place_on_the_tile_goes_with_its_flow) {
   for (const double v : far) CHECK(v >= 0 && v < gw::kRaftTile);
 }
 
+// A floor 0.4 m over half a pool: a drop under it is gone once it has met the floor and never comes
+// back, one thrown low stays, one that flies in from the open half stops at the floor's edge.
+TEST(a_drop_never_comes_through_a_floor) {
+  const std::vector<uint8_t> tops = {8, r::kAirOpen};
+  r::LavaPool pool;
+  pool.box = {0, 0, 4, 4};
+  const auto thrown = [](double up, double along) {
+    gw::LavaDrop d;
+    d.vy = up;
+    d.vx = along;
+    d.down = 2 * up / gw::kLavaGravity;
+    d.size = 0.03;
+    return d;
+  };
+  const auto highest = [&](const gw::LavaDrop& d, double x, double frame) {
+    double most = -1;
+    bool gone = false;
+    for (int k = 0; k * frame <= d.down; ++k) {
+      const double s = k * frame;
+      const bool flies = r::lava_drop_flies(pool, d, x, 2, s);
+      CHECK(!flies || !gone);
+      gone = !flies;
+      const double y = d.vy * s - 0.5 * gw::kLavaGravity * s * s;
+      if (flies && x + d.vx * s < 2) most = std::max(most, y + d.size);
+    }
+    return gone ? -most : most;  // less than 0: it was stopped
+  };
+  const gw::LavaDrop high = thrown(6, 0), low = thrown(1.5, 0), over = thrown(4, -2);
+  CHECK(highest(high, 1, 0.01) > 1.8);  // nothing over it
+  pool.tops = tops.data();
+  pool.tops_x = 2;
+  pool.tops_z = 1;
+  CHECK(r::lava_room(pool, 1, 1) == 0.4 && r::lava_room(pool, 3, 1) > 100);
+  for (const double frame : {0.002, 0.011, 0.05}) {
+    const double under = highest(high, 1, frame);
+    CHECK_MSG(under < 0 && under >= -0.4, "it got to " + std::to_string(-under));
+    CHECK(highest(low, 1, frame) > 0);
+    CHECK(highest(high, 3, frame) == -1);  // in the open half it flies and lands
+    const double edge = highest(over, 2.4, frame);
+    CHECK(edge <= 1 && edge >= -1);
+    CHECK(!r::lava_drop_flies(pool, over, 2.4, 2, 0.4));
+  }
+}
+
 TEST(a_pool_moves_takes_a_blow_and_surrounds_the_eye) {
   auto device = ge::test::test_device();
   if (!device) return;

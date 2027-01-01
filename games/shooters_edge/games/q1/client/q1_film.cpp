@@ -7,9 +7,12 @@
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_movie_set_test.cpp
 #include <string>
+#include <vector>
 
+#include "core/prng.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/q1/client/q1_film.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_deaths.hpp"
 #include "shooters_edge/games/q1/defs/q1_monster_kinds.hpp"
 
 namespace shooters_edge::client {
@@ -32,6 +35,35 @@ std::string stem(std::string_view model) {
   return std::string(file.substr(0, file.rfind('.')));
 }
 
+// What a figure is blown into: its head and three pieces, thrown as the rules throw those of one
+// killed by a blast.
+std::vector<FilmPiece> pieces(const FilmFigure& f, uint32_t seed) {
+  namespace gibs = ge::classic::q1_gibs;
+  constexpr float kBlownTo = -60;  // the health the throw is by: one well past its death
+  ge::core::Rng rng = ge::core::make_rng(seed);
+  const auto roll = [&] { return static_cast<float>(ge::core::next(rng)); };
+  std::string head = "progs/h_player.mdl";
+  const ge::classic::Q1MonsterKind* kind = nullptr;
+  for (const ge::classic::Q1MonsterKind& k : ge::classic::kQ1Monsters)
+    if (!f.player && k.model == f.model && kind == nullptr) kind = &k;
+  if (!f.player && (kind == nullptr || kind->gib <= ge::classic::kQ1NeverGibbed)) return {};
+  if (kind != nullptr) head = kind->head;
+  std::vector<FilmPiece> out;
+  if (!head.empty())
+    out.push_back({.model = head,
+                   .offset = {0, 0, -gibs::kHeadDrop + 8},
+                   .velocity = gibs::speed_of(kBlownTo, roll),
+                   .spin = gibs::head_spin(roll),
+                   .bounces = true});
+  for (int n = 0; n < 3; n++)
+    out.push_back(
+        {.model = std::string(kind != nullptr ? gibs::piece_of(*kind, n) : gibs::kPieces[n]),
+         .velocity = gibs::speed_of(kBlownTo, roll),
+         .spin = gibs::spin_of(roll),
+         .bounces = true});
+  return out;
+}
+
 constexpr FilmFace kFaces[] = {
     {"soldier", 20},  {"dog", 1},      {"knight", 19}, {"ogre", 30},     {"zombie", 22},
     {"wizard", 26},   {"fish", -4},    {"demon", -4},  {"shambler", 50}, {"shalrath", 32},
@@ -47,19 +79,25 @@ void q1_film_cast(FilmCast& cast) {
                           .run = 320,
                           .run_frame = 6,       // with a gun
                           .attack_frame = 113,  // a shotgun fired
-                          .eyes = 22});
+                          .eyes = 22,
+                          .torn = "player/udeath.wav"});
   for (const ge::classic::Q1MonsterKind& k : ge::classic::kQ1Monsters) {
     if (k.model.empty() || cast.figure(stem(k.model)) != nullptr) continue;
     const float attack = k.missile.set() ? k.missile.first : k.melee.first;
-    cast.figures.push_back({.name = stem(k.model),
-                            .model = std::string(k.model),
-                            .walk = k.walk * 10,
-                            .run = k.run * 10,
-                            .walk_frame = k.walk_frames.first,
-                            .run_frame = k.run_frames.first,
-                            .attack_frame = attack,
-                            .eyes = film_eyes(kFaces, stem(k.model), k.maxs[2] * 0.62f)});
+    cast.figures.push_back(
+        {.name = stem(k.model),
+         .model = std::string(k.model),
+         .walk = k.walk * 10,
+         .run = k.run * 10,
+         .walk_frame = k.walk_frames.first,
+         .run_frame = k.run_frames.first,
+         .attack_frame = attack,
+         .eyes = film_eyes(kFaces, stem(k.model), k.maxs[2] * 0.62f),
+         .lo = {k.mins[0], k.mins[1], k.mins[2]},
+         .hi = {k.maxs[0], k.maxs[1], k.maxs[2]},
+         .torn = k.gib_noise.empty() ? "player/udeath.wav" : k.gib_noise.data()});
   }
+  cast.pieces = &pieces;
   const DemoEffect blast = effect(DemoEffectKind::explosion, 3);
   const auto pellets = [](int n) { return effect(DemoEffectKind::gunshot, 2, n); };
   cast.shots = {

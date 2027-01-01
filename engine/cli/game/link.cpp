@@ -36,6 +36,8 @@ bool read_file(const fs::path& p, std::vector<uint8_t>& out) {
   return true;
 }
 
+}  // namespace
+
 std::string home_dir() {
 #ifdef _WIN32
   const char* h = std::getenv("USERPROFILE");
@@ -44,8 +46,6 @@ std::string home_dir() {
 #endif
   return h ? h : "";
 }
-
-}  // namespace
 
 int cmd_link_open(Ctx& ctx) {
   const std::string usage = std::string(ctx.spec.cli) + " link open " +

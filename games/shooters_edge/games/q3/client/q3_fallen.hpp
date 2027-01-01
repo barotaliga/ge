@@ -83,6 +83,9 @@ class Q3Fallen {
   };
   // The place of the body `figure` is now, which is drawn in its stead; -1: drawn as animated.
   int32_t meet(const Figure& figure);
+  // The same of one a film says is dead (Q3SceneFigure::death), in the pose it died in.
+  int32_t meet_told(const Q3SceneFigure& figure, uint32_t look,
+                    const ge::classic::Q3FigurePose& pose);
 
   // Every body `eyes` may see, as it lies now, into `list`. `own`: the viewer's entity, whose body
   // is seen only through a portal or a mirror unless `own_shown`.
@@ -129,7 +132,7 @@ class Q3Fallen {
   int32_t lay(int32_t entity, const Stand& now, const Stand* before, bool blows);
   bool points(const Stand& s, std::vector<ge::core::Vec3>& out);
 
-  bool on_ = false;
+  bool on_ = false, told_ = false;  // `told_`: a film's own scene, whose dead alone fall
   double t_ = 0;
   double eye_[3] = {0, 0, 0};
   std::vector<Look> looks_;

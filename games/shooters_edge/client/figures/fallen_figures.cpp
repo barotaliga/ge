@@ -117,7 +117,8 @@ struct Faller {
 
   // The body `p` leaves from the pose `now`, reached from `was` (null: not known).
   int32_t lay(const Placed& p, const FallenFigure& figure, const ModelKind& k,
-              const LivingFigure::Stamp& now, const LivingFigure::Stamp* was) {
+              const LivingFigure::Stamp& now, const LivingFigure::Stamp* was,
+              const ToldDeath* told = nullptr) {
     const std::shared_ptr<const Makeup> made = makeup_now(k.makeup);
     if (made == nullptr || !fallen_fits(f.pool, *made) || !stood_verts(m, now, f.now)) return -1;
     Born born;
@@ -131,8 +132,9 @@ struct Faller {
       born.before = f.before;
       born.dt = now.t - was->t;
     }
-    born.velocity = way_of(f.bodies, p.entity);
-    const int32_t place = lay_down(f.bodies, world, born, in.eye, in.t);
+    if (told == nullptr) born.velocity = way_of(f.bodies, p.entity);
+    const int32_t place = told != nullptr ? lay_told(f.bodies, world, born, *told, in.t)
+                                          : lay_down(f.bodies, world, born, in.eye, in.t);
     if (place < 0) return -1;
     f.looks.resize(size_t(kFallenPlaces));
     FallenLook& look = f.looks[size_t(place)];
@@ -208,6 +210,32 @@ struct Faller {
       look.alpha = p.alpha, look.warp = p.warp;
   }
 
+  // One a film tells is dead, as the frame has him: in the pose he died in, where he did.
+  void meet_told(const Placed& p) {
+    if (!p.death.told() || !p.death.body || p.entity <= 0 || p.entity >= kCarriedEntity ||
+        p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size())
+      return;
+    int32_t place = told_body(f.bodies, p.entity, p.death, in.t);
+    if (place < 0) {
+      Worn worn;
+      const ModelKind& k = drawn_kind(m, p, &worn);
+      if (k.is != ModelKind::Is::alias || k.kin == nullptr || !k.makeup.valid()) return;
+      k.makeup.wait();  // a film waits for him: the picture is the same at every showing
+      Placed still = p;
+      still.frame_from = -1;
+      still.lerp = false;
+      FallenFigure figure;
+      figure.entity = p.entity;
+      figure.modelindex = p.modelindex;
+      figure.kin = k.kin;
+      figure.dead = true;
+      place = lay(still, figure, k, stand(m, still, k, in.t - p.death.since_s), nullptr, &p.death);
+      if (place < 0) return;
+    }
+    step_told(f.bodies, world, place, in.t);
+    f.looks[size_t(place)].placed = p;
+  }
+
   void tear(int entity) {
     int32_t place = fallen_of(f.bodies, entity);
     if (place < 0) {
@@ -243,6 +271,38 @@ Placed body_placed(const FallenFigures& f, const Fallen& b, int32_t place) {
   p.carried = 0;
   p.bleeds = b.burst;  // in pieces: what hides a game's gibs hides them
   return p;
+}
+
+// `placed` with the bodies in their figures' place.
+std::span<const Placed> with_bodies(ge::gpu::Device* d, WorldModels& m,
+                                    std::span<const Placed> placed, const FallIn& in) {
+  FallenFigures& f = m.fallen;
+  bool any = false;
+  for (size_t i = 0; i < f.bodies.bodies.size(); i++) {
+    const Fallen& b = f.bodies.bodies[i];
+    if (!b.used) continue;
+    any = true;
+    GE_ZONE("fallen.write");
+    write_fallen(m.has_morph ? d : nullptr, m.has_morph ? &m.morph : nullptr, m.shapes, f.pool, b,
+                 int32_t(i), m.shapes[f.looks[i].rest]);
+  }
+  if (!any) return placed;
+
+  f.placed.clear();
+  for (const Placed& p : placed) {
+    // What it carried goes with it: a weapon of its own model is the item its game drops.
+    const int of = p.entity >= kCarriedEntity ? p.entity % kCarriedEntity : p.entity;
+    if (of > 0 && fallen_of(f.bodies, of) >= 0) continue;
+    f.placed.push_back(p);
+  }
+  for (size_t i = 0; i < f.bodies.bodies.size(); i++) {
+    const Fallen& b = f.bodies.bodies[i];
+    if (!b.used) continue;
+    const bool eyes = in.own > 0 && b.entity == in.own && b.seen != f.bodies.frame;
+    if (eyes && !b.burst) continue;  // left out of the list: these are his own eyes
+    f.placed.push_back(body_placed(f, b, int32_t(i)));
+  }
+  return f.placed;
 }
 
 }  // namespace
@@ -310,6 +370,23 @@ void make_up_kind(ModelKind& k, const gr::MorphModel& mesh, const mo::Model& mod
   if (memo != nullptr) memo->makeups[kept_as] = k.makeup;
 }
 
+void fall_told(WorldModels& m, const br::Map& map, std::span<const Placed> placed,
+               const FallenWorld& in, double t) {
+  FallenFigures& f = m.fallen;
+  if (!in.there() || !f.pool.there()) return;
+  FallenWorld world = in;
+  world.blows = {};
+  world.gravity_m = kGravityUnits * br::kUnitM;
+  f.movers.clear();
+  list_movers(m, map, placed, f.movers);
+  world.movers = f.movers;
+  begin_told(f.bodies, t);
+  f.living.clear();
+  Faller faller{m, f, world, {.world = &world, .gibbed = {}, .t = t, .told = true}};
+  for (const Placed& p : placed) faller.meet_told(p);
+  end_told(f.bodies);
+}
+
 std::span<const Placed> fall_models(ge::gpu::Device* d, WorldModels& m, const br::Map& map,
                                     std::span<const Placed> placed, const FallIn& in) {
   FallenFigures& f = m.fallen;
@@ -320,13 +397,17 @@ std::span<const Placed> fall_models(ge::gpu::Device* d, WorldModels& m, const br
     f.living.clear();
     return placed;
   }
+  if (in.told) {
+    fall_told(m, map, placed, *in.world, in.t);
+    return with_bodies(d, m, placed, in);
+  }
+  FallenWorld world = *in.world;
   // A jump in time: who died and how each stood belong to the moment left (the effects' own clock,
   // `in.t`, runs on over it).
   if (std::exchange(f.jumps, in.jumps) != in.jumps) clear_fallen(f.bodies), f.living.clear();
   if (in.t < f.bodies.t - 1e-3) f.living.clear();
   begin_fallen(f.bodies, in.t);
   std::erase_if(f.living, [&](const auto& l) { return in.t - l.second.now.t > kForgetS; });
-  FallenWorld world = *in.world;
   world.movers = f.movers;
 
   Faller faller{m, f, world, in};
@@ -339,32 +420,7 @@ std::span<const Placed> fall_models(ge::gpu::Device* d, WorldModels& m, const br
     GE_ZONE("fallen.step");
     step_fallen(f.bodies, world, in.eye, in.t);
   }
-  bool any = false;
-  for (size_t i = 0; i < f.bodies.bodies.size(); i++) {
-    const Fallen& b = f.bodies.bodies[i];
-    if (!b.used) continue;
-    any = true;
-    GE_ZONE("fallen.write");
-    write_fallen(m.has_morph ? d : nullptr, m.has_morph ? &m.morph : nullptr, m.shapes, f.pool, b,
-                 int32_t(i), m.shapes[f.looks[i].rest]);
-  }
-  if (!any) return placed;
-
-  f.placed.clear();
-  for (const Placed& p : placed) {
-    // What it carried goes with it: a weapon of its own model is the item its game drops.
-    const int of = p.entity >= kCarriedEntity ? p.entity % kCarriedEntity : p.entity;
-    if (of > 0 && fallen_of(f.bodies, of) >= 0) continue;
-    f.placed.push_back(p);
-  }
-  for (size_t i = 0; i < f.bodies.bodies.size(); i++) {
-    const Fallen& b = f.bodies.bodies[i];
-    if (!b.used) continue;
-    const bool eyes = in.own > 0 && b.entity == in.own && b.seen != f.bodies.frame;
-    if (eyes && !b.burst) continue;  // left out of the list: these are his own eyes
-    f.placed.push_back(body_placed(f, b, int32_t(i)));
-  }
-  return f.placed;
+  return with_bodies(d, m, placed, in);
 }
 
 bool killed_outright(const WorldModels& m, int entity, int modelindex) {

@@ -104,6 +104,7 @@ float Q3EffectMeshes::pace(const Q3SceneEffect& e) const {
 void Q3EffectMeshes::forget() {
   kept_.clear();
   gibs_.clear();
+  told_.clear();
   gib_flights_.clear();
   gib_dropping_.clear();
   shells_.clear();
@@ -416,52 +417,103 @@ void Q3EffectMeshes::keep_drip(const Vec3f& at, int32_t born_ms, int32_t life_ms
   keep(blood);
 }
 
-// Every piece in flight brought to this frame: a drip for each step of the clock it flew
-// clear, a stain where it first struck.
-void Q3EffectMeshes::fall(const ge::bsp::Map& map) {
-  for (Q3Gib& gib : gibs_) {
-    const int32_t was_ms = gib.seen_ms;
-    if (was_ms >= now_ms_) continue;
-    if (gib.held) {
-      hold(map, gib);
-      continue;
-    }
-    const ge::shooter::Vec3f was_v = q3_gib_speed(gib, now_ms_);
-    const Q3GibStep step = q3_gib_step(gib, world_.get(), now_ms_);
-    if (step.lost) {
-      gib.ends_ms = now_ms_;
-      continue;
-    }
-    // Every other piece makes one of three wet sounds as it first strikes, never again.
-    if (step.first) {
-      constexpr const char* kSplats[3] = {"player/gibimp1.wav", "player/gibimp2.wav",
-                                          "player/gibimp3.wav"};
-      const uint32_t roll = chance(step.at, now_ms_ + 1);
-      if ((roll & 1u) != 0) {
-        DemoSound splat;
-        splat.name = kSplats[std::min((roll >> 1) & 3u, 2u)];
-        splat.origin = step.at;
-        drawn_sounds().once(splat);
-      }
-    }
-    if (step.first && on_.marks) {
-      const uint32_t roll = chance(step.at, now_ms_);
-      marks_.stain(map, step.at, step.facing, float(16u + (roll & 31u)), float((roll >> 8) % 360u),
-                   now_ms_);
-    }
-    // The modern look's blood (r_blood_gibs): every later strike leaves a smaller spot too.
-    if (!step.first && step.struck && on_.marks && gib_blood_ > 0) {
-      const uint32_t roll = chance(step.at, now_ms_ + 3);
-      marks_.stain(map, step.at, step.facing, float(6u + (roll & 7u)), float((roll >> 8) % 360u),
-                   now_ms_);
-    }
-    if (step.struck && on_.marks && gib_blood_ > 0) stick(gib, step, was_v);
-    if (!step.flew) continue;
-    const Q3GibDrips drips = q3_gib_drips(was_ms, now_ms_);
-    for (int32_t t = drips.first; t <= drips.to_ms; t += kQ3GibDripMs) {
-      keep_drip(q3_gib_on_leg(gib, t), t, kDripMs);
+// A piece in flight brought to `to_ms`: a drip for each step of the clock it flew clear, a stain
+// where it first struck. `sticks`: to a wall or a ceiling too (the modern look).
+void Q3EffectMeshes::bring(const ge::bsp::Map& map, Q3Gib& gib, int32_t to_ms, bool sticks) {
+  const int32_t was_ms = gib.seen_ms;
+  const ge::shooter::Vec3f was_v = q3_gib_speed(gib, to_ms);
+  const Q3GibStep step = q3_gib_step(gib, world_.get(), to_ms);
+  if (step.lost) {
+    gib.ends_ms = to_ms;
+    return;
+  }
+  // Every other piece makes one of three wet sounds as it first strikes, never again.
+  if (step.first && now_ms_ - to_ms < kSplatLateMs) {
+    constexpr const char* kSplats[3] = {"player/gibimp1.wav", "player/gibimp2.wav",
+                                        "player/gibimp3.wav"};
+    const uint32_t roll = chance(step.at, to_ms + 1);
+    if ((roll & 1u) != 0) {
+      DemoSound splat;
+      splat.name = kSplats[std::min((roll >> 1) & 3u, 2u)];
+      splat.origin = step.at;
+      drawn_sounds().once(splat);
     }
   }
+  if (step.first && on_.marks) {
+    const uint32_t roll = chance(step.at, to_ms);
+    marks_.stain(map, step.at, step.facing, float(16u + (roll & 31u)), float((roll >> 8) % 360u),
+                 to_ms);
+  }
+  // The modern look's blood (r_blood_gibs): every later strike leaves a smaller spot too.
+  if (!step.first && step.struck && on_.marks && gib_blood_ > 0) {
+    const uint32_t roll = chance(step.at, to_ms + 3);
+    marks_.stain(map, step.at, step.facing, float(6u + (roll & 7u)), float((roll >> 8) % 360u),
+                 to_ms);
+  }
+  if (sticks && step.struck && on_.marks && gib_blood_ > 0) stick(gib, step, was_v);
+  if (!step.flew) return;
+  const Q3GibDrips drips = q3_gib_drips(was_ms, to_ms);
+  for (int32_t t = drips.first; t <= drips.to_ms; t += kQ3GibDripMs) {
+    keep_drip(q3_gib_on_leg(gib, t), t, kDripMs);
+  }
+}
+
+void Q3EffectMeshes::told(const Q3SceneFigure& figure) {
+  torn_.push_back(figure.origin);  // the burst's own pieces are not thrown as well
+  if (figure.death.body || !on_.blood) return;
+  const int32_t since = int32_t(std::lround(figure.death.since_s * 1000));
+  auto it = std::ranges::find(told_, figure.entity, &ToldGibs::entity);
+  if (it == told_.end())
+    it = told_.insert(told_.end(), ToldGibs{.entity = figure.entity, .gibs = {}});
+  it->here = true;
+  const int32_t born = now_ms_ - since;
+  if (it->seed == figure.death.seed && std::abs(it->born_ms - born) <= 1 && it->seen_ms <= now_ms_)
+    return;
+  *it = {.entity = figure.entity,
+         .born_ms = born,
+         .seen_ms = born,
+         .seed = figure.death.seed,
+         .here = true,
+         .gibs = {}};
+  for (Q3Gib gib : q3_gibs_thrown(figure.origin, born, figure.death.seed)) {
+    gib.speed = gib.speed + figure.death.velocity;
+    gib.burst = figure.origin;
+    gib.serial = ++gib_serial_;
+    it->gibs.push_back(gib);
+    if (!on_.gibs) break;  // the skull or the brain alone
+  }
+}
+
+// A film's pieces: stepped on their own clock, and shown between two of its steps.
+void Q3EffectMeshes::fall_told(const ge::bsp::Map& map) {
+  std::erase_if(told_, [](const ToldGibs& t) { return !t.here; });
+  for (ToldGibs& t : told_) {
+    t.here = false;
+    while (t.seen_ms + kToldStepMs <= now_ms_) {
+      t.seen_ms += kToldStepMs;
+      for (Q3Gib& gib : t.gibs) bring(map, gib, t.seen_ms, false);
+      std::erase_if(t.gibs, [&](const Q3Gib& gib) { return t.seen_ms >= gib.ends_ms; });
+    }
+    for (Q3Gib gib : t.gibs) {
+      if (gibs_.size() >= kGibRoom) break;
+      gib.told = true;
+      if (!gib.resting) gib.seen = q3_gib_on_leg(gib, now_ms_);
+      gibs_.push_back(gib);
+    }
+  }
+}
+
+// Every piece in flight brought to this frame.
+void Q3EffectMeshes::fall(const ge::bsp::Map& map) {
+  std::erase_if(gibs_, [](const Q3Gib& gib) { return gib.told; });
+  for (Q3Gib& gib : gibs_) {
+    if (gib.seen_ms >= now_ms_) continue;
+    if (gib.held)
+      hold(map, gib);
+    else
+      bring(map, gib, now_ms_, true);
+  }
+  fall_told(map);
   std::erase_if(gibs_, [&](const Q3Gib& gib) { return now_ms_ >= gib.ends_ms; });
   if (on_.blood)
     for (const Vec3f& at : bled_) keep_drip(at, now_ms_, kDripMs);

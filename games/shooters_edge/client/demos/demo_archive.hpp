@@ -5,19 +5,22 @@
 // asks every row's `is` and writes the recording back with `unpack`, and a web source reads a
 // large archive's head, then its directory, then fetches one entry's range alone.
 //
-// A GAME'S OWN PACKING (`DemoPacking`, a row's `packing`) is one recording alone, stored by its
-// fields in less room than a general packer needs (QuakeWorld's `.mvdz`): told by its first bytes,
-// read wherever a recording is, and written by the player's tool.
+// A GAME'S OWN PACKINGS (`DemoPacking`, a row's `packings`) are one recording alone, stored by its
+// fields in less room than a general packer needs (QuakeWorld's `.mvdz` and `.qwz`): told by its
+// first bytes, read wherever a recording is, and written by the player's tool when it has a
+// `pack`. One that needs files of the player's own is told where they may be
+// (`demo_packings_look_in`, whenever the games' folders are settled).
 //
 // ge:summary A game's own archive of recordings as a module row's hook: test, unpack, list, fetch
 // ge:keywords demo-archive archive-entry game-archive packed-recording module-hook web-source
 // ge:keywords demo_archive_of demo_archive_by_ending
-// ge:keywords demo-packing mvdz demo_packing_of demo_packing_by_ending
+// ge:keywords demo-packing mvdz qwz demo_packing_of demo_packing_by_ending demo_packings_look_in
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <span>
 #include <string>
@@ -25,6 +28,8 @@
 #include <vector>
 
 namespace shooters_edge::client {
+
+struct BaseGame;  // installs.hpp
 
 // One file of an archive, as its directory says. `kind`, `middle` and `check` are the game's own
 // numbers, handed back to `entry` unchanged.
@@ -58,15 +63,22 @@ struct DemoPacking {
   const char* word;    // how a recording's wrappings name it ("mvdz")
   const char* ending;  // its file name's ending, lower case, no dot ("mvdz")
   bool (*is)(std::span<const uint8_t> bytes);
-  // The recording back byte for byte, and one packed; false with the reason in a player's words.
+  // The recording back; false with the reason in a player's words. True with a reason: what was
+  // whole of it, and why the rest is not there.
   bool (*unpack)(std::span<const uint8_t> bytes, std::vector<uint8_t>& out, std::string& error);
-  bool (*pack)(std::span<const uint8_t> recording, std::vector<uint8_t>& out, std::string& error);
+  // One packed; null: it is only read.
+  bool (*pack)(std::span<const uint8_t> recording, std::vector<uint8_t>& out,
+               std::string& error) = nullptr;
+  // Where the files it needs may be, the best place first; null: it needs none.
+  void (*look_in)(std::vector<std::filesystem::path> folders) = nullptr;
 };
 
 // The built modules' packing that `bytes` are in, and the one whose files end in `ending`; null:
 // none.
 const DemoPacking* demo_packing_of(std::span<const uint8_t> bytes);
 const DemoPacking* demo_packing_by_ending(std::string_view ending);
+// Every packing told its game's install in `base` and the data folder `data`.
+void demo_packings_look_in(const BaseGame& base, const std::string& data);
 
 // The built modules' archive that `bytes` open as; null: none.
 const DemoArchive* demo_archive_of(std::span<const uint8_t> bytes);

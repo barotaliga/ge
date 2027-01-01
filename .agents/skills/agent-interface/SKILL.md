@@ -123,7 +123,7 @@ example and consumer skill); the parser, `ge help` and `ge help --json` all read
 `ge` is the developer's; `<game>_cli` (`secli`) is the player's agent's: settings,
 servers, players, the remote console, hosting, joining, logs. It is layered like everything else:
 the engine's rows and frame in `engine/cli/game/` (the table, the parser, `answer`/`refuse`, `help
---json`, `skill`), a plugin's group in `genres/<name>/cli/` or `kits/<name>/cli/` (`ge_<name>_cli`: classic enhance's
+--json`, `skill`, `install-skills`), a plugin's group in `genres/<name>/cli/` or `kits/<name>/cli/` (`ge_<name>_cli`: classic enhance's
 `content`), the game's `Spec` and own rows in `games/<game>/cli/`. The answer is the same shape as
 ge's (`ok`, `result`, `summary`, `next`; a refusal `error`, `next`), every flag is declared or the
 call is refused, and `skill` is generated from the rows. Settings go through the game's own
@@ -147,6 +147,8 @@ bug), `sim-system`, `labs`, `skill-reflection` and `commit`, plus one per plugin
 `mountain`, `skier`) and per opted-in engine module (`water`) with `plugin:` front matter.
 Each is a `SKILL.md` alone: lessons accumulate in each game
 repo, and a lesson that would hold for every game is promoted upstream into the skill's text.
+One that a PLAYER's agent can follow with only the built programs also goes into
+`<game>_cli install-skills` (`docs/gamecli.md` § The player's skills): today `movie` and `move-scripts`.
 A new consumer skill is a directory with its `SKILL.md`; `tests/cli_skills_test.cpp` checks
 its front matter, and the scaffold's `AGENTS.md` routes it through the block sync writes.
 

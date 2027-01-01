@@ -84,11 +84,21 @@ float film_eyes(std::span<const FilmFace> faces, std::string_view figure, float 
   return other;
 }
 
+bool death_clip(std::string_view name) {
+  for (const std::string_view word : {"death", "deth", "die"})
+    if (name.find(word) != std::string_view::npos) return true;
+  return false;
+}
+
 ge::movie::Figure film_figure(const FilmFigure& f, const std::vector<FilmClip>& clips) {
   ge::movie::Figure g;
   g.name = f.name;
   g.eyes = static_cast<double>(f.eyes);
-  for (const FilmClip& c : clips) g.clips.push_back({c.name, seconds(c), c.loops});
+  for (const FilmClip& c : clips) {
+    g.clips.push_back({c.name, seconds(c), c.loops});
+    if (death_clip(c.name)) g.deaths.push_back(c.name);
+  }
+  g.limp = f.limp, g.gibs = f.gibs;
   const auto name = [&](int c) { return c >= 0 ? clips[static_cast<size_t>(c)].name : ""; };
   const int run = film_clip(clips, f.run_frame, "run");
   int walk = film_clip(clips, f.walk_frame, "walk");
