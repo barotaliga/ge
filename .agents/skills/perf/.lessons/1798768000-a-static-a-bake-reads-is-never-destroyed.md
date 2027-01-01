@@ -2,7 +2,7 @@
 title: A static object that holds memory and is read by a bake is never destroyed
 date: 2027-01-01
 scope: engine/core/parallel.cpp engine/blueprint/reader.cpp
-concepts: [parallel_bands, static, destructor, exit, use-after-free, background-thread]
+concepts: [parallel-bands, static, destructor, exit, use-after-free, background-thread]
 ---
 
 A game's background thread may still be in `parallel_bands` while `exit` destroys the statics. A
