@@ -698,10 +698,11 @@ rest of the config alone. Two rows go further (`engine/hub/page_config.hpp`):
 
 A game that names no settings has no Settings page, and a button with no line is not shown.
 
-**Crosshair, quality and classic graphics.** Shooter's Edge's rows (`hub/settings.cpp`) pick one of the ten
-crosshairs every game shares (`r_crosshair`; the hub starts on 1, the dot), its colour and its size. A
-crosshair shared as a code is pasted into its own box (`crosshair_code`). Classic graphics
-(`vid_classic`) draw each game as it first looked, its own crosshair with it: the page holds what
+**Crosshair, quality and the classic look.** Shooter's Edge's rows (`hub/settings.cpp`) are kept few: the HUD,
+the crosshair (four of the ten every game shares; `r_crosshair` starts on 1, the dot), the picture's
+quality, the classic look and the mouse. Everything else (another crosshair, its colour and size, a
+crosshair's code, the field of view) comes with the visitor's own config, uploaded there. The classic look
+(`vid_classic`) draws each game as it first looked, its own crosshair with it: the page holds what
 the window holds (`client/window/page_look.hpp`), makes its world again when the switch moves, and
 downloads no finer files while it is on. The picture's quality (`r_quality`) is the window's own
 table, 0 to 10, from 9; 0 is classic graphics, and either setting turns them on, in whichever order
