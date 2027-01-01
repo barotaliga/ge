@@ -1,5 +1,6 @@
 ---
 name: move-scripts
+topic: "have your player do a jump, a trick or a way through a map by itself"
 description: "Use when a player wants their own player in a game on this engine to do a move by itself from a text file: a jump across lava, a strafe jump, a way through a map, a trick shown again and again on a key. Writing a movement script from nothing (hold, tap, turn, look, face, track, until, check), cutting a way out of a recorded match, recording the player's own keys and mouse and playing them back, running it with no window and reading what happened, and keeping a recording that shows a fault. Never for a server someone else runs."
 ---
 

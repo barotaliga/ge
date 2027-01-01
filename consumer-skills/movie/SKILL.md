@@ -1,5 +1,6 @@
 ---
 name: movie
+topic: "make a film or a frag movie, staged or cut from recorded matches"
 description: "Use when a player wants to make a film in a game on this engine, from an idea to a finished video: a story played by the game's figures (machinima), a frag movie cut from recorded matches, or both. How to work with the player, finding moments in recordings, every word of the .ges film file with an example (cameras and lenses, actors, dialogue and subtitles, music, effects, title pages, fonts, transitions, credits, config files), looking at stills and sheets, changing it, and saving it for a video site or a video editor. All of it works with no window open."
 ---
 
