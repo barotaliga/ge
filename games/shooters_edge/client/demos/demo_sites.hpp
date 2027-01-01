@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "replay/recording_site.hpp"
-#include "shooters_edge/client/demos/part2_temp.hpp"
 
 namespace shooters_edge::client {
 

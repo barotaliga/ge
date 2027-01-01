@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "bsp/map.hpp"
-#include "shooters_edge/client/demos/part2_temp.hpp"
+#include "replay/recording_site.hpp"
 #include "shooters_edge/classic/lent_deaths.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
@@ -116,7 +116,7 @@ bool broadcast_part(std::span<const uint8_t> frame, std::span<const uint8_t>& re
   return net::q2_tv_picture(frame, recording, size) && size > 0;
 }
 
-void demo_sites(ge::replay::Part2& out) {
+void demo_sites(ge::replay::SiteReading& out) {
   out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Quake_2",
                        "Quake II matches Challenge-TV kept, at archive.org"});
 }
