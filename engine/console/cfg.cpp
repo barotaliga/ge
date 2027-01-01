@@ -184,6 +184,7 @@ bool load_named(Console& c, std::string_view dir, std::string_view name, Source 
 }
 
 bool Console::remove_file(std::string_view name) const {
+  if (files_held_) return true;
   std::error_code ec;
   if (!config_.empty() && name == kConfigFile) {
     std::filesystem::remove(config_, ec);

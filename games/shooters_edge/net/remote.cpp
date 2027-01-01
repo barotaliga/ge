@@ -751,6 +751,8 @@ bool remote_watch(Remote& r, const std::string& address, const std::string& name
   }
   const NetModule* module = join_module(r);
   if (module == nullptr || module->quirks.watch_open == nullptr) {
+    // No stream of the game's own: a broadcast of ours, which the window plays as `-tv` does.
+    if (module != nullptr && r.watch_tv && r.watch_tv(gn::to_string(to))) return true;
     error = "this game has no broadcasts to watch";
     return false;
   }

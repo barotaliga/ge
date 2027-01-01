@@ -220,6 +220,11 @@ uint32_t Q3Fallen::add_look(const gc::content::Q3FigureFiles& files, const ca::Q
   return uint32_t(looks_.size() - 1);
 }
 
+const Makeup* Q3Fallen::bones(uint32_t look) const {
+  if (look >= looks_.size() || !looks_[look].makeup.valid()) return nullptr;
+  return looks_[look].makeup.get().get();
+}
+
 bool Q3Fallen::points(const Stand& s, std::vector<Vec3>& out) {
   out.clear();
   if (s.look >= looks_.size()) return false;

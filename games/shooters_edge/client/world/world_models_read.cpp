@@ -283,6 +283,7 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     k.figure = painted;  // a Quake figure wears its own skins in the player's colours
     add_figure_kind(opened.morph, palette, k, m.morphs, nullptr, !painted);
     make_up_kind(k, m.morphs[k.first], opened.morph, path, path, memo);
+    give_face(k, m.morphs[k.first], opened.morph, path);
     if (painted) {  // your own body in your eyes (v_body): no arms held out to the gun
       const mo::Model unarmed = ge::classic::without_arms(opened.morph, kFigureArms);
       if (unarmed.indices.size() < opened.morph.indices.size()) {
@@ -397,6 +398,7 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     ModelKind k;
     add_figure_kind(opened.morph, palette, k, m.morphs, nullptr, true);
     if (!parts) make_up_kind(k, m.morphs[k.first], opened.morph, path, path, memo);
+    give_face(k, m.morphs[k.first], opened.morph, path);
     own_pictures(m.morphs, k.first, opened.skins);
     std::vector<std::string> names;
     names.reserve(opened.morph.frames.size());

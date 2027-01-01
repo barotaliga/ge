@@ -11,8 +11,8 @@
 #include <iterator>
 #include <utility>
 
+#include "assets/sha256.hpp"
 #include "core/safe_path.hpp"
-#include "movie/look.hpp"
 
 namespace ge::movie {
 namespace {
@@ -98,6 +98,39 @@ fs::path FilmFiles::path(std::string_view file) const {
   return !packed() && has(file) ? folder_ / path_of(file) : fs::path{};
 }
 
+PackCheck FilmFiles::check() const {
+  PackCheck out;
+  const vfs::ZipEntry* e = packed() ? vfs::zip_find(zip_, kPackList) : nullptr;
+  if (!e) return out;
+  out.listed = true;
+  std::vector<uint8_t> bytes;
+  std::string error;
+  PackList list;
+  if (!vfs::zip_unpack(bytes_, *e, &bytes, &error) ||
+      !read_pack_list({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, list)) {
+    out.damaged.emplace_back(kPackList);
+    return out;
+  }
+  for (const PackList::File& f : list.files)
+    if (!has(f.name))
+      out.missing.push_back(f.name);
+    else if (!read(f.name, bytes) || assets::sha256_hex(bytes) != f.sha)
+      out.damaged.push_back(f.name);
+  return out;
+}
+
+std::vector<std::string> FilmFiles::differing(const ReadFile& game) const {
+  std::vector<std::string> out;
+  std::vector<uint8_t> bytes;
+  PackList list;
+  if (!packed() || !game || !read(std::string(kPackList), bytes) ||
+      !read_pack_list({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, list))
+    return out;
+  for (const PackList::File& f : list.own)
+    if (game(f.name, bytes) && assets::sha256_hex(bytes) != f.sha) out.push_back(f.name);
+  return out;
+}
+
 bool FilmFiles::changed() {
   if (packed()) return false;
   std::error_code ec;
@@ -134,7 +167,8 @@ std::vector<std::string> files_of(const Script& script) {
   return out;
 }
 
-bool pack_film(const fs::path& ges, const fs::path& out, Packed& packed, std::string& error) {
+bool pack_film(const fs::path& ges, const fs::path& out, Packed& packed, std::string& error,
+               const ReadFile& game, const std::vector<std::string>& also) {
   packed = {};
   FilmFiles film;
   if (!film.open(ges, error)) return false;
@@ -149,11 +183,14 @@ bool pack_film(const fs::path& ges, const fs::path& out, Packed& packed, std::st
     return false;
   }
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
+  PackList list;
   const auto add = [&](const std::string& name, std::vector<uint8_t> bytes) {
+    if (vfs::same_name(name, kPackList)) return;  // an unpacked film's old one
     if (std::ranges::any_of(files, [&](const auto& f) { return vfs::same_name(f.first, name); }))
       return;
     packed.bytes += bytes.size();
     packed.files.push_back(name);
+    list.files.push_back({assets::sha256_hex(bytes), name});
     files.emplace_back(name, std::move(bytes));
   };
   add(film.name() + std::string(kScriptEnding),
@@ -187,6 +224,14 @@ bool pack_film(const fs::path& ges, const fs::path& out, Packed& packed, std::st
     error = "the film's files are over 4 GB, more than one pack holds";
     return false;
   }
+  std::vector<std::string> own = packed.own_files;
+  for (const std::string& f : also)
+    if (std::ranges::find(own, f) == own.end() && !film.has(f)) own.push_back(f);
+  std::vector<uint8_t> theirs;
+  for (const std::string& f : own)
+    if (game && game(f, theirs)) list.own.push_back({assets::sha256_hex(theirs), f});
+  const std::string text = write_pack_list(list);
+  files.emplace(files.begin(), kPackList, std::vector<uint8_t>(text.begin(), text.end()));
   const std::vector<uint8_t> zip = vfs::write_stored_zip(files);
   std::ofstream to(out, std::ios::binary | std::ios::trunc);
   to.write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
