@@ -17,7 +17,8 @@
 // thing, and of the one whose view it is mostly nothing at all.
 //
 // ge:summary Where each player of a recording's frame stands and looks, for any game, model or none
-// ge:keywords player_look player_turn face_player player_sent facing view-pitch body-lean recorder-direction
+// ge:keywords player_look player_turn face_player player_sent facing view-pitch body-lean
+// ge:keywords recorder-direction
 // ge:keywords demo-players player_stands can_follow present no-model own-eye live-map followed
 // ge:keywords followed_name scores-row page_following
 // ge:keywords modelless_is_hidden sample_recording port-contract
