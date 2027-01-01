@@ -53,6 +53,17 @@ std::string FilmPlayer::recording(const gm::FilmFiles& files, const std::string&
   return out.string();
 }
 
+std::vector<std::string> FilmPlayer::plays_on(const gm::Script& script,
+                                              const gm::FilmFiles& files) {
+  std::vector<std::string> maps;
+  add_map(script.map, maps);
+  if (seat_.game() == nullptr) return maps;
+  std::string error;  // one that cannot be read is for the film's own check to tell
+  for (const gm::DemoLine& d : script.demos)
+    read_maps(reel().game(), recording(files, d.file), maps, error);
+  return maps;
+}
+
 gm::MovieHost::Load FilmPlayer::stage(const gm::Script& script, const gm::FilmFiles& files,
                                       gm::Stage& s, std::string& why) {
   const FilmGame* const game = seat_.game();
@@ -213,6 +224,9 @@ gm::MovieDeck& FilmPlayer::open(ge::console::Console& console, gm::MovieHost hos
   host.drawn = [this](const gm::Moment& m, std::vector<gm::Drawn>& out) { things(m, out); };
   host.above = [this](const gm::MapAsk& ask, ge::overview::Picture& out) {
     return reel().above(ask, out);
+  };
+  host.plays_on = [this](const gm::Script& script, const gm::FilmFiles& files) {
+    return plays_on(script, files);
   };
   host.hooks.draw = [this](const gm::Moment& m, ge::lab::Picture& out, std::string& error) {
     return draw(m, out, error);

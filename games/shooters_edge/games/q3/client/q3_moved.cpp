@@ -24,7 +24,7 @@ namespace {
 
 // The file's axes: ahead, to its left, up.
 constexpr ge::face::Stance kHead{{0, 1, 0}, {0, 0, 1}, {1, 0, 0}};
-constexpr std::string_view kMouth = "*mouth";
+constexpr std::string_view kInside = "*inside";
 
 // A point (or, with no `origin`, a direction) of a part in a body's frame, and back.
 Vec3 to_body(const mo::TagPose& place, const float* p, bool point) {
@@ -97,28 +97,28 @@ std::unique_ptr<Q3HeadCut> Q3Moved::read(const ThingsRead& r, const cc::Q3Figure
     s.vertex_count = uint32_t(cut->corner.size()) - s.first_vertex;
     s.index_count = uint32_t(out.indices.size()) - s.first_index;
   }
-  const MouthMesh& mouth = mouth_mesh();
+  const InsideMesh& hung = inside_mesh();
   mo::Surface& inside = out.surfaces.emplace_back();
-  inside.name = kMouth;
+  inside.name = kInside;
   inside.first_vertex = uint32_t(cut->corner.size());
-  inside.vertex_count = uint32_t(mouth.uv.size() / 2);
+  inside.vertex_count = uint32_t(hung.uv.size() / 2);
   inside.first_index = uint32_t(out.indices.size());
-  inside.index_count = uint32_t(mouth.tris.size());
-  out.st.insert(out.st.end(), mouth.uv.begin(), mouth.uv.end());
-  for (const uint32_t i : mouth.tris) out.indices.push_back(inside.first_vertex + i);
+  inside.index_count = uint32_t(hung.tris.size());
+  out.st.insert(out.st.end(), hung.uv.begin(), hung.uv.end());
+  for (const uint32_t i : hung.tris) out.indices.push_back(inside.first_vertex + i);
   // What a fog asks: the ball its frame gives it.
   mo::Frame& ball = out.frames.emplace_back();
   ball.middle = head.frames[0].middle, ball.radius = head.frames[0].radius;
 
   const ge::bsp::app::PictureSource pictures = [&r](std::string_view asked,
                                                     ge::assets::Image* picture) {
-    if (!asked.starts_with(kMouth)) return (*r.pictures)(asked, picture);
-    *picture = mouth_picture();
+    if (!asked.starts_with(kInside)) return (*r.pictures)(asked, picture);
+    *picture = inside_picture();
     return true;
   };
   cut->look.rows = {look.head.rows[0]};
   cut->look.rows[0].push_back(
-      ge::bsp::app::add_entity_material(*r.scene, *r.book, pictures, kMouth));
+      ge::bsp::app::add_entity_material(*r.scene, *r.book, pictures, kInside));
   return cut;
 }
 
@@ -167,15 +167,15 @@ ca::Q3PartsMoved Q3Moved::wear(const Figure& figure, const MovedBody& moved, mo:
 
   if (figure.head == nullptr || ge::face::still(moved.face)) return parts;
   wear_face(worn.face, *figure.head->face, moved.face, worn.at[2], worn.directions[2]);
-  const auto gather = [&](const std::vector<float>& skin, const std::vector<float>& mouth,
+  const auto gather = [&](const std::vector<float>& skin, const std::vector<float>& hung,
                           std::vector<float>& out) {
     out.clear();
     for (const uint32_t c : figure.head->corner)
       out.insert(out.end(), &skin[size_t{c} * 3], &skin[size_t{c} * 3] + 3);
-    out.insert(out.end(), mouth.begin(), mouth.end());
+    out.insert(out.end(), hung.begin(), hung.end());
   };
-  gather(worn.face.at, worn.face.mouth_at, worn.head_at);
-  gather(worn.face.normals, worn.face.mouth_normals, worn.head_directions);
+  gather(worn.face.at, worn.face.inside_at, worn.head_at);
+  gather(worn.face.normals, worn.face.inside_normals, worn.head_directions);
   parts.at[2] = worn.head_at.data(), parts.directions[2] = worn.head_directions.data();
   parts.head = &figure.head->model, parts.head_look = &figure.head->look;
   return parts;

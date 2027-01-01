@@ -81,12 +81,21 @@ struct ReelTarget {
 bool read_footage(const ReelGame& game, const std::string& file, ge::movie::Footage& footage,
                   std::vector<int>& slots, std::string& error);
 
+// The files of the maps the recording `file` is played on, in its order, after those in `maps`,
+// each once ("maps/dm3.bsp"). False with the reason, when it ends in an error.
+bool read_maps(const ReelGame& game, const std::string& file, std::vector<std::string>& maps,
+               std::string& error);
+
+// `map`'s file as its game's packs name it, put after `maps` unless it is there.
+void add_map(const std::string& map, std::vector<std::string>& maps);
+
 class MovieReel {
  public:
   explicit MovieReel(ReelGame game);
   ~MovieReel();
   MovieReel(const MovieReel&) = delete;
   MovieReel& operator=(const MovieReel&) = delete;
+  const ReelGame& game() const { return game_; }
 
   // As above, and remembered as `name` (a film's own word for it), which the moments carry.
   bool footage(const std::string& name, const std::string& path, ge::movie::Footage& footage,

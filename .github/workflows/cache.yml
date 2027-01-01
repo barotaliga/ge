@@ -87,10 +87,15 @@ jobs:
           path: .cache/ccache
           key: ccache-se-alone-${{ matrix.games }}-${{ github.sha }}
           restore-keys: ccache-se-alone-${{ matrix.games }}-
+      # What the queue's runs compiled of it, this commit's among them.
+      - run: tools/queue-build.sh take se-alone-${{ matrix.games }}
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: ccache --zero-stats
       - run: make se-alone GAME=${{ matrix.games }}
+      # Unpacked entries are counted by the first cleanup and the oldest are dropped by the second.
       - if: ${{ !cancelled() }}
-        run: ccache --show-stats
+        run: ccache --cleanup && ccache --cleanup && ccache --show-stats
       - if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         uses: ./.github/actions/save-ccache
         with:
@@ -118,11 +123,15 @@ jobs:
           path: .cache/ccache
           key: ccache-web-${{ github.sha }}
           restore-keys: ccache-web-
+      - run: tools/queue-build.sh take web-entries
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: sudo apt-get install -y ccache ninja-build
       - run: ccache --zero-stats
       - run: bash -c 'source "$(tools/emsdk.sh)/emsdk_env.sh" >/dev/null && cmake --preset web && cmake --build build/web'
+      # Unpacked entries are counted by the first cleanup and the oldest are dropped by the second.
       - if: ${{ !cancelled() }}
-        run: ccache --show-stats
+        run: ccache --cleanup && ccache --cleanup && ccache --show-stats
       - if: github.ref == 'refs/heads/main'
         uses: ./.github/actions/save-ccache
         with:

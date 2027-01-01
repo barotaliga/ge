@@ -121,6 +121,38 @@ The same commands with `--side=server`; the server's own code answers, from `ser
 - A setting both a player's game and a server have says so (`sides`). Ask which one is meant before changing it.
 - Starting, listing and stopping servers is the `hosting` topic's.
 
+## Any config file, by its path
+
+For a file you know the place of (a server's own, a mod's, one the player sent), with the game there or not. To
+change the player's own settings use `settings set` and `config bind`: they find the file.
+
+```sh
+<game's CLI> config get --path=server.cfg                                # all it says, each with its line
+<game's CLI> config get --path=server.cfg timelimit "bind f1"            # these; exit 1 when one is not there
+<game's CLI> config set --path=server.cfg timelimit 10 --dry-run         # timelimit: "20" -> "10"  line 4
+<game's CLI> config set --path=server.cfg timelimit 10 fraglimit 30
+<game's CLI> config remove --path=server.cfg fraglimit
+<game's CLI> config set --path=server.cfg --from=- --dry-run <<'EOF'
+timelimit 10
+set k_mode 2
+bind f1 "say ready"
+EOF
+```
+
+1. Run it with `--dry-run` first and read each line: the value it has, the value it would get. Show the player what matters.
+2. Run the same without it. All of it is written or none, in one go with one backup (the answer's `backup`).
+
+- `--from=<file>` takes config lines from a file, `--from=-` from the standard input. Quote the `'EOF'`, so the shell leaves
+  a `$` alone. `config remove --from=` takes a name a line.
+- Only the lines you name change. A name the file says twice has its last line changed and the others taken out.
+- A value the setting does not take is refused, with what it takes. `--side=server` and `--game=<name>` pick whose settings
+  check it. A name the game does not know is written and named in the answer: right for a mod's, a typing error else.
+- A file may hold lines for one game: `q2:timelimit 20`, or `timelimit 20` inside `scope q2 { }`. Both are `q2:timelimit`
+  here (`"q2:bind f1"` for a key), or the plain name with `--game=q2 --one-game`. A plain `timelimit` is everybody's
+  line and never touches those; the answer names the line that says otherwise for one game.
+- `--create` makes a file that is not there. A command (`map`, `exec`) is changed only where the file has one line of it.
+- A password shows as `(set)`; `config get` with its exact name prints it: only when the player asks for it.
+
 ## Put it back
 
 Every change kept the file as it was: `<game's CLI> config backups`, then `config restore <id>`. Say so to the

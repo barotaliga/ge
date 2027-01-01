@@ -72,6 +72,9 @@ class FilmPlayer {
  private:
   MovieReel& reel();
   std::string recording(const ge::movie::FilmFiles& files, const std::string& file);
+  // The maps of the film's own scenes and of its recordings, for a pack's checksums.
+  std::vector<std::string> plays_on(const ge::movie::Script& script,
+                                    const ge::movie::FilmFiles& files);
   ge::movie::MovieHost::Load stage(const ge::movie::Script& script,
                                    const ge::movie::FilmFiles& files, ge::movie::Stage& s,
                                    std::string& why);

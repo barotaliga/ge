@@ -200,20 +200,25 @@ std::string question(const SleepAsk& a) {
   return b;
 }
 
+uint32_t status_number(const Sleeper& s) {
+  return s.status_protocol != 0 ? s.status_protocol : s.talk->protocol;
+}
+
 // The engine's own protocol: its handshake and its status question.
 bool hear_own(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
               const gn::Address& from, int64_t now_us, std::vector<SleepOut>& out) {
-  const uint32_t own = s.talk->protocol;
-  if (own == 0) return false;
   if (gn::is_status_ask(data, size)) {
-    if (takes != SleepTakes::all) return false;
+    const uint32_t number = status_number(s);
+    if (number == 0 || takes != SleepTakes::all) return false;
     uint8_t b[gn::kMaxPacket];
     if (!s.known.has_status || !may_say(s, from, now_us)) return true;
     const size_t n =
-        gn::status_answer(data, size, from, own, s.secret, now_us, s.known.status, b, sizeof b);
+        gn::status_answer(data, size, from, number, s.secret, now_us, s.known.status, b, sizeof b);
     if (n > 0) out.push_back({from, std::string(view(b, n))});
     return true;
   }
+  const uint32_t own = s.talk->protocol;
+  if (own == 0) return false;
   gn::Reader r = gn::make_reader(data, size);
   uint32_t protocol = 0;
   gn::PacketType type{};
@@ -362,7 +367,7 @@ bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out) {
     s.step = 0;
   }
   const size_t first = t.asks.size(), own = first + t.challenges.size();
-  if (s.step == own && t.protocol == 0) s.step += 2;
+  if (s.step == own && status_number(s) == 0) s.step += 2;
   s.asked_us = now_us;
   if (s.step >= steps(s)) {
     sleep_take_fresh(s);
@@ -378,7 +383,7 @@ bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out) {
     ask(question(t.challenges[s.step - first]));
   } else {
     uint8_t b[gn::kStatusAskSize];
-    ask(std::string(view(b, gn::status_ask(t.protocol, kNonce, s.cookie, b))));
+    ask(std::string(view(b, gn::status_ask(status_number(s), kNonce, s.cookie, b))));
   }
   return false;
 }
