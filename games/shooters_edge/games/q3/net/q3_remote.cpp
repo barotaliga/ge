@@ -42,8 +42,8 @@ namespace {
 
 namespace gc = ge::classic;
 
-constexpr float kFullKey = 320;   // a movement key held: the hands' units a second
-constexpr int kNoFootsteps = 32;  // the server's flag that silences steps
+constexpr float kFullKey = kQ3WholeKey;  // a movement key held, running: the hands' units
+constexpr int kNoFootsteps = 32;         // the server's flag that silences steps
 constexpr int kImpulseNext = 10, kImpulseBefore = 12;  // the shared command's weapon steps
 constexpr int32_t kNumberedButtons = (1 << 15) - 1;    // `+button0` .. `+button14`
 

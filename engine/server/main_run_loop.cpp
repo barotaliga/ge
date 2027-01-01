@@ -248,6 +248,7 @@ int ServerRun::frame() {
   if (const std::string said = pov_sync(s, c.demo_pov, game_dir); !said.empty()) con.print(said);
   const bool was_resting = s.resting;
   server_frame(s);
+  if (front != nullptr) front_frame();
   print_lines();
   if (s.resting != was_resting)  // sv_bots_rest: only bots on, or a person back
     con.print(s.resting ? "Only bots are left, so the match rests until a player joins."

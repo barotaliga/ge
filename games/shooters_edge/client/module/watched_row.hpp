@@ -57,7 +57,10 @@ struct WatchedRow {
   int64_t (*ran_to)(const Demo& d);
   // Null when the map has nothing to move over.
   std::unique_ptr<WatchedMove> (*move)(const LoadedMap& map, const Demo& d);
-  // The console lines for playing the map oneself by the match's rules ("deathmatch 1; ...").
+  // The console lines for playing the map oneself by the match's rules ("deathmatch 1; ..."). For a
+  // game whose matches are its own server's alone (GameProfile's `module_rules`): the settings
+  // `hostdedicated <map>` takes after the map, name and value in turn (`g_gametype "5" ...`), on
+  // one line; "" for none.
   std::string (*rules)(const Demo& d);
   // What people call a thing lying on the game's maps ("Red Armor"), by its class and its spawn
   // flags; "" for none worth a name. It is how a way is asked for (client/demos/demo_controls.hpp).

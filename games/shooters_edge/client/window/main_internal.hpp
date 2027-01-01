@@ -332,6 +332,7 @@ struct MainEarly {
   Timedemo bench;
   WatchedMoments watched;             // the player watched, frame by frame, for controls_record
   shooters_edge::net::Remote remote;  // `connect`: the window on a server elsewhere
+  std::string tv_ask;                 // `watch`: one of our TV's broadcasts asked for, host:port
   shooters_edge::client::BotChildren bot_children;  // `addbot`: sebot started beside the game
   // A server this window started with BOTS (host_dedicated.hpp's `sebot_bots`): that many sebot
   // children join it once the window has (start_due_bots).

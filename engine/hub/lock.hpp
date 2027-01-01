@@ -12,9 +12,10 @@
 //
 // A VISIT is opened with a ticket by the hub's own pages alone: a browser says where a request
 // comes from (`Sec-Fetch-Site`), and the answers carry no CORS. It lasts kVisitS from its opening;
-// past kMostVisits the oldest is forgotten, and its page opens another. It gives the keys of its
-// page's pack at once and of one other every kPaceS (a match goes on to the next map), and one
-// sender is given `maps_an_hour` packs in an hour.
+// past kMostVisits the oldest is forgotten, and its page opens another. It gives the keys of
+// its page's pack at once and of its first kAtOnce packs (a server may play its own version of the
+// page's map, known only once the page has joined), then of one every kPaceS (a match goes on to
+// the next map), and one sender is given `maps_an_hour` packs in an hour.
 //
 // WHOEVER HAS NO TICKET of this hub's is answered all the same, with keys that open nothing: a
 // program that takes the files finds out only as it tries them. A ticket that is this hub's and
@@ -47,6 +48,7 @@ inline constexpr int64_t kVisitS = int64_t{15} * 60;
 inline constexpr size_t kMostVisits = 4096;
 inline constexpr int64_t kTicketS = 60;
 inline constexpr int64_t kPaceS = 20;
+inline constexpr size_t kAtOnce = 2;
 inline constexpr int64_t kHourS = 3600;
 inline constexpr size_t kMostSenders = 4096;
 

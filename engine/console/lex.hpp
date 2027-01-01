@@ -61,6 +61,8 @@ std::string fit_width(std::string_view text, int width, char align);
 // An alias body with its arguments put in (above; args[0] is the alias's name).
 std::string substitute_args(std::string_view body, const std::vector<std::string>& args);
 
+// Whether the brace at `i` is a word of its own (above).
+bool brace_word(std::string_view text, size_t i);
 // The first `{` at or after `from` that opens a block (above), outside quotes; npos when none.
 size_t find_block_open(std::string_view text, size_t from = 0);
 // The `}` that closes the block opened at `open`; npos when it is never closed.

@@ -339,12 +339,20 @@ struct Host {
     return stood > kSettleFrames;
   }
 
+  // Commands played one a picture may hold a key for a part of one: counted for the play-back where
+  // the game's own keys are not (taken back in main_frame.cpp).
+  void lend_parts(bool by_picture) const {
+    if (by_picture && !e.controls.held_parts && stages != nullptr)
+      e.controls.held_parts = stages->late.parts_lent = true;
+  }
+
   void put(const gi::ControlsStart& s) {
     if (stages != nullptr) stages->late.play_begins = true;
     if (!s.place) return;
     const sv::PlayerPlace p{vec(s.place->at), vec(s.place->angles), vec(s.place->velocity)};
     if (void* const game = served_game(e.remote)) {
       e.remote.by_picture = s.fact("step") == kByPicture;
+      lend_parts(e.remote.by_picture);
       if (e.remote.joined->serve_player_at != nullptr)
         if (e.remote.joined->serve_player_at(e.remote, game, p))
           turning = Turning{p.view, e.remote.view, e.remote.held_turn};
@@ -359,8 +367,7 @@ struct Host {
     }
     l.view = p.view;
     l.by_picture = s.fact("step") == kByPicture;
-    if (l.by_picture && !e.controls.held_parts)  // his commands may hold a key for a part of one
-      e.controls.held_parts = stages->late.parts_lent = true;
+    lend_parts(l.by_picture);
     l.owed = std::clamp(std::strtod(std::string(s.fact("step")).c_str(), nullptr) * 1e-3, 0.0, 0.1);
     l.taps = 0;
   }

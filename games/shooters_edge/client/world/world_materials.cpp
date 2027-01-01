@@ -774,6 +774,14 @@ ba::DynamicLight things_light(const ba::MovingLight& l) {
   return lit;
 }
 
+void things_lit(std::span<const ba::MovingLight> lights, std::vector<ba::DynamicLight>& out) {
+  out.clear();
+  out.reserve(lights.size());
+  for (const ba::MovingLight& l : lights) {
+    if (l.radius > 0 && !l.darkens) out.push_back(things_light(l));
+  }
+}
+
 std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
                                                        const ba::MaterialView& eye,
                                                        const FxFrame* fx) {
@@ -806,9 +814,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.over_grid = &map.light_grid;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
-  for (const ba::MovingLight& l : drawn.lights) {
-    if (l.radius > 0) w.over_lit.push_back(things_light(l));
-  }
+  things_lit(drawn.lights, w.over_lit);
   return w.over_lit;
 }
 
