@@ -81,8 +81,9 @@ struct StandIn {
       while (!stop) {
         gn::Address from;
         const int got = gn::udp_receive(sock, packet.data(), packet.size(), from);
-        if (got == 2 && packet[0] == static_cast<uint8_t>(game) && packet[1] == '?') {
-          const std::string r = std::string(1, game) + "!" + said();
+        if (got == 2 && (game == '*' || packet[0] == static_cast<uint8_t>(game)) &&
+            packet[1] == '?') {
+          const std::string r = std::string(1, static_cast<char>(packet[0])) + "!" + said();
           gn::udp_send(sock, from, reinterpret_cast<const uint8_t*>(r.data()), r.size());
           people = then;
         }
@@ -160,7 +161,7 @@ struct Cli {
     args.push_back("--settings=" + (root / "set").string());
     args.push_back("--state=" + (root / "state").string());
     args.push_back("--logs=" + (root / "logs").string());
-    args.push_back("--shared-servers=" + (root / "servers").string());
+    if (args[0] == "servers") args.push_back("--shared-servers=" + (root / "servers").string());
     return gc::run(series(), args, out, (root / "bin").string());
   }
   ge::core::FlatJson json(std::vector<std::string> args, int want = 0) const {
@@ -234,6 +235,21 @@ TEST(a_search_goes_over_every_game_with_the_browsers_own_filters) {
   CHECK(cli.run({"servers", "find", "--filter=COLOUR=RED"}, out) == 2);
 }
 
+// A server that answers both games' questions is one row, the first game's.
+TEST(a_server_of_two_games_is_told_once) {
+  StandIn s('*', "Both|dm6|ffa|1|8|open|no|Ann");
+  if (!s.open()) {
+    ge::test::skip("no loopback socket here");
+    return;
+  }
+  const Cli cli("ge_gamecli_both");
+  const ge::core::FlatJson j =
+      cli.json({"servers", "find", "--server=" + s.address(), "--wait=0.4"});
+  CHECK(names(j) == Names({"Both"}));
+  CHECK(j.at("result.servers.0.game").text == "alpha");
+  CHECK(j.at("result.asked").number == 1 && j.at("result.games.1.found").number == 0);
+}
+
 TEST(a_strangers_words_are_printed_as_plain_short_text) {
   StandIn s('a', "Hi\n\x1b[2J" + std::string(200, 'x') + "|dm6|ffa|0|8|open|no");
   if (!s.open()) {
@@ -280,6 +296,11 @@ TEST(a_join_says_what_stands_in_the_way_first) {
   CHECK(has(j["error"].text, "is full (2/2)") && has(j["next"].text, "--when-free"));
   CHECK(has(join(full, {"--spectate"})["result.command"].text, "+observe " + full.address()));
   CHECK(has(join(full, {"--anyway"})["result.command"].text, "+connect"));
+  // Its rules and its players, without naming the game either.
+  j = cli.json({"server", "info", locked.address()});
+  CHECK(j["result.name"].text == "Locked" && has(j["next"].text, "--game=beta"));
+  j = cli.json({"players", open.address()});
+  CHECK(j["result.players.0.name"].text == "Ann");
   // Nobody there.
   j = cli.json({"servers", "join", "127.0.0.1:1", "--wait=0.3"}, 1);
   CHECK(has(j["error"].text, "did not answer"));

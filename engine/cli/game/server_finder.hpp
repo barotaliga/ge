@@ -55,6 +55,14 @@ std::vector<GameSearch> open_searches(Ctx& ctx, const SearchAsk& ask, int& exit)
 // Stepped on the wall clock until all have `settled`, or `seconds` passed (false).
 bool run_searches(std::vector<GameSearch>& all, double seconds);
 
+// One server asked in every game's language until the one it speaks has its whole answer.
+struct Heard {
+  std::vector<GameSearch> all;   // the pages asked; empty with the refusal made
+  GameSearch* search = nullptr;  // the one it answered, null when none within `seconds`
+  int entry = -1;
+};
+Heard hear_server(Ctx& ctx, const std::string& address, double seconds, int& exit);
+
 // Each game once, by its first word, and the words that fit `--game`.
 std::vector<GameWord> games_served(const Spec& spec);
 std::string game_words_text(const Spec& spec);

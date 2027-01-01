@@ -365,4 +365,33 @@ std::string found_text(const GameSearch& s, int i, int number) {
   return out;
 }
 
+namespace {
+// The entry of the address asked, answered; -1 while there is none.
+int answered(const GameSearch& s) {
+  const auto& all = s.page->list().entries;
+  for (size_t i = 0; i < all.size(); i++)
+    if (all[i].answered) return static_cast<int>(i);
+  return -1;
+}
+}  // namespace
+
+Heard hear_server(Ctx& ctx, const std::string& address, double seconds, int& exit) {
+  using Clock = std::chrono::steady_clock;
+  SearchAsk ask;
+  ask.every = true;
+  ask.only_these = true;
+  ask.servers = {address};
+  Heard h;
+  h.all = open_searches(ctx, ask, exit);
+  if (h.all.empty() || !h.all[0].unresolved.empty()) return h;
+  const auto until = Clock::now() + std::chrono::duration<double>(seconds);
+  while (Clock::now() < until) {
+    const bool settled = run_searches(h.all, 0.05);
+    for (GameSearch& s : h.all)
+      if (const int at = answered(s); at >= 0 && h.search == nullptr) h.search = &s, h.entry = at;
+    if (settled || (h.search != nullptr && h.search->page->settled())) break;
+  }
+  return h;
+}
+
 }  // namespace ge::gamecli
