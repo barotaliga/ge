@@ -10,8 +10,8 @@
 // `Spec::topics`. Nothing lists them, so a new topic is a new file:
 //
 //   name: movie                     the file's name once installed
-//   topic: "make a film"            what a player asks for: in the skill's description and the
-//   index description: "Use when ..."     its first sentence is when to read it, in the index
+//   topic: "make a film"            what a player asks for: in the description and the index
+//   description: "Use when ..."     its first sentence is when to read it, in the index
 //
 // A further file of a topic has `part-of: <topic>` in place of `topic:`; it is installed and not in
 // the index, and the topic's main file names it. A topic names the programs as `<game's CLI>` and
@@ -193,7 +193,7 @@ std::vector<Topic> topics(const Ctx& ctx) {
   // This CLI's own, last: what is asked for when no other topic is it.
   Topic own = read_topic(skill_text(ctx.spec));
   own.name = ctx.spec.cli;
-  own.about = "settings, servers, recordings, accounts and logs";
+  own.about = "servers, recordings, accounts, logs and every other command";
   own.when = "Use when no topic above is it, or for the exact words of a `" +
              std::string(ctx.spec.cli) + "` command: every one it has.";
   out.push_back(std::move(own));
