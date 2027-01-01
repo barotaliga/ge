@@ -243,6 +243,16 @@ std::string plain_word(const ServerBrowser& page, std::string_view text, size_t 
   return out;
 }
 
+namespace {
+// As the server sent it, its colours with it: what is no ASCII as `?`, so the answer stays text.
+std::string raw_word(std::string_view text) {
+  std::string out(text.substr(0, 128));
+  for (char& c : out)
+    if (static_cast<unsigned char>(c) >= 0x7f) c = '?';
+  return out;
+}
+}  // namespace
+
 std::string join_command(const GameSearch& s, int i) {
   const gn::ServerEntry& e = entry_of(s, i);
   std::string out = "servers join " + gn::to_string(e.address);
@@ -252,6 +262,7 @@ std::string join_command(const GameSearch& s, int i) {
     if (e.host_id != 0) out += "/" + std::to_string(e.host_id) + "/" + std::to_string(e.tag);
     if (s.ctx.has("rendezvous")) out += " --rendezvous=" + s.ctx.flag("rendezvous");
   }
+  if (e.info.locked) out += " --password=<it>";
   return out;
 }
 
@@ -262,12 +273,14 @@ std::string found_json(const GameSearch& s, int i) {
   const serverlist::ServerFacts f = page.facts(i);
   const gn::Status said = page.record(i);
   const auto text = [&](std::string_view t) { return json_str(plain_word(page, t)); };
-  std::vector<std::string> needs, friends, people;
+  std::vector<std::string> needs, friends, people, ports;
+  for (const gn::Address& a : page.other_ports(i)) ports.push_back(json_num(a.port));
   for (const std::string& n : f.needs) needs.push_back(json_str(n));
   for (const int p : page.friends_on(i))
     friends.push_back(text(info.roster[static_cast<size_t>(p)].name));
   for (const gn::ServerPlayer& p : info.roster)
     people.push_back(json_obj({{"name", text(p.name)},
+                               {"name_raw", json_str(raw_word(p.name))},
                                {"team", text(p.team)},
                                {"frags", json_num(p.frags)},
                                {"ping_ms", json_num(p.ping_ms)},
@@ -289,6 +302,8 @@ std::string found_json(const GameSearch& s, int i) {
                    {"game", json_str(s.word)},
                    {"game_title", json_str(s.title)},
                    {"name", text(info.name)},
+                   {"name_raw", json_str(raw_word(info.name))},
+                   {"other_ports", json_arr(ports)},
                    {"map", text(info.map)},
                    {"mode", text(info.mode)},
                    {"mod", text(info.game)},
@@ -348,6 +363,8 @@ std::string found_text(const GameSearch& s, int i, int number) {
   if (f.map_missing) facts.emplace_back("you don't have the map");
   for (const std::string& n : f.needs)
     if (!(f.locked && same(n, "PASSWORD"))) facts.push_back("needs " + n);
+  if (const size_t n = page.other_ports(i).size(); n > 0)
+    facts.push_back("also at " + std::to_string(n) + (n == 1 ? " other port" : " other ports"));
   if (e.session != 0 && !e.answered) facts.emplace_back("joined through the rendezvous");
   out += with(facts, ", ") + "\n";
   std::vector<std::string> names;

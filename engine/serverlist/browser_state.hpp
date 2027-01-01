@@ -190,6 +190,8 @@ struct ServerBrowser::State {
   void keep_named();  // the index holds the favourites, and no server it no longer is
   void find_recent();
   void group_rows();
+  void fold_ports();
+  std::map<int, std::vector<net::Address>> ports;  // by entry: the same match at other ports
   void step_wait();
   bool lacks_map(const std::string& map) const;
   std::string watch_words(const net::ServerEntry& e) const;

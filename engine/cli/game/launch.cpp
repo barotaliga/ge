@@ -420,7 +420,7 @@ int start_window(Ctx& ctx, const std::vector<std::string>& argv, const std::stri
                           {"pid", json_num(pid)},
                           {"log", json_str(log)},
                           {"command", json_str(shown)}}),
-                "the game is starting " + what + " (process " + std::to_string(pid) + ")", "",
+                "", "the game is starting " + what + " (process " + std::to_string(pid) + ")",
                 std::string(ctx.spec.cli) + " logs " + log_name + " says what it did");
 }
 

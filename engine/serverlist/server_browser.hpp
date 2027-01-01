@@ -337,6 +337,8 @@ class ServerBrowser {
 
   // By entry, as `rows` holds them. The favourites are what sb_servers and the address book name.
   ServerGroup group(int index) const;
+  // One match that answers at several ports of its machine is one row: the others' addresses.
+  std::vector<net::Address> other_ports(int index) const;
   bool is_favourite(int index) const;
   void toggle_favourite(int index);
   // Friends go by their names' plain letters (sb_friends); places in the server's roster.

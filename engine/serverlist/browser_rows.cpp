@@ -204,6 +204,7 @@ void ServerBrowser::State::rank_shown() {
   if (own.column == 0) found_order(list, rows);
   group_rows();
   hidden_count = std::max(0, answered_rows(*this) - static_cast<int>(rows.size()));
+  fold_ports();
   const int last = static_cast<int>(rows.size()) - 1;
   pick = std::min(pick, std::max(0, last));
 }

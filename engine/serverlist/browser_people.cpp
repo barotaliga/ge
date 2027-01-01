@@ -102,6 +102,70 @@ void ServerBrowser::State::group_rows() {
   });
 }
 
+namespace {
+// Two answers of one match: the machine, the words and the people are the same. People come and
+// go between two answers, so most of them is enough.
+bool one_match(const net::ServerEntry& a, const net::ServerEntry& b) {
+  net::Address other = b.address;
+  other.port = a.address.port;
+  const net::ServerInfo &x = a.info, &y = b.info;
+  if (!(other == a.address) || x.name != y.name || x.map != y.map || x.game != y.game ||
+      x.max_players != y.max_players || x.roster.empty() || y.roster.empty())
+    return false;
+  const auto on = std::count_if(x.roster.begin(), x.roster.end(), [&](const auto& p) {
+    return std::any_of(y.roster.begin(), y.roster.end(),
+                       [&](const auto& q) { return p.name == q.name; });
+  });
+  return on * 2 > static_cast<std::ptrdiff_t>(std::max(x.roster.size(), y.roster.size()));
+}
+}  // namespace
+
+// The rows of one match made one, where the first of them stood: at the game's own port when it
+// answers there, else at the lowest, so the row stays the same as pings change. A favourite is a
+// row of its own.
+void ServerBrowser::State::fold_ports() {
+  ports.clear();
+  std::map<std::pair<std::string, int>, std::vector<size_t>> met;  // by name and slots
+  std::vector<int> kept;
+  const auto entry = [&](int i) -> const net::ServerEntry& {
+    return list.entries[static_cast<size_t>(i)];
+  };
+  const auto first = [&](int i) {
+    const uint16_t port = entry(i).address.port;
+    return port == game.lan_first ? 0 : int{port};
+  };
+  for (const int i : rows) {
+    const net::ServerEntry& e = entry(i);
+    if (e.info.roster.empty() || groups[static_cast<size_t>(i)] == ServerGroup::favourites) {
+      kept.push_back(i);
+      continue;
+    }
+    std::vector<size_t>& same = met[{e.info.name, e.info.max_players}];
+    const auto at = std::find_if(same.begin(), same.end(),
+                                 [&](size_t at_row) { return one_match(entry(kept[at_row]), e); });
+    if (at == same.end()) {
+      same.push_back(kept.size());
+      kept.push_back(i);
+      continue;
+    }
+    int& row = kept[*at];
+    std::vector<net::Address> others = std::move(ports[row]);
+    ports.erase(row);
+    const int gone = first(i) < first(row) ? std::exchange(row, i) : i;
+    others.push_back(entry(gone).address);
+    ports[row] = std::move(others);
+  }
+  rows = std::move(kept);
+}
+
+std::vector<net::Address> ServerBrowser::other_ports(int index) const {
+  const auto at = st_->ports.find(index);
+  if (at == st_->ports.end()) return {};
+  std::vector<net::Address> all = at->second;
+  std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.port < b.port; });
+  return all;
+}
+
 ServerGroup ServerBrowser::group(int index) const {
   const auto i = static_cast<size_t>(index);
   return index >= 0 && i < st_->groups.size() ? st_->groups[i] : ServerGroup::others;

@@ -250,6 +250,27 @@ TEST(a_server_of_two_games_is_told_once) {
   CHECK(j.at("result.asked").number == 1 && j.at("result.games.1.found").number == 0);
 }
 
+// One match at several ports of a machine is one row, and a bot known by its name is no person.
+TEST(one_match_at_many_ports_is_one_row) {
+  const std::string says = "Many|dm6|ffa|3|8|open|no|Ann|Bo|WallFly[BZZZ]";
+  StandIn a('a', says), b('a', says), c('a', says), other('a', "Many|dm4|ffa|1|8|open|no|Cy");
+  if (!a.open() || !b.open() || !c.open() || !other.open()) {
+    ge::test::skip("no loopback socket here");
+    return;
+  }
+  const Cli cli("ge_gamecli_ports");
+  const ge::core::FlatJson j = cli.json(
+      {"servers", "find", "--game=alpha", "--sort=players", "--wait=0.4",
+       "--server=" + a.address() + "," + b.address() + "," + c.address() + "," + other.address()});
+  CHECK(names(j) == Names({"Many", "Many"}));
+  CHECK(j.at("result.servers.0.people").number == 2 && j.at("result.servers.0.bots").number == 1);
+  CHECK(j.count("result.servers.0.other_ports.1") == 1);
+  CHECK(j.count("result.servers.1.other_ports.0") == 0);
+  CHECK(j.at("result.left_out").number == 0);
+  const int low = std::min({a.sock.local.port, b.sock.local.port, c.sock.local.port});
+  CHECK(j.at("result.servers.0.address").text == "127.0.0.1:" + std::to_string(low));
+}
+
 TEST(a_strangers_words_are_printed_as_plain_short_text) {
   StandIn s('a', "Hi\n\x1b[2J" + std::string(200, 'x') + "|dm6|ffa|0|8|open|no");
   if (!s.open()) {
