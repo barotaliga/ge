@@ -283,6 +283,12 @@ FilesGate files_gate(const Site& site, const std::string& game) {
 }
 // A Watch page whose TV node has not answered yet asks again this often.
 constexpr int kNodeWaitS = 3;
+// A Play here page with no way into its server asks again this often: while a hub just started is
+// still looking for one (`poller_looking`), and after it has said there is none.
+constexpr int kLookAgainS = 3;
+constexpr int kNoWayInS = 15;
+constexpr const char* kLooking =
+    "Looking for a way into this server. This takes a minute after the hub starts.";
 constexpr const char* kOpening = "Opening the game's files...";
 
 // Why a hub of several games has no picture of `map` when its pack could not be made.
@@ -703,7 +709,8 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
 // `/join/{host:port}`: the game server played in the page, through a forwarder that takes pages
 // (its WebTransport endpoint, the certificate trusted by the hash its record names), with the
 // pack of the map the server is on.
-Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, const Site& site) {
+Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, int64_t now_us,
+                 const Site& site) {
   gn::Address server;
   const HubNode* n = gn::parse_address(rest, server) ? poller_find(p, server) : nullptr;
   if (n == nullptr || !n->have || n->kind != gn::NodeKind::game) {
@@ -757,6 +764,15 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   } else if (can && !packed && no_viewer.empty() && several_games(site) &&
              gate.state != MapWant::fetching) {
     no_viewer = no_map_words(s.map, pack);
+  }
+  if (fwd == nullptr && built(site, player_name(spec))) {
+    gate = {};
+    gate.refresh_s = kNoWayInS;
+    if (poller_looking(p, now_us)) {
+      gate.state = MapWant::fetching;
+      gate.html = kLooking;
+      gate.refresh_s = kLookAgainS;
+    }
   }
   const std::string content = packed ? content_path(pack.sha) : "";
   const std::string look = skin_game(spec, site.stills, s);
@@ -915,7 +931,7 @@ bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target,
           : kind == 1 ? demo_page(spec, rest, site)
           : kind == 2 ? viewer_file(spec, rest, site)
           : kind == 3 ? play_page(spec, rest, site)
-                      : join_page(p, spec, rest, site);
+                      : join_page(p, spec, rest, now_us, site);
     return true;
   }
   return false;

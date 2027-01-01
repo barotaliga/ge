@@ -328,6 +328,27 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   CHECK(has(a.body, "test-game://join/" + to_string(server)));
   CHECK(!has(servers_page(p, spec(), "", 0), "Play here"));
   CHECK(poller_page_forward(p, server) == nullptr);
+  CHECK(has(a.body, "setTimeout(ask,15000)") && !has(a.body, "Looking for a way"));
+
+  // A hub just started looks first, and asks again soon: until its second list, then until the
+  // forwarder on it has answered or given no answer, and never past two minutes.
+  p.config.masters = {ipv4(10, 0, 0, 1, 27900)};
+  const auto looks = [&](int64_t now_us) {
+    CHECK(watch_answer(p, spec(), "/join/" + to_string(server), now_us, site, a) && a.code == 200);
+    CHECK(has(a.body, "No forwarder this hub knows") != has(a.body, "Looking for a way into"));
+    return has(a.body, "Looking for a way into") && has(a.body, "setTimeout(ask,3000)");
+  };
+  p.stats.lists = 1;
+  CHECK(looks(0) && looks(kPollerLookUs - 1) && !looks(kPollerLookUs));
+  p.stats.lists = 2;
+  CHECK(!looks(0));
+  p.nodes.push_back({});
+  p.nodes.back().address = ipv4(10, 0, 0, 9, 30000);
+  p.nodes.back().kind = NodeKind::forward;
+  CHECK(looks(0));
+  p.nodes.back().silent = true;
+  CHECK(!looks(0));
+  p.nodes.pop_back();
 
   HubNode fwd;
   fwd.address = ipv4(10, 0, 0, 9, 30000);
