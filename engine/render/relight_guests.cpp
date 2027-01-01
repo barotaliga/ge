@@ -39,6 +39,7 @@ struct Asker {
   float dir[3], side_sin, side_cos;  // a spot's beam and the room past its edge
   uint8_t place;
   bool beam;  // it lights one way only
+  float bright, near2;
 };
 
 float apart2(const float a[3], const float b[3]) {
@@ -126,16 +127,35 @@ void find_places(Relight& r, std::span<const bake::Light> guests, uint32_t place
   }
 }
 
-// The guests that light tile `t`, the first four of them (the strongest), as a bit each.
-uint32_t lit_by(const Relight::Round& o, std::span<const Asker> askers, uint32_t near) {
+// The guests that light a tile, the four that give it most, as a bit each. `had`: those that light
+// it already, which give way only to one that gives clearly more, so a shadow doesn't come and go.
+uint32_t lit_by(const Relight::Round& o, std::span<const Asker> askers, uint32_t near,
+                uint32_t had) {
   uint32_t who = 0;
-  for (int got = 0; near != 0 && got < 4; near &= near - 1) {
+  int got = 0;
+  float gives[kRelightGuests];
+  for (; near != 0; near &= near - 1) {
     const Asker& a = askers[static_cast<size_t>(std::countr_zero(near))];
     if (a.pos[0] * o.n[0] + a.pos[1] * o.n[1] + a.pos[2] * o.n[2] <= o.d) continue;  // behind it
     const float reach = a.reach + o.r;
-    if (apart2(a.pos, o.c) >= reach * reach || !in_beam(a, o.c, o.r)) continue;
+    const float d2 = apart2(a.pos, o.c);
+    if (d2 >= reach * reach || !in_beam(a, o.c, o.r)) continue;
+    const float q2 = a.reach > 0 ? d2 / (reach * reach) : 0;
+    gives[a.place] =
+        a.bright * (1 - q2) / (d2 + a.near2) * (((had >> a.place) & 1u) != 0 ? 1.3f : 1);
     who |= 1u << a.place;
     got++;
+  }
+  for (; got > 4; got--) {
+    uint32_t least = 0;
+    float gave = 1e30f;
+    for (uint32_t left = who; left != 0; left &= left - 1) {
+      const auto at = static_cast<uint32_t>(std::countr_zero(left));
+      if (gives[at] >= gave) continue;
+      gave = gives[at];
+      least = at;
+    }
+    who &= ~(1u << least);
   }
   return who;
 }
@@ -229,6 +249,10 @@ void stage_relight_guests(Relight& r, std::span<const bake::Light> guests,
     at.reach = askers[g].reach;
     const float side = at.half + kBeamRoom;
     askers[g].beam = side < kHalfTurn;
+    askers[g].bright = static_cast<float>(
+        std::max({guests[g].colour[0], guests[g].colour[1], guests[g].colour[2]}));
+    const double size = std::max({guests[g].radius, guests[g].core, 0.01});
+    askers[g].near2 = static_cast<float>(size * size);
     std::copy_n(at.dir, 3, askers[g].dir);
     askers[g].side_sin = std::sin(side);
     askers[g].side_cos = std::cos(side);
@@ -266,7 +290,11 @@ void stage_relight_guests(Relight& r, std::span<const bake::Light> guests,
     if (near == 0) continue;
     const uint32_t last = std::min((b + 1) * kRelightBlock, r.tiles);
     for (uint32_t t = b * kRelightBlock; t < last; t++) {
-      const uint32_t who = lit_by(r.rounds[t], all, near);
+      uint32_t had = 0;
+      if (r.view_of[t] != ~0u)
+        for (const uint8_t w : r.views[r.view_of[t]].who)
+          if (w != RelightView::kNobody) had |= 1u << w;
+      const uint32_t who = lit_by(r.rounds[t], all, near, had);
       if (who == 0) continue;
       if (seen == nullptr || in_view(r.rounds[t], *seen)) {
         keep(t, who, true);

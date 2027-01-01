@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "shooters_edge/games/q2/menu/q2_menu_look.hpp"
+#include "shooters_edge/games/q2/menu/q2_plaque.hpp"
 #include "shooters_edge/games/q2/menu/q2_plate_letters.hpp"
 
 namespace shooters_edge::menu {
@@ -102,9 +103,9 @@ void draw_q2_root(const ClassicPen& pen, const ui::Page& page, double t) {
   const ClassicArt& art = pen.art;
   const ClassicLayout& l = pen.l;
   const float top = plate_top(plate_rows(page), l.more_down);
-  pen.picture(art.find("m_main_plaque"), kPlaqueX, top);
-  if (const ui::Image* plaque = art.find("m_main_plaque"))
-    pen.picture(art.find("m_main_logo"), kPlaqueX + 1, top + art.height_of(*plaque) + 4);
+  const float tall =
+      pen.fine_picture(art.find("m_main_plaque"), kPlaqueX, top, kSteelPlaqueW, kSteelPlaqueH);
+  if (tall > 0) pen.picture(art.find("m_main_logo"), kPlaqueX + 1, top + tall + 4);
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Rect& r = l.items[i];
     if (r.w <= 0) continue;

@@ -1618,7 +1618,8 @@ out at the pixel, every frame, from the lamps as they are now.
   second the halves keep to the clock (`kBounceEvery`), not to the frames: a room at 210 frames a
   second is sent round 53 times a second, not 105. Only the difference from the still light
   travels, so a room at rest costs nothing.
-- **Guests** are lamps that move: up to 15 a frame, four a tile. Each tile in reach traces its own
+- **Guests** are lamps that move: up to 15 a frame, four a tile, those that light it most (one it
+  holds keeps its place against another up to a third stronger). Each tile in reach traces its own
   view of them through the world's tree (`relight_guests.wgsl`, `render/trace.hpp`), so a blast
   throws the pillar's shadow and its colour comes back off the far wall. A view is kept until its
   guest has gone a fiftieth of its distance (`render/relight_guests.hpp`, `RelightSettings::stale`):
@@ -1647,7 +1648,15 @@ out at the pixel, every frame, from the lamps as they are now.
   16 × 16 cells, a bit a figure, worked out on the CPU each frame), so a lit pixel reads one word
   and asks the figures that way alone: in most of a room none. The three lamps that light a figure
   most throw its shadow, held from frame to frame (`render/relight_holds.hpp`): a lamp must be worth
-  a third more to take another's place, and the two shadows cross-fade. A figure
+  a third more to take another's place, and the two shadows cross-fade.
+  **What moves has places of its own** (M213). Where three or more lamps may shade a figure, two more
+  places are the guests' (`kRelightMoving`), and the two strongest guests are named for him before a
+  still lamp is: in a row with a room's torches a rocket seldom had its turn before it was past.
+  Their shadows come and go four times as fast (40 ms against 150), as a rocket is beside a player
+  for a tenth of a second. A lamp may also stand inside a figure's round, which is mostly air (a
+  gun's flash before the chest): its shadow is drawn through a wide cone, and fades away only as it
+  comes into the body. And what a flash gives the chest beside it does not put out a blast across the
+  room: a lamp counts there as from two and a half half-heights. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
 - **The still view** (`RelightSettings::still_view`, `Relight::still_group`). The same field and
   lamps bound with a second info block in which no guest shines and the live bounce is off: a view

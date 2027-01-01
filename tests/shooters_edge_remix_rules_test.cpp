@@ -190,11 +190,13 @@ TEST(cr_menu_names_the_menu_s_and_the_letters_game) {
   sheet.width = sheet.height = 128;
   sheet.rgba.assign(size_t{128} * 128 * 4, 7);
   ge::ui::Image into;
-  CHECK(cl::take_glyphs(into, 4, sheet, 1) && into.width == 512 && into.height == 512);
+  CHECK(cl::take_glyphs(into, sheet) && into.width == 128);  // its own size
+  into.width = into.height = 512;
+  CHECK(cl::take_glyphs(into, sheet) && into.width == 512 && into.height == 512);  // the finer's
   ge::ui::Image kept = into;
-  CHECK(!cl::take_glyphs(kept, 1, into, 4) && kept.width == 512);   // never shrunk
-  CHECK(!cl::take_glyphs(kept, 3, sheet, 2) && kept.width == 512);  // no whole step
-  CHECK(cl::take_glyphs(kept, 1, sheet, 1) && kept.width == 128);
+  CHECK(!cl::take_glyphs(kept, {}) && kept.width == 512);  // nothing to take
+  kept = sheet;
+  CHECK(cl::take_glyphs(kept, into) && kept.width == 512);  // never shrunk
 
   // Quake's gold figures (cells 18 to 27 and their second set) stay over another game's sheet,
   // which has the pieces of a box there; its letters stay the other game's, at any size of either.

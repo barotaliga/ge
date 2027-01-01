@@ -9,6 +9,8 @@
 // ge:test tests/shooters_edge_q3_look_test.cpp
 #include "shooters_edge/games/q3/menu/q3_look.hpp"
 
+#include "core/parallel.hpp"
+
 #include "shooters_edge/games/q3/menu/q3_look_internal.hpp"
 
 namespace shooters_edge::menu {
@@ -120,9 +122,10 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   // The top: the flaming banner on the root, the page's title on the others.
   if (layout.kind == Kind::root && art.flames.ready()) {
     const ui::Rect to = pen.at(kFlames.x, kFlames.y, kFlames.w, kFlames.h);
-    // Drawn at the game's own size at most and thirty times a second: the CPU fills it (about
-    // 8 ms a picture), and the flames move no faster than that shows.
-    const int w = std::clamp(static_cast<int>(to.w), 320, static_cast<int>(kFlames.w));
+    // Drawn a few times the game's own size at most and thirty times a second: the CPU fills it, a
+    // band of rows a thread, and the flames move no faster than that shows.
+    const int fine = ge::core::default_workers() >= kFlamesCrew ? kFlamesFinest : kFlamesFine;
+    const int w = std::clamp(static_cast<int>(to.w), 320, static_cast<int>(kFlames.w) * fine);
     const int h = static_cast<int>(static_cast<float>(w) * kFlames.h / kFlames.w);
     const double moment = std::floor(frame.t * kFlamesRate) / kFlamesRate;
     if (art.flames_t != moment || art.flames_shot.width != w) {

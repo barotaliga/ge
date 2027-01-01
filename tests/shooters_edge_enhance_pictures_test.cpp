@@ -107,11 +107,11 @@ TEST(glyph_sheet_s_cells_are_kept_apart) {
   ce::EnhanceOptions o;
   o.scale = 4;
   const ge::assets::Image big = ce::enhance_picture(p, palette(), o);
-  CHECK(big.width == 512 && big.height == 512);
+  CHECK(big.width == 1024 && big.height == 1024);  // twice as fine as the other pictures
   // The filled cell (a piece a box is built of) is opaque to its right edge; its neighbour is clear
   // from its left edge.
-  CHECK(px(big, 31, 16, 3) == 255 && px(big, 32, 16, 3) == 0);
-  CHECK(px(big, 16, 31, 3) == 255 && px(big, 16, 32, 3) == 0);
+  CHECK(px(big, 63, 32, 3) == 255 && px(big, 64, 32, 3) == 0);
+  CHECK(px(big, 32, 63, 3) == 255 && px(big, 32, 64, 3) == 0);
 }
 
 TEST(q2_pictures_are_its_pcx_files_with_no_wad) {
