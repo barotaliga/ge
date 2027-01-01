@@ -9,6 +9,7 @@
 // - **The first time**, the settings as they are are copied in, with the servers known and what
 //   older versions left among the game's files (settings, saved games). Nothing is taken from the
 //   player's folder or from the data folder, and nothing in `se/` is written over.
+//   A server's key and accounts are copied the same way, until `se/` has its own.
 // - **The settings**: while that game is played, its `se/settings/config.cfg` is the series' config
 //   (client/window/settings.hpp) in place of the data folder's; the other games keep theirs.
 //

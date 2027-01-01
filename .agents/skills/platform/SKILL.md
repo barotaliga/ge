@@ -65,6 +65,15 @@ sees plain structs.
 - The `pacing` lab models every strategy on a display: run it before and after any change to the
   loop's order, the gate or the swap chain.
 
+## What is built (M188): the chosen screen
+
+- `screen_settings.hpp`: `vid_fullscreen` 1 covers the screen in `vid_resolution`, when the display lists
+  it; else, or with `vid_display` unplugged, in the display's own mode (`plan_full`, pure). A choice is
+  tried (`try_screen`) before it is kept: the trial never touches the settings, so a game killed in a
+  black mode starts as before. `follow_window_cvars` runs it; `covers_screen` is the truth while a trial
+  runs (`vid_fullscreen` is only what was kept). `vid_modes` lists a real display's modes.
+- The lists and the menu's rows know no window: `engine/ui/screen_modes.hpp`, `screen_rows.hpp`.
+
 ## Rules
 
 - SDL is fetched with `FetchContent`, pinned to a release tag, and statically linked.

@@ -76,6 +76,10 @@ instruments and the minimap. Read it before adding an element or a widget.
   `Readout` (a value over its caption), `Big` (a number and its unit), `Meter` (0..1 or centred
   -1..1, ticks), `Pips` (charset symbols: stars, hearts), `Banner` (a prompt on a plate). The
   `Feed` (`feed.hpp`) holds, fades and slides lines in on the caller's clock.
+- **The crosshair** (`crosshair.hpp`, `crosshair_styles.cpp`, `crosshair_code.hpp`): ten styles as
+  shapes, shaped by `crosshair_gap`, `crosshair_thickness` and `crosshair_outline`, and a code to share
+  one. Parts are laid twice, rims then light, and no pass may cover a pixel twice: at half opacity it
+  shows. The `hud-kit` lab's `crosshairs` sheet pictures every style under each setting.
 - **The check**: a view returns every box it drew as `Placed`; `layout_problems` names overlaps
   and boxes off the screen, and a HUD lab fails on any. Fix the layout or shorten the words.
 - **A game's HUD** is a snapshot (a pure function of its state and what the HUD remembers across

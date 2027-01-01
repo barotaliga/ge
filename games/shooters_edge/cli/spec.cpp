@@ -410,6 +410,7 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
     return false;
   }
   out.install = a.basedir;
+  out.keep = ge::classic::content::kept_root(a.basedir);
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx, a.basedir).string();
   // Each game's folder, kept in a file of its own before it (client/content/kept_games.hpp).

@@ -17,12 +17,15 @@
 // ge:keywords charset faces truetype viewports layout-problems screenshot
 // ge:skill ui labs
 // ge:test tests/hud_hud_test.cpp
+#include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "hud/crosshair.hpp"
 #include "hud/feed.hpp"
 #include "hud/hud.hpp"
 #include "lab/lab.hpp"
@@ -182,6 +185,57 @@ std::vector<Placed> faces(ui::DrawList& dl, const Frame& f, const Style& base) {
   return placed;
 }
 
+// Every crosshair style as shipped and shaped by the player's settings, drawn at a 1080-line
+// screen's pixels and shown twice as large; the last row all at once.
+ui::Image crosshairs() {
+  struct Row {
+    const char* name;
+    const char* colour;
+    double size, gap, thickness, outline;
+  };
+  const Row rows[] = {
+      {"ITS OWN", "", 1, 0, 1, 1},         {"GAP 6", "", 1, 6, 1, 1},
+      {"GAP -20", "", 1, -20, 1, 1},       {"THICKNESS 2", "", 1, 0, 2, 1},
+      {"THICKNESS 0.5", "", 1, 0, 0.5, 1}, {"OUTLINE 0", "", 1, 0, 1, 0},
+      {"OUTLINE 3", "", 1, 0, 1, 3},       {"SHARED", "0 255 160", 1.5, -2, 1.5, 2},
+  };
+  constexpr int kWide = 84, kCell = 58, kLeft = 60, kTop = 16, kZoom = 2;
+  const int w = kLeft + kWide * ge::hud::kCrosshairStyles, h = kTop + kCell * int(std::size(rows));
+  const auto across = [](int k) { return kLeft + k * kWide + kWide / 2; };  // a cell's middle
+  const auto down = [](size_t r) { return kTop + int(r) * kCell + kCell / 2; };
+  ui::DrawList small;
+  small.begin(w, h);
+  for (size_t r = 0; r < std::size(rows); ++r)
+    for (int k = 0; k < ge::hud::kCrosshairStyles; ++k) {
+      ge::hud::CrosshairSettings s;
+      s.style = k + 1;
+      s.colour = rows[r].colour;
+      s.size = rows[r].size;
+      s.gap = rows[r].gap;
+      s.thickness = rows[r].thickness;
+      s.outline = rows[r].outline;
+      ge::hud::draw_crosshair_style(small, s, ge::hud::crosshair_tint(s, {}), float(across(k)),
+                                    float(down(r)), 1080);
+    }
+  ui::Image one = ui::make_image(w, h, ui::hex(0x8a8378));
+  ui::render(small, one);
+  ui::Image img = ui::make_image(w * kZoom, h * kZoom, ui::hex(0x000000));
+  for (int y = 0; y < img.height; ++y)
+    for (int x = 0; x < img.width; ++x)
+      std::copy_n(&one.rgba[(size_t(y / kZoom) * size_t(w) + size_t(x / kZoom)) * 4], 4,
+                  &img.rgba[(size_t(y) * size_t(img.width) + size_t(x)) * 4]);
+  ui::DrawList words;
+  words.begin(img.width, img.height);
+  const ui::Color ink = ui::hex(0xffffff);
+  for (size_t r = 0; r < std::size(rows); ++r)
+    words.text(ui::ui_font(), 18, 10, float(kZoom * down(r) + 6), rows[r].name, ink);
+  for (int k = 0; k < ge::hud::kCrosshairStyles; ++k)
+    words.text(ui::ui_font(), 18, float(kZoom * across(k)), 24,
+               ge::hud::crosshair_style_name(k + 1), ink, ui::Align::center);
+  ui::render(words, img);
+  return img;
+}
+
 void run(ge::lab::Lab& lab) {
   const std::vector<Viewport> viewports{{1280, 720}, {390, 844}, {844, 390}};
   const double t = 10;
@@ -256,6 +310,20 @@ void run(ge::lab::Lab& lab) {
       "daylit snow.",
       "every face legible at HUD size; the pixel faces hard-edged", viewports[0], true,
       [&](ui::DrawList& dl, const Frame& f) { return faces(dl, f, gallery); }, gallery);
+  {
+    ui::Image img = crosshairs();
+    ge::lab::Picture pic;
+    pic.width = img.width, pic.height = img.height, pic.rgba = std::move(img.rgba);
+    lab.shot(
+        {"crosshairs",
+         "THE TEN CROSSHAIRS, SHAPED BY THE PLAYER",
+         "Each style at a 1080-line screen's pixels, twice as large: its own look, then the "
+         "gap, the thickness and the outline alone, then all of them with a colour and a size.",
+         "a closed cross has no hole and a closed ring keeps round its dot; straight strokes stay "
+         "sharp and even on all sides",
+         {}},
+        pic);
+  }
   lab.metric("layout.problems", problems, "count");
   lab.metric("raster.ms", raster_ms, "ms", ge::lab::Det::measured);
 }

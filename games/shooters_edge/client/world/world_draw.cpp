@@ -761,7 +761,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     swim_extras(*f.extras, ringing, view.time_s);
     const std::span<const LiquidStrike> own =
         f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{};
-    acid_extras(*f.extras, f.figures, fx, own, view.time_s);
+    if (!still) acid_extras(*f.extras, f.figures, fx, own, view.time_s);  // what the liquids eat
     // r_mirrors 2: a flame that bent would tell of somebody round its corner.
     bend_extras(*f.extras, f.figures, fx, own,
                 o.mode == ba::Mode::v2 && f.on.flames && f.on.wind && !still, view.time_s);

@@ -15,6 +15,7 @@
 #include "input/controls_file.hpp"
 #include "net/transport.hpp"
 #include "server/process.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/listen/host_local.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -28,6 +29,7 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
   gs::SpawnAsk ask;
   ask.program = host.program;
   ask.root = host.root;
+  ask.keep = ge::classic::content::kept_root(host.root);
   ask.state = host.state;
   ask.logs = host.logs;
   ask.port = host.port;

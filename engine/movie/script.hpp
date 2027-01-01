@@ -180,6 +180,7 @@ enum class Verb : uint8_t {
   play,
   hold,
   fire,
+  die,
   // A camera's.
   push,
   slide,
@@ -291,8 +292,14 @@ struct Direction {
   Ease ease = Ease::gentle;
   BlockLine block;
   bool turning = false;  // `shown`: at `speed` degrees a second
-  bool ahead = false;    // `looks ahead`
-  bool stays = false;    // an animation's last picture kept
+  bool ahead = false;    // `looks ahead`, `turns ahead`
+  bool angled = false;   // `looks up 20`, `looks left 30`: by `up` and `side`, degrees
+  bool given = false;    // `looks as recorded`
+  // `dies`: how; `text` the animation, `speed` the force, `up` the lift in degrees, `facing` which
+  // way it is thrown, or where from (`away`).
+  enum class Dying : uint8_t { own, clip, limp, gibbed } dying = Dying::own;
+  bool away = false;
+  bool stays = false;  // an animation's last picture kept
   bool meanwhile = false;
   std::vector<Direction> inside;
 };

@@ -229,7 +229,7 @@ install named with `fs_data_game`) is never written among its own files: what we
 | --- | --- |
 | `id1/pak0.pak`, ... | the player's own files, only read |
 | `se/settings/config.cfg` | the settings while this game is played (the other games keep the data folder's) |
-| `se/id1/` | saves, screenshots, recordings, downloads, place names, hot spots, this game's own config |
+| `se/id1/` | saves, screenshots, recordings, downloads, place names, hot spots, this game's own config, a server's `server.cfg` and accounts |
 | `se/servers/` | the masters and the servers met |
 | `se/enhanced/` | classic enhance's cache, its `upscaled/` files named and laid out as ezQuake reads them |
 
@@ -249,8 +249,11 @@ install named with `fs_data_game`) is never written among its own files: what we
   console, SELECT GAME and the other programs say so.
 - Kept on the machine, not in the folder: the GPU's compiled pipelines, a crash's note, and which
   game is played and where each one is. `fs_artifacts_basedir 1` still writes among the game's files.
-- A dedicated server still keeps its `server.cfg`, recordings and accounts in the game folder itself
-  (so they travel with it), until the engine's server takes a second folder (M177).
+- **A dedicated server** (`sesv`, one the window or `secli host` starts) gets `se/` as its `--keep`
+  (`kept_root`; `docs/servers.md` § The settings): its recordings, accounts and logs go in
+  `se/<folder>/`, and `server.cfg` is read beside the game first and then there, which wins and is
+  where `secli server set` writes. The accounts and keys it kept beside the game
+  before are copied in. A `--keep` on `sesv`'s command line is used instead.
 
 **The player's own files** (`BaseGame::own_files`). Each game keeps its saves (`saves/`), screenshots
 (`screenshots/`) and recordings under the game folder it plays: `<data folder>/q1/id1/`,

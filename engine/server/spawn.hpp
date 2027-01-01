@@ -69,6 +69,7 @@ bool hosted_alive(const Hosted& h);
 struct SpawnAsk {
   std::string program;  // the dedicated binary's path (process.hpp's program_path)
   std::string root;     // its --root, and the folder it runs in ("": the caller's)
+  std::string keep;     // its --keep: where it writes, when not under `root` ("": there)
   std::string state;    // where the record and the cfg handed to it go
   std::string logs;     // where its log goes ("": `state`)
   int port = 0;

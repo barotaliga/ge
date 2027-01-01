@@ -18,6 +18,7 @@
 #include "gpu_support.hpp"
 #include "platform/devices.hpp"
 #include "platform/window.hpp"
+#include "platform/window_cvars.hpp"
 #include "ui/pointer.hpp"
 
 TEST(a_window_presents_frames) {
@@ -108,4 +109,46 @@ TEST(the_pointer_takes_a_picture_and_gives_the_arrow_back) {
   CHECK(!ge::platform::pointer_has_picture(*window));
   // Left with a picture, the window takes it along.
   CHECK(ge::platform::set_pointer_picture(*window, first));
+}
+
+TEST(a_screen_on_trial_leaves_a_window_the_size_it_had) {
+  if (!ge::platform::display_available()) {
+    ge::test::skip("no display to open a window on (xvfb-run -a provides one)");
+    return;
+  }
+  auto window =
+      ge::platform::open_window({.title = "platform_window_test", .width = 320, .height = 200});
+  if (!window) return;
+  ge::console::Console con;
+  ge::platform::WindowCvars w;
+  ge::platform::add_window_cvars(con, w);
+  ge::platform::InputSnapshot input;
+  const auto frames = [&](int n) {
+    for (int i = 0; i < n; ++i) {
+      ge::platform::poll_input(*window, input);
+      ge::platform::follow_window_cvars(*window, w, nullptr, &con);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+  };
+  frames(5);
+  CHECK(w.screen.window_width == 320 && w.screen.under == 1);
+  CHECK(!w.screen.screens.empty() && w.screen.screens[0].own.width > 0);
+  ge::platform::WindowDesk desk(w, con);
+  using ge::ui::ScreenCover;
+  desk.try_out({ScreenCover::window, 0, {400, 300, 0}});
+  frames(20);
+  CHECK(w.screen.window_width == 400 && w.geometry.empty());
+  w.screen.until_ns = 1;  // its seconds are up
+  frames(20);
+  CHECK(w.screen.window_width == 320 && desk.trial_left() == 0);
+
+  desk.try_out({ScreenCover::borderless, 0, {}});
+  frames(20);
+  CHECK(ge::platform::covers_screen(w) && w.fullscreen == 0);
+  desk.keep();
+  frames(5);
+  CHECK(ge::platform::covers_screen(w) && w.fullscreen == 1 && w.resolution == "desktop");
+  con.execute("vid_fullscreen 0");
+  frames(20);
+  CHECK(!ge::platform::covers_screen(w));
 }

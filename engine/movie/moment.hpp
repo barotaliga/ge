@@ -9,6 +9,7 @@
 //
 // ge:summary A film's moment as a pure function of time: actors, clips, camera, lens blur, words
 // ge:keywords movie film moment frame pose actor camera lens depth-of-field focal-length aperture
+// ge:keywords faced facing look_pitch
 // ge:keywords dolly-zoom vertigo moment_at mouth gait clip-mix subtitle letterbox fade
 // ge:skill movie
 // ge:test tests/movie_moment_test.cpp
@@ -40,9 +41,20 @@ struct ActorMoment {
   double look_pitch = 0;
   Playing legs, upper;  // the same but on a figure whose body is free of its legs
   bool moving = false;
+  // Dead for `dead_s` of the world's seconds, `legs` the pose it died in when it is limp or gibbed:
+  // the game draws that body, or the pieces, as they are so long after `dead->pos` and `dead->vel`.
+  const Death* dead = nullptr;
+  double dead_s = 0;
   bool speaking = false;
   double mouth = 0;          // 0 shut .. 1
   const std::string* holds;  // never null
+};
+
+// A player of the recording whom the film turns (`ada looks up 20`), or whose recording does not
+// say where they look: the game draws them so, body, weapon and view, in place of what it read.
+struct Faced {
+  int player = 0;  // Footage::players
+  double yaw = 0, pitch = 0;
 };
 
 struct Lens {
@@ -84,9 +96,10 @@ struct Joined {
 struct Moment {
   double t = 0;
   std::vector<ActorMoment> actors;  // those that are there
-  int shot = 0;                     // Plan::shots
-  int camera = 0;                   // -1: through the eyes of
-  int eyes = -1;                    // this actor; -1 too: a page as it lies
+  std::vector<Faced> faced;
+  int shot = 0;    // Plan::shots
+  int camera = 0;  // -1: through the eyes of
+  int eyes = -1;   // this actor; -1 too: a page as it lies
   Source source;
   // The staged world's clock and how fast it runs (a scene's `speed to`): what the game itself
   // keeps going, a trail or smoke, goes by it.
@@ -114,6 +127,7 @@ Moment moment_at(const Plan& plan, double t);
 
 // The pieces, for an editor and the lab.
 Vec3 actor_place(const Plan& plan, int actor, double t);
+double actor_yaw(const Plan& plan, int actor, double t);
 camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens = nullptr,
                          camera::Pose* steady = nullptr);
 // The strength of the blur a lens gives something far behind its focus (render/dof.hpp).

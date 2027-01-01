@@ -183,8 +183,9 @@ does not hold up the others.
 puts everyone in it in slow motion while the cameras, words and sounds go on as they were.
 `scene "<name>" from <demo> <when> to <when> [at speed <n>]` is a stretch of a recording, as long as the
 stretch; the same moment may be shown again from elsewhere. `speed to 0.25 over 0.3` slows it, `speed to 1`
-brings it back. The players of a recording do what was recorded; everything else (cameras, music, titles,
-effects) works in it. A staged actor cannot walk into it.
+brings it back. The players of a recording go where it was recorded; everything else (cameras, music, titles,
+effects) works in it. Where they face and look can be said, for that scene: `ada turns ahead` (the way she
+goes), `ada turns to 90`, `ada looks at bo`, `ada looks up 15`; `ada looks as recorded` gives it back. A staged actor cannot walk into it.
 
 Good kills: begin 2 to 4 seconds before, so one sees what they are up against; slow down only the
 last half second; end a second after. Show the victim's side once. Not every kill needs slow motion.
@@ -209,17 +210,30 @@ scene "Everything they do"
   rook walks to desk via door         # or runs to; round walls by itself where the game knows a way
   rook turns to 90 over 0.5
   rook looks at knox                  # with head and eyes, as it goes on; looks ahead: no more
+  rook looks up 20                    # or down, left, right, degrees off the body: looks left 40 down 10
   rook looks ahead
+  rook turns ahead                    # the body the way it goes, as it is when walking or jumping
   rook says "Hello there." voice hello.wav
   knox plays wave                     # an animation of its figure, once
-  knox plays fall and stays           # and lies there
+  knox plays fall and stays           # and its last picture kept
   rook holds shotgun                  # or: holds nothing
   rook fires at crate
   crate moves to 60 200 40 over 3 evenly     # carried, not walked: a lift, a flying thing
   rook jumps to desk high 60          # one throw through the air, its top 60 over the higher end
   rook stands                         # stops what it is doing
+  knox dies                           # as its figure usually does
+  knox appears at desk                # alive again, or someone else who looks the same
+  knox dies playing fall toward 90 force 200     # in an animation, pushed that way
+  knox appears at desk
+  knox dies limp from rook force 700 up 35       # a limp body, thrown away from rook
+  knox appears at desk
+  knox dies gibbed from rook force 500           # to pieces
   rook leaves                         # gone from the scene
 ```
+
+Dying: `force` is the speed the body leaves at in units a second: 100 a shove, 300 a shotgun, 700 a rocket, over
+1000 a joke. `up` is how steep, in degrees. Put the cause on the same moment: `effect explosion at desk`, then
+the `dies` line. Give a thrown body a wide, still camera and `speed to 0.3` as it flies.
 
 Without a voice a line stays up for as long as it takes to read. With one, the mouth moves to it. Voices
 are made in another program, as `.wav` or `.flac`; ask the player to record them, or leave subtitles.
@@ -352,7 +366,8 @@ are back when the film ends. Commands, binds and passwords in it are left out.
 
 - `movie_trace` says the camera `is pressed by a wall` or `stands in a wall`: another place for it, or
   nearer behind. It `whips round`: someone passes close by; farther off, or a cut before. Someone
-  `leaps` or `whirls` in view: put a cut there. A player of a recording `slides` or `skips`: the
+  `leaps` or `whirls` in view: put a cut there. A player `never turns`: the recording does
+  not say where they look, so say `ada turns ahead`. A player of a recording `slides` or `skips`: the
   recording is so; take another moment of it. Its file has, picture by picture, `step` (how far it went)
   and `change` (how much that differs from the picture before: near 0 is smooth).
 - The film does not open on a phone: it was saved on Linux, which makes AV1 with Opus. Turn it into what

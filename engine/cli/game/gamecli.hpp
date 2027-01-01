@@ -68,8 +68,11 @@ struct Place {
 
 // Where a game keeps what its CLI reads and writes, as the game's `locate` works it out.
 struct Places {
-  std::string game;      // the game these are for, for people ("": the game's title)
-  std::string install;   // the game's install: its content, server.cfg's directory under it
+  std::string game;     // the game these are for, for people ("": the game's title)
+  std::string install;  // the game's install: its content, server.cfg's directory under it
+  // Where the game's servers keep what they write, when not beside the game (`--keep`,
+  // engine/server/config.hpp; "": `install`): `server set` writes its server.cfg there.
+  std::string keep;
   std::string settings;  // the folder of the player's config.cfg and the catalog (cvars.txt)
   std::string series;    // a series' one config the game reads before config.cfg ("": none)
   std::string own;       // the game's own config read after config.cfg, over it ("": none)

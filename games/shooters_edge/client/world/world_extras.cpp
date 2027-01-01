@@ -422,6 +422,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   gr::prepare_underwater(d, x.under, x.water, view, x.height);
   x.liquids.shimmer = on.heathaze;
   x.liquids.fumes = on.fumes;
+  if (x.mirrors == 2) x.stirs.clear();  // nor what anybody stirs up
   gr::set_liquid_stirs(x.liquids, x.stirs);
   std::vector<uint8_t>& was = x.liquids_hidden;
   hide_unseen_liquids(x, view.eye, was);
@@ -501,7 +502,8 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models,
       return;
     x.waders.push_back({p.entity, {feet.x, feet.y, feet.z}, kPlayerHeightM});
   };
-  const bool on = x.on->wade && (x.on->lava || x.on->slime);
+  // r_mirrors 2: nobody's furrow, which runs on past the corner they went round.
+  const bool on = x.on->wade && (x.on->lava || x.on->slime) && x.mirrors != 2;
   for (const Placed& p : models)
     if (p.entity > 0 && p.entity <= ge::shooter::kMaxClients) add(p);
   for (const Placed& p : game_bodies) add(p);

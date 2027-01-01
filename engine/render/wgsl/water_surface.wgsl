@@ -96,24 +96,6 @@ fn fresnel_exit_rough(cos_i: f32, tilt: f32) -> vec3f {
   return r;
 }
 
-// THE SURFACE WITH NO WINDOW IN IT (render/water.hpp's WaterQuality::window off): what of the light
-// over the water comes down through a sheet nobody can see through, at `xz` along the eye's ray `d`
-// (up) and the waves' normal `n`. The average of the room and the open sky, never what stands
-// there: brightest straight up and on the waves that lean toward the eye, by a smooth curve with no
-// rim, and gathered into moving lace as the waves focus it.
-const kShutLight = 0.5;   // the most of it that comes through
-const kShutHue = 0.75;    // how far it takes the water's own hue
-const kShutWaves = 8.0;   // the waves' slopes as this light shows them, times the true ones
-fn shut_light(xz: vec2f, d: vec3f, n: vec3f, foot: f32, room: vec3f) -> vec3f {
-  let over = mix(room * kRoomAlbedo, sky_irradiance(vec3f(0.0, 1.0, 0.0)) / PI, body.rough.w);
-  let lean = normalize(vec3f(n.x * kShutWaves, n.y, n.z * kShutWaves));
-  let c = max(dot(d, lean), 0.0);
-  let lace = select(1.0, net_under(xz, 1.0, foot, 0.04), body.wind.w != 0.0);
-  let deep = body.deep.rgb;
-  let hue = mix(vec3f(1.0), deep / max(max(deep.r, max(deep.g, deep.b)), 1e-5), kShutHue);
-  return over * hue * (kShutLight * c * c * lace);
-}
-
 struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) rel: vec3f,  // camera-relative world position, m
@@ -188,6 +170,39 @@ fn surface_slope(xz: vec2f, t: f32, px: vec2f, py: vec2f) -> vec3f {
   }
   return out;
 }
+
+// THE SURFACE WITH NO WINDOW IN IT (render/water.hpp's WaterQuality::window off): the light of a
+// sheet nobody can see through, at `xz` along the eye's ray `d` (up). The average of the room and
+// the open sky in the water's own hue, never what stands there: brightest straight up and on the
+// waves that lean toward the eye, by one smooth curve. The waves are the surface's own with what
+// is shorter than kShutSmooth left out, shown kShutWaves times steeper: a hall's pool lies nearly
+// still, and its finest ripples shaded would read as a net painted on it.
+const kShutLight = vec2f(0.04, 0.38);  // the share that comes through at a glance, and straight up
+const kShutHue = 0.75;                 // how far it takes the water's own hue
+const kShutContrast = 0.7;             // the power of a spot's light over the body's mean, over 1
+const kShutLean = vec3f(0.35, 0.0, 0.25);  // off the eye's ray, so waves straight overhead show too
+const kShutWaves = 8.0;
+const kShutSmooth = 0.03;              // m
+fn shut_light(xz: vec2f, d: vec3f, px: vec2f, py: vec2f, room: vec3f) -> vec3f {
+  // Where the body holds a grid of the room's light, each spot takes what falls on it from over
+  // the water, its contrast opened up: bright under a window or a lamp, dim under a bridge.
+  var fall = 1.0;
+  if (body.pool.z > 0.5) {
+    let share = dot(room, vec3f(0.2126, 0.7152, 0.0722)) /
+                max(body.pool.w * white_luminance(), 1e-6);
+    fall = clamp(pow(share, kShutContrast), 0.2, 3.0);
+  }
+  let over = fall * mix(room * kRoomAlbedo, sky_irradiance(vec3f(0.0, 1.0, 0.0)) / PI, body.rough.w);
+  let wide = max(kShutSmooth / max(max(length(px), length(py)), 1e-6), 1.0);
+  let sl = surface_slope(xz, frame.time.x, px * wide, py * wide).xy * kShutWaves;
+  let c = max(dot(normalize(d + kShutLean), normalize(vec3f(-sl.x, 1.0, -sl.y))), 0.0);
+  let deep = body.deep.rgb;
+  let hue = mix(vec3f(1.0), deep / max(max(deep.r, max(deep.g, deep.b)), 1e-5), kShutHue);
+  return over * hue * mix(kShutLight.x, kShutLight.y, c * c);
+}
+// How thick the water on the mirrored way is against the true one: a mirror lost in its own fog is
+// one flat colour.
+const kShutFog = 0.6;
 
 // Where a camera-relative point lands on the screen (uv), and whether it is in front (z: 1).
 fn screen_at(p: vec3f) -> vec3f {

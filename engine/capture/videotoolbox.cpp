@@ -410,6 +410,7 @@ bool PlatformDecoder::decode(std::span<const uint8_t> packet, std::vector<uint8_
     error = "the platform decoder is not open";
     return false;
   }
+  if (packet.empty()) return true;  // each picture came with its packet
   CMBlockBufferRef raw_block = nullptr;
   OSStatus s = CMBlockBufferCreateWithMemoryBlock(nullptr, nullptr, packet.size(),
                                                   kCFAllocatorDefault, nullptr, 0, packet.size(),

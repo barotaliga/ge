@@ -12,6 +12,8 @@
 //   `loadgame <name>` plays on from one, and `sv_save` names the one the server starts from. The
 //   level writes `current` and `autosave/<map>` of itself as it begins; a death and a failed
 //   mission go back to the last by themselves.
+//   In a folder that carries everything with it they are written in its `se/`, and one of that name
+//   the player put in the main folder himself is read when `se/` has none.
 // - One player, from this machine: the kit's single-player rule turns anyone else away.
 //
 // ge:summary Return to Castle Wolfenstein's campaign as the server core's game: levels by name,
@@ -44,7 +46,8 @@ RtcwSpServe& rtcw_campaign_serve(void* game);
 // This program serves a campaign now: a join on this machine is to that one.
 bool rtcw_campaign_served_here();
 
-// Where the save `slot` is kept under the install `root`, or "" for a name that is no slot's:
+// Where the save `slot` stands under the install `root` (content::kept_path says where it is
+// written), or "" for a name that is no slot's:
 // letters, digits, `_`, `-` and spaces, in one folder at most.
 std::string rtcw_save_path(const std::string& root, std::string_view slot);
 

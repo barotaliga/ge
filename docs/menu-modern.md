@@ -128,9 +128,12 @@ Top of the page:
 |---|---|---|---|
 | **Quality** | Classic, Low, Medium, High, Very High, Ultra, Auto, Custom | `r_quality` | S |
 | Renderer | Software, OpenGL | `vid_ref` | S, only while Quality is Classic |
-| Display Mode | Window, Borderless, Fullscreen | `vid_fullscreen`, `vid_noborder` | S |
-| Resolution | the display's list | `vid_modelist`, `vid_geometry` | S |
+| Display Mode | Window, Borderless, Fullscreen | `vid_fullscreen` | S |
 | Display | 1, 2, ... | `vid_display` | S, with more than one display |
+| Aspect Ratio | those the display has | narrows Resolution | S |
+| Resolution | the display's list | `vid_resolution`; in a window `vid_geometry` | S |
+| Refresh Rate | those of the resolution | `vid_resolution` | S, in Fullscreen |
+| Apply | | shows the choice and asks to keep it, going back by itself after 15 seconds | S |
 | Brightness | slider with a test picture | `gamma` | S |
 | Field of View | 80 to 130 | `fov` | S |
 | V-Sync | Off, On | `vid_vsync` | S |
@@ -140,6 +143,8 @@ Top of the page:
 | Frame Generation | Off, On | `vid_framegen` | A |
 | HDR | Off, On | `vid_hdr` | S |
 | Show FPS | Off, On, Graph | `scr_showfps` | S |
+
+The rows from Display Mode to Apply are the engine's (`engine/ui/screen_rows.hpp`).
 
 *Custom* appears by itself once a graphics row differs from the preset. It can't be picked.
 
@@ -349,9 +354,9 @@ A large preview stands at the top, over a bright and a dark background.
 | Colour | Game, eight colours, Custom, By Health | `crosshair_color`; By Health: Q3 `cg_crosshairhealth`, W `cg_crosshairHealth` | S C |
 | Size | 50 to 300 % | `crosshair_size` | S |
 | Opacity | 0 to 100 % | `crosshair_alpha` | S C |
-| Gap, Thickness, Outline | sliders | new | A |
 | Picture | your own | `crosshair_image` | A |
-| Copy / Paste Code | share a crosshair | new | A |
+| Gap, Thickness, Outline | -20 to 40; 25 to 500 %; 0 to 500 % | `crosshair_gap`, `crosshair_thickness`, `crosshair_outline` | A |
+| Copy / Paste Code | share a crosshair | `crosshair_code` | A |
 
 ### 3.8 Online
 
@@ -374,7 +379,7 @@ A large preview stands at the top, over a bright and a dark background.
 
 ### 3.9 At the foot of every settings page
 
-- **Search**: type a few letters, get rows from every page. It finds our name, the setting's name and each game's old words (*gamma*, *picmip*, *always run*).
+- **Search**: type a few letters, get rows from every page. It finds our name, the setting's name and each game's old words (*gamma*, *picmip*, *always run*), in whichever game is loaded. A row whose name or setting is exactly what was typed comes first; each result has its page in the values' column, and a press opens that page on it.
 - **Simple / Advanced**.
 - **Reset**: this page, or everything. It asks first.
 - **Configs**: Load, Save As, Share. Keys and names are kept unless asked for.
@@ -448,6 +453,7 @@ Two questions, one setting each:
 | The shared rows, a table a page: name, setting, values, hint, advanced | `games/shooters_edge/menu/modern/*_pages.cpp`, spelled with `modern_rows.hpp` |
 | Put together for one game: pages, rows, keys, the foot, search, reset | `games/shooters_edge/menu/modern/modern_menu.cpp` (`ModernMenu::build`) |
 | A game's part: its own rows and keys, shared rows and keys it does without (`page/id`, `keys/+use`), pages of its own it keeps | `games/<id>/menu/<id>_modern.cpp`, handed in as `MenuTable::modern` (`modern/modern_parts.hpp`) |
+| What a search finds a row by: its name, values and line; every setting it writes and a key's command (`build_menu`); the loaded game's synonyms (`ModernMenu::name_rows`); the other games' names; its plain words | the last two by hand: `menu/modern/old_names.cpp`, a line a setting, and `also(row, "words")` on the row |
 | How a page looks | the game's look, as for its original menu: `menu/classic_view.cpp` (Quake), `q2_menu_look.cpp`, `q3_look.cpp` |
 
 A row whose setting or command the running program lacks is left out, so one table serves a game

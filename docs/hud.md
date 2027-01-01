@@ -206,6 +206,28 @@ one so: once it knows a crosshair shows at all (its own setting is not "none"), 
 place its own mark would stand, instead of drawing `crosshair_picture`'s. The player's
 `crosshair_image` wins over a style. `crosshair_style_name` names them for a menu's row.
 
+**Their shape is the player's**, in every game whose cvars `add_crosshair_cvars` registers, with
+nothing for the game to do (`draw_crosshair_style` reads the settings). A game's own picture stays as
+it is.
+
+| Setting | What it does |
+| --- | --- |
+| `crosshair_gap` | -20 to 40 pixels of a 1080-line screen, at size 1: strokes, needles and the horizon stand further out or close in, a ring and arcs grow or shrink, a dot opens into a ring, a chevron drops. Closed up, a cross has no hole and a ring stays round its dot; below 0 the dot and the chevron are as they were |
+| `crosshair_thickness` | 0.25 to 5 times the style's own. Under 1 a stroke may be one pixel wide, and then stands on the pixel right and below of the middle |
+| `crosshair_outline` | 0 to 5 times the dark rim's own; 0 takes it off |
+
+**A code to share** (`hud/crosshair_code.hpp`): `CH-2903Z-T08F8-271J6-8353G` carries the style, the
+colour as red, green and blue, the size, the opacity, the gap, the thickness and the outline, so it
+gives the same crosshair in every game. It does not carry where the crosshair stands, and the game's
+own mark or a player's picture has no code. `crosshair_code(look)` and `read_crosshair_code(text)` are
+the two ways; `crosshair_look` takes the look off the settings and `wear_crosshair` puts one on through
+the cvars. Reading passes over case, spaces and dashes; a letter wrong or missing, other text and a
+newer version are each refused in a sentence for the player, and change nothing. A game registers the
+console's `crosshair_code [<code>]` with `add_crosshair_code_command`, handing it its palette and the
+clipboard, and, when it has colours of its own over the player's (by health, shares of red, green and
+blue), sets `CrosshairSettings::plain_colour` to turn them off when a code is put on. Every code
+written must read for good: a change to its fields is a new version beside the old one.
+
 Shooter's Edge draws them in its HUD element, on Quake II's screen and in place of Quake III Arena's
 and Wolfenstein's pictures, `cr_crosshair`'s lent pictures included. Wolfenstein keeps its sign for a
 friend in sight and the knife's dot, and draws no style where it draws no mark (a scope, binoculars,

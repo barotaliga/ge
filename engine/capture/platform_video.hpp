@@ -99,8 +99,10 @@ class PlatformDecoder {
   // A track of `c` with its codec private `config` at `width` x `height`.
   bool open(PlatformCodec c, std::span<const uint8_t> config, int width, int height,
             std::string& error);
-  // One packet; the picture it completes replaces `i420` and sets `width` and `height`, and
-  // `got` says whether one did.
+  // One packet; the next picture decoded replaces `i420` and sets `width` and `height`, and `got`
+  // says whether one was ready. Pictures come in the packets' order, but a system's decoder may
+  // give one a call late: after the last packet, an empty one asks for what is left until `got`
+  // is false.
   bool decode(std::span<const uint8_t> packet, std::vector<uint8_t>& i420, int& width, int& height,
               bool& got, std::string& error);
 

@@ -183,6 +183,8 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // sv_accountmaster, sv_accountkey, sv_reservednames.
   LoginSettings login;
   std::string root = ".";  // where the game directories are (`--root`): maps, cfgs
+  // Where what the server writes goes, when not beside the game (`--keep`; "": `root`).
+  std::string keep;
   // The game's own rules (ServerGame::rules: `fraglimit`, `timelimit`) by name, as set; empty is
   // unset, the game's own default.
   std::map<std::string, std::string> rules;
@@ -410,12 +412,9 @@ struct ServerGame {
   // mode, phase, players, teams and keys over what the core fills (name, map, slots, the lock);
   // may be null.
   void (*fill_status)(const void* game, net::Status& status) = nullptr;
-  // Which of the program's games the match is of (a word such as `q2`), written as the `variant`
-  // word of a recording's header so a hub files the recording under that game; may be null (one
-  // game: no word written).
-  std::string (*variant)(const void* game) = nullptr;
   // The game a recording's header names (`quake2`, a word any program knows it by), for a program
-  // that serves several; null: `binary`, the program's own name.
+  // that serves several, so that a hub files the recording under that game; null: `binary`, the
+  // program's own name.
   std::string (*recorded_game)(const void* game) = nullptr;
   // Whether a recording whose header names `game` is one of this program's, asked before it is
   // played back; null: only one that names `binary`. Set with `recorded_game`.

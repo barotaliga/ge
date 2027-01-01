@@ -1,6 +1,7 @@
 // engine/hud/crosshair_styles: on an even-sided screen every style is its own mirror image left to
 // right, lands on the middle and reaches the full tint, at 1080 and at 2160 lines; the straight
-// strokes are whole pixels (nothing in between); style 0 draws nothing; the size and the alpha act.
+// strokes are whole pixels (nothing in between); style 0 draws nothing; the size and the alpha act;
+// the gap, thickness and outline change every style, keep it even and lay no part twice.
 //
 // ge:summary Tests the ten crosshair styles: symmetry, the full tint, whole pixels, size, alpha
 // ge:keywords test crosshair r_crosshair crosshair-style reticle symmetry pixel-exact
@@ -108,4 +109,74 @@ TEST(style_0_draws_nothing_and_size_alpha_and_tint_act) {
   const ui::Image green = shot(s, 1080, {0, 1, 0, 1});
   const uint8_t* lit = pixel(green, kSide / 2 + 6, kSide / 2);  // inside the right stroke
   CHECK(lit[0] == 0 && lit[1] == 255 && lit[2] == 0);
+}
+
+TEST(gap_thickness_and_outline_each_change_every_style) {
+  for (int32_t style = 1; style <= gh::kCrosshairStyles; ++style) {
+    gh::CrosshairSettings s;
+    s.style = style;
+    const ui::Image own = shot(s, 1080);
+    const auto differs = [&](const gh::CrosshairSettings& with) {
+      return shot(with, 1080).rgba != own.rgba;
+    };
+    gh::CrosshairSettings gap = s, thick = s, thin = s, bare = s, heavy = s;
+    gap.gap = 5;
+    thick.thickness = 2;
+    thin.thickness = 0.5;
+    bare.outline = 0;
+    heavy.outline = 3;
+    const bool all =
+        differs(gap) && differs(thick) && differs(thin) && differs(bare) && differs(heavy);
+    if (!all) std::printf("style %d: a setting leaves it as it was\n", style);
+    CHECK(all);
+  }
+}
+
+TEST(a_shaped_crosshair_stays_even_and_lays_no_part_twice) {
+  for (const float lines : {720.0f, 1080.0f, 2160.0f})
+    for (const int32_t style : {2, 3, 4})
+      for (const double thickness : {0.5, 1.0, 3.0})
+        for (const double gap : {-20.0, -3.0, 0.0, 4.0})
+          for (const double outline : {0.0, 1.0, 4.0}) {
+            gh::CrosshairSettings s;
+            s.style = style;
+            s.thickness = thickness;
+            s.gap = gap;
+            s.outline = outline;
+            s.alpha = 0.5;  // a part laid twice would be brighter or darker than the rest
+            const ui::Image img = shot(s, lines);
+            // Mirrored round the middle, or round the pixel right of it for an odd stroke.
+            int uneven[2] = {0, 0};
+            std::set<int> levels;
+            for (int y = 0; y < kSide; ++y)
+              for (int x = 0; x < kSide; ++x) {
+                levels.insert(pixel(img, x, y)[0]);
+                for (const int odd : {0, 1})
+                  if (const int other = kSide - 1 - x + odd; other < kSide)
+                    uneven[odd] = std::max(uneven[odd],
+                                           std::abs(pixel(img, x, y)[0] - pixel(img, other, y)[0]));
+              }
+            const int off = thickness < 1 ? std::min(uneven[0], uneven[1]) : uneven[0];
+            // The grey, the rim, the tint and the tint over its own rim; a dot of style 3 is round.
+            const bool flat = style == 3 || levels.size() <= (outline > 0 ? 4u : 2u);
+            if (off > 1 || !flat)
+              std::printf("style %d, %g lines, gap %g, thickness %g, outline %g: off by %d, %d\n",
+                          style, static_cast<double>(lines), gap, thickness, outline, off,
+                          static_cast<int>(levels.size()));
+            CHECK(off <= 1 && flat);
+          }
+}
+
+TEST(a_closed_cross_has_no_hole_and_a_thin_one_is_a_pixel) {
+  gh::CrosshairSettings s;
+  s.style = 3;
+  s.gap = -20;
+  s.outline = 0;
+  const ui::Image shut = shot(s, 1080);
+  for (const int x : {-5, -1, 0, 4}) CHECK(pixel(shut, kSide / 2 + x, kSide / 2)[0] == 255);
+  s.thickness = 0.5;
+  const ui::Image thin = shot(s, 1080);
+  CHECK(pixel(thin, kSide / 2 + 3, kSide / 2)[0] == 255);
+  CHECK(pixel(thin, kSide / 2 + 3, kSide / 2 - 1)[0] < 200);
+  CHECK(pixel(thin, kSide / 2 + 3, kSide / 2 + 1)[0] < 200);
 }

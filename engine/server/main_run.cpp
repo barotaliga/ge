@@ -46,6 +46,16 @@
 namespace ge::server::main_detail {
 
 int ServerRun::open() {
+  game_dir = kept_dir(c, game.base_dir);
+  if (!c.keep.empty()) {  // a folder of ours, made by the first server that writes in it
+    std::error_code ec;
+    std::filesystem::create_directories(game_dir, ec);
+    if (ec)
+      say(stderr,
+          "%s: cannot make %s: %s. Nothing this server writes will be kept; name a folder you can "
+          "write with --keep.\n",
+          game.binary, game_dir.string().c_str(), ec.message().c_str());
+  }
   c.answer_status = true;  // the process's socket outlives every server it opens: hubs may ask
   if (!c.offline) {
     gn::Address bind;
@@ -82,8 +92,7 @@ int ServerRun::open() {
     map->info_now = [this] { return s.state != nullptr ? server_map(s) : c.map; };
   if (!c.offline) {
     std::string said;
-    if (!server_accounts_open(accounts, c, c.root + "/" + game.base_dir, wall_unix_us, said,
-                              error)) {
+    if (!server_accounts_open(accounts, c, game_dir.string(), wall_unix_us, said, error)) {
       say(stderr, "%s: %s\n", game.binary, error.c_str());
       close_all();
       return 1;
@@ -248,7 +257,7 @@ void ServerRun::match_frame() {
       const DemoFolder folder = demo_folder(s.config);
       std::filesystem::path dir;
       std::string room;
-      if (!demo_dir(std::filesystem::path(c.root) / game.base_dir, folder, dir, room)) {
+      if (!demo_dir(game_dir, folder, dir, room)) {
         say(stderr, "%s: sv_autorecord: %s\n", game.binary, room.c_str());
         match_record_stop(matches, s);
         return;
@@ -368,7 +377,7 @@ void ServerRun::add_commands() {
         std::filesystem::path dir;
         if (a.size() < 2) {
           said = "serverrecord: name the file (serverrecord NAME)";
-        } else if (demo_dir(std::filesystem::path(c.root) / game.base_dir, folder, dir, said)) {
+        } else if (demo_dir(game_dir, folder, dir, said)) {
           std::error_code ec;
           std::filesystem::create_directories(dir, ec);
           std::string room;

@@ -60,10 +60,11 @@ struct Move {
 // Turned to at `from_s`, until the next.
 struct Gaze {
   double from_s = 0;
-  enum class To : uint8_t { yaw, aim, way } to = To::yaw;
-  double yaw = 0;
+  // `angles`: a head's, `yaw` off its body and `pitch` up. `recorded`: a player's, as it was.
+  enum class To : uint8_t { yaw, aim, way, angles, recorded } to = To::yaw;
+  double yaw = 0, pitch = 0;
   Aim aim;
-  int move = -1;  // `way`
+  int move = -1;  // `way`, of a body; -1: the way it then goes
 };
 
 struct ClipCue {
@@ -100,6 +101,17 @@ struct Posed {
   double turned = 0, turning = 0;       // from facing us, toward the right; radians, a second
 };
 
+// Dead from `from_s` until it appears again. The game draws a limp body or the pieces, from the
+// pose it died in, thrown at `push`; an animation is a clip as any other, and the body flies as it
+// plays.
+struct Death {
+  double from_s = 0, to_s = 1e9;
+  enum class How : uint8_t { clip, limp, gibbed } how = How::clip;
+  Vec3 pos{0, 0, 0};   // where it died
+  Vec3 push{0, 0, 0};  // what the blow gave it, units a second
+  Vec3 vel{0, 0, 0};   // that, and what it went at before
+};
+
 struct ActorTrack {
   std::string name;
   int line = 0;
@@ -117,6 +129,9 @@ struct ActorTrack {
   std::vector<Speech> speech;
   std::vector<Leap> leaps;  // in their order: no camera glides over one
   std::vector<Posed> posed;
+  std::vector<Death> deaths;
+  // Null while it lives.
+  const Death* dead(double t) const;
 };
 
 // A camera's move: `amount` reached at `to_s`, kept after it.

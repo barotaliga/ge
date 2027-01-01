@@ -14,6 +14,7 @@
 #include "camera/pose.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "movie/deaths.hpp"
 #include "movie/moment.hpp"
 
 namespace ge::movie {
@@ -395,6 +396,10 @@ struct Maker {
   }
 
   double act(ActorTrack& a, const Direction& d, double t) {
+    if (a.dead(t) && d.verb != Verb::appear && d.verb != Verb::leave && d.verb != Verb::shown) {
+      warn(d.line, a.name + " is dead by then and does nothing: `" + a.name + " appears` first");
+      return t;
+    }
     switch (d.verb) {
       case Verb::walk:
       case Verb::run:
@@ -404,6 +409,7 @@ struct Maker {
       case Verb::appear: {
         if (!d.places.empty()) put(a, d.places[0], d.facing, t);
         a.seen.push_back({t, true});
+        if (a.dead(t)) a.deaths.back().to_s = t, a.clips.push_back({t, t, 0, false, false});
         return t;
       }
       case Verb::shown: {
@@ -423,15 +429,26 @@ struct Maker {
       case Verb::look: {
         Gaze g;
         g.from_s = t;
-        g.to = d.ahead ? Gaze::To::way : Gaze::To::aim;
+        g.to = d.given    ? Gaze::To::recorded
+               : d.angled ? Gaze::To::angles
+               : d.ahead  ? Gaze::To::way
+                          : Gaze::To::aim;
         g.aim = aim(d.places);
+        g.yaw = d.side * core::kPi / 180, g.pitch = d.up * core::kPi / 180;
+        constexpr double kNeckTurns = 68;
+        if (d.angled && !a.player && std::fabs(d.side) > kNeckTurns)
+          warn(d.line,
+               "a head turns 68 degrees at most: turn " + a.name + " with `turns to` first");
         a.head.push_back(g);
-        if (!d.ahead && !walking(a, t)) a.body.push_back(g);
+        if (d.given || (d.places.size() && !a.player && !walking(a, t))) a.body.push_back(g);
         return t;
       }
-      case Verb::turn:
-        a.body.push_back(gaze(d.facing, t));
+      case Verb::turn: {
+        Gaze g = gaze(d.facing, t);
+        if (d.ahead) g.to = Gaze::To::way;
+        a.body.push_back(g);
         return t;
+      }
       case Verb::hold:
         if (d.text != "nothing" && !stage().things.empty() &&
             std::ranges::find(stage().things, d.text) == stage().things.end())
@@ -458,6 +475,22 @@ struct Maker {
       }
       case Verb::say:
         return say(a, d, t);
+      case Verb::die: {
+        double yaw = 0;
+        const bool thrown_somewhere = d.facing.kind != Facing::Kind::none;
+        if (d.facing.kind == Facing::Kind::toward) {
+          const Vec3 is = actor_place(plan, index_of(a), t), to = where(d.facing.toward, t);
+          yaw = core::libm::atan2(to.x - is.x, to.z - is.z);
+        } else {
+          yaw = thrown_somewhere ? yaw_of(stage().axes, d.facing.degrees)
+                                 : actor_yaw(plan, index_of(a), t);
+        }
+        if (d.away || !thrown_somewhere) yaw += core::kPi;
+        std::string wrong;
+        const double done = die(plan, a, d, t, yaw, wrong);
+        if (!wrong.empty()) warn(d.line, wrong);
+        return done;
+      }
       case Verb::fire: {
         Happening h;
         h.kind = Happening::Kind::fire;
@@ -483,6 +516,8 @@ struct Maker {
     for (size_t i = 0; i < names.size() && i < 40; i++) out += (i ? ", " : "") + names[i];
     return out;
   }
+
+  int index_of(const ActorTrack& a) const { return int(&a - plan.actors.data()); }
 
   static bool walking(const ActorTrack& a, double t) {
     return std::ranges::any_of(
@@ -654,6 +689,7 @@ struct Maker {
         bad(line.line, "the demo \"" + line.file + "\" does not read: " + error);
       f.name = line.name;
       f.file = line.file;
+      for (FootagePlayer& p : f.players) find_ways(p);
       plan.footage.push_back(std::move(f));
     }
   }
@@ -735,6 +771,12 @@ struct Maker {
       return;
     }
     plan.stretches.push_back(std::move(st));
+    // Where a film had its players look is over with its scene.
+    Gaze given;
+    given.from_s = t;
+    given.to = Gaze::To::recorded;
+    for (ActorTrack& a : plan.actors)
+      if (a.player) a.body.push_back(given), a.head.push_back(given);
     stretch = &plan.stretches.back();
     in_order(s.directions, t);
     const double to = s.to >= 0 ? std::min(s.to, length) : length;
@@ -873,6 +915,12 @@ void empty(Plan& plan) {
 }
 
 }  // namespace
+
+const Death* ActorTrack::dead(double t) const {
+  for (const Death& d : deaths)
+    if (t >= d.from_s && t < d.to_s) return &d;
+  return nullptr;
+}
 
 const Page* Plan::page(double t) const {
   for (const Page& p : pages)

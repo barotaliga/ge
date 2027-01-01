@@ -56,7 +56,10 @@ struct Figure {
   std::string talk;  // the one it speaks in; "" goes on standing
   std::string air;   // the one it is in the air with; "" as it stands
   Gait walk, run;
-  double eyes = 0;          // its eyes over its place, units
+  double eyes = 0;  // its eyes over its place, units
+  // How it can die: its death animations; as a limp body (engine/ragdoll); blown to pieces.
+  std::vector<std::string> deaths;
+  bool limp = false, gibs = false;
   bool upper_free = false;  // the body can do one thing while the legs do another
 
   int clip(std::string_view named) const;  // -1: none

@@ -25,6 +25,8 @@ PoolGpu show_pool(const relight::PoolLight& pool, std::span<const float> light, 
     const float gain = bright * (1 + dark * kDusk / (kDusk + seen));
     const float shown[3] = {e[0] * gain, e[1] * gain, e[2] * gain};
     out.light[i] = relight::pack_light(shown);
+    out.info[3] +=
+        (0.2126f * shown[0] + 0.7152f * shown[1] + 0.0722f * shown[2]) / static_cast<float>(points);
   }
   return out;
 }

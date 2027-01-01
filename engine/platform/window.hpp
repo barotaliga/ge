@@ -22,6 +22,7 @@
 // ge:keywords refresh_hz refresh-rate promotion wait_until_ns precise-sleep set_swap_images
 // ge:keywords maximum-drawable-count swap-images set_window_style window-style borderless
 // ge:keywords always-on-top resizable set_window_place window-place window-size window-position
+// ge:keywords screens screen-facts display_under displays_moved unplugged hot-plug window_size
 // ge:keywords set_pointer_picture pointer_has_picture custom-cursor colour-cursor mouse-pointer
 // ge:skill platform
 // ge:test tests/platform_window_test.cpp
@@ -39,7 +40,8 @@ struct Queue;
 }
 namespace ge::ui {
 struct PointerPicture;  // ui/pointer.hpp
-}
+struct ScreenFacts;     // ui/screen_modes.hpp
+}  // namespace ge::ui
 
 namespace ge::platform {
 
@@ -184,6 +186,9 @@ class Window {
   friend bool pick_folder(Window& window, std::string_view title, std::string_view start);
   friend bool folder_picked(Window& window, std::string* path, std::string* error);
   friend double refresh_hz(const Window& window);
+  friend int display_under(const Window& window);
+  friend uint32_t displays_moved(const Window& window);
+  friend void window_size(const Window& window, int& width, int& height);
   friend void set_swap_images(const Window& window, int images);
   friend HdrDisplay hdr_display(const Window& window);
   friend void set_layer_hdr(const Window& window, bool on);
@@ -207,9 +212,21 @@ struct Display {
 };
 std::vector<Display> displays();
 
-// The full-screen modes the primary display offers, each as `WxH@Hz` (whole hertz), largest
+// The full-screen modes the primary display offers, each as `WxH@Hz` (pixels, whole hertz), largest
 // first; empty with no display (headless).
 std::vector<std::string> display_modes();
+
+// Every display with its own mode and the full-screen modes it lists, in `displays()`'s order:
+// what a menu's lists are made of (ui/screen_modes.hpp). Empty headless. Asked of the platform
+// each time: ask again when `displays_moved` changes.
+std::vector<ui::ScreenFacts> screens();
+// The display the window stands on, from 1 (0 when the platform does not say).
+int display_under(const Window& window);
+// Counts up each time a display is plugged in, pulled out or changes its desktop mode, as
+// `poll_input` reads it.
+uint32_t displays_moved(const Window& window);
+// The window's size in logical units (what `WindowPlace` sets).
+void window_size(const Window& window, int& width, int& height);
 
 // The window over the whole of a display or back to its windowed size. `mode` null (or one the
 // display has nothing near) keeps the desktop's own mode: no mode change, the drawable at the

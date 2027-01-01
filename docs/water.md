@@ -733,10 +733,15 @@ are gone. A look with `window` 0 (the classic tint) sees through the surface as 
 
 **The window shut** (`WaterQuality::window` off, a competition's rules): nothing over the water is
 read from under it, no view up, march or sky, so nobody there shows, not as a shade either. The sheet
-mirrors the water below at every angle, unbroken, and the average light over it comes through as a
-soft glow on the waves with no rim (`water_surface.wgsl`'s `shut_light`), so a deep pool's top is lit
-water and not black. A floorless pool's top seen through its underside closes the same way. A game
-draws no view up then (`wants_view_up`).
+mirrors the water below at every angle, unbroken (its fog on the mirrored way thinned, or the mirror
+would be one flat colour), and the light over it lies on its waves (`water_surface.wgsl`'s
+`shut_light`): the light of the room as it falls on each spot of the body's grid
+(`render/pool_light.hpp`, its contrast against the grid's mean opened up), so the surface is bright
+under a window or a lamp and dim under a bridge. The waves are shaded smoothly, never gathered into
+the light's net: a net there read as a texture painted on the water. A floorless pool's top seen
+through its underside closes the same way. A game draws no view up then (`wants_view_up`); under
+rules where a shot over the water may not show, it also hands `light_pool` no guests (rockets,
+blasts), and its mirror draws the map alone.
 
 **Built (the rim, and flooded passages).** The Fresnel terms are taken per colour (n = 1.331,
 1.334 and 1.339 for red, green and blue: blue's window is the narrowest, so the rim is fringed) and
