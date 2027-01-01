@@ -328,9 +328,23 @@ by a change, and a file that does not read changes nothing and says its line.
 | `scale_max_memory` | most memory, MB | half of what was free at the start |
 | `scale_close_after` | seconds an extra stays with nobody on it | 300 |
 | `scale_ip` | the address to listen on | every one |
-| `scale_port_<game>` | the game's one port | the game's usual port |
-| `scale_max_servers_<game>` | most servers of that game | no limit of its own |
-| `scale_args_<game>` | flags for that game's servers (its map, its folder) | none |
+| `scale_port`, in a game's scope | the game's one port | the game's usual port |
+| `scale_max_servers`, in a game's scope | most servers of that game | no limit of its own |
+| `scale_args` | flags for the servers' command line (a map, a folder); outside a scope every game's | none |
+
+One game's settings stand in its scope (`docs/console.md` § Scopes in a file). A game may be served
+as several KINDS, each on its own port: `<game>_<kind>` is that game with
+`<base folder>/servers/<kind>.cfg` read over its `server.cfg`, and a server of it does not start
+when that file is missing.
+
+```
+scale_games "qw qw_duel q2"
+scale_max_servers 12            // all together
+scope qw { scale_max_servers 4 }
+scope qw_duel {                 // plays by servers/duel.cfg
+  scale_port 27501
+}
+```
 
 **The servers' own settings** are the usual layers: `server.cfg`, and the game's port file
 (`servers/27500.cfg`) for all of its servers. The second server's name ends in ` #2`; its TV and
@@ -343,7 +357,8 @@ itself, for an update nobody is thrown out by (`drain 0` takes it back); `quit`.
 `scaling-state.json` beside the cfg.
 
 **For a game:** `ServerGame::scale_games` names the games one program serves (id, title, port,
-flags); without it the program's own game is the one served. `people` must leave the game's own bots out;
+flags); without it the program's own game is the one served. `ServerGame::scope_names` are the
+names a `scope` in its `server.cfg` may call it by, beside its folder's and its mods'. `people` must leave the game's own bots out;
 `joined_bots` says how many of them are bots that came over the network, which fill seats but neither
 start nor hold a server.
 

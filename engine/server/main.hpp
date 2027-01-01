@@ -16,9 +16,8 @@
 // THE FLAGS (each a cvar, server.hpp): --name --description --ip --port --maxclients --map
 // --seed --password --visibility --motd --admin; where the settings are read: --root --keep --base
 // --mod --cfg --explain; and how the process runs: --for --status --realtime --offline --log
-// --replay
-// --record --commands --ports --scale --manual --help (`--manual=PATH`: every setting, command and
-// flag written for the reference manual, console/manual.hpp, then quit).
+// --replay --record --commands --ports --scale --manual --help (`--manual=PATH`: every setting,
+// command and flag written for the reference manual, console/manual.hpp, then quit).
 //
 // MANY SERVERS IN ONE PROCESS (`--ports=27500,27501`, or `27500-27503`): a server on each port,
 // every one with its own console, settings, sockets and match, from the same flags and server.cfg,
@@ -33,7 +32,6 @@
 // service's sv_accountport, sv_tvport, sv_http_port, a log file's name) is set per port in its
 // file. `--port`, `--offline`, `--replay`, `--record`, `--log` and `--manual` are one server's
 // and refused with `--ports`; `--explain` explains each port's values in turn.
-//
 // SERVERS AS THEY ARE NEEDED (`--scale`, or `--scale=FILE`): one process on each game's one port,
 // servers started behind it when people come (scale_run.hpp, docs/servers.md).
 //
@@ -59,12 +57,11 @@
 // ge:summary A dedicated server's process: flags, server.cfg, the run loop, status, digest, replay
 // ge:keywords server_main dedicated-server server-cfg flags command-line port ip name description
 // ge:keywords maxclients bots realtime offline replay input-log status digest server_configure
-// ge:keywords keep kept_dir
+// ge:keywords keep kept_dir ports many-servers one-process multi-port host_main port-cfg
 // ge:keywords root base mod profile explain mod-switch server_switch_mods commands-file
 // ge:keywords sync_created server_follow_console setting-changed game-told set-at-run-time
 // ge:skill net
 // ge:test tests/server_core_test.cpp
-// ge:keywords ports many-servers one-process multi-port host_main port-cfg servers-folder
 #pragma once
 
 #include <cstdint>

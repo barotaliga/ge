@@ -209,8 +209,8 @@ bool Scaler::open_game(const ScaleGameSettings& s, std::string& error) {
   if (!net::open_udp_transport(g->front.port, at, &why) ||
       !net::open_udp_transport(g->front.back, near, &why)) {
     error = s.id + ": cannot open port " + std::to_string(s.port) + ": " + why +
-            ". Is a server running on it already? Stop that one, or set scale_port_" + s.id +
-            " to another port";
+            ". Is a server running on it already? Stop that one, or give " + s.id +
+            " another scale_port";
     return false;
   }
   front_begin(g->front, net::os_entropy(), net::os_entropy());
@@ -683,7 +683,7 @@ int scale_main(const std::vector<std::string>& args, const std::string& file,
       if (key == lone)
         return refuse("--scale cannot go with " + key +
                       (key.rfind("--port", 0) == 0
-                           ? ": each game's port is scale_port_<game> in scaling.cfg"
+                           ? ": each game's port is the scale_port in its scope in scaling.cfg"
                            : ", which one server takes alone"));
     if (key == "--commands" && a.size() > 11)
       s.commands = a.substr(11);

@@ -337,6 +337,9 @@ struct ServerGame {
   // How long a silent client keeps its slot while nothing sets `sv_timeout`, s.
   double default_timeout_s = ServerConfig{}.timeout_s;
   const char* base_dir = "base";  // the base game directory, whose server.cfg is read first
+  // More names this game goes by in a file's `scope` (console/scope.hpp), a space between ("q2"):
+  // its folder's name and the mods' are always its own.
+  const char* scope_names = "";
   // The player's data folder, where the shared servers folder is (`shared` in sv_master). Null:
   // none.
   std::string (*data_folder)() = nullptr;

@@ -9,10 +9,16 @@
 //   scale_max_memory 4096    the most memory, MB (0: half of what is free at the start)
 //   scale_close_after 300    seconds an extra server stays open with nobody on it
 //   scale_ip ""              the address the ports are opened on ("": every one)
-//   scale_port_qw 27500      a game's one port
-//   scale_max_servers_qw 0   the most servers of that game (0: only the limit for all)
-//   scale_args_qw ""         more words for its servers' command line; never a password, which
-//                            belongs in server.cfg: a command line can be read by every user
+//   scope qw {               one game's (console/scope.hpp); the same names, for it alone
+//     scale_port 27500       its one port
+//     scale_max_servers 4    the most servers of that game (0: only the limit for all)
+//     scale_args ""          more words for its servers' command line; never a password, which
+//   }                        belongs in server.cfg: a command line can be read by every user
+//   scope qw_duel {          a KIND: qw again with `servers/duel.cfg` over its server.cfg
+//     scale_port 27501
+//   }
+//
+// `scale_args` outside every scope is every game's, until its own scope says something else.
 //
 // The file is written with its comments the first time, for its owner alone to read. It is read
 // again when it changes; one that does not read is said and the settings before it stay.
@@ -31,10 +37,6 @@
 #include "server/scale_measure.hpp"
 #include "server/scale_policy.hpp"
 #include "server/server.hpp"
-
-namespace ge::console {
-class Console;
-}
 
 namespace ge::server {
 
@@ -58,10 +60,9 @@ struct ScaleSettings {
 
 // The settings as they stand with no file: the games of `game`'s table.
 ScaleSettings scale_defaults(const ServerGame& game);
-// Every setting on `con`, bound to `s`'s fields (which must outlive it), at the values `s` holds.
-void bind_scale_settings(console::Console& con, ScaleSettings& s);
 // The file at `path` over the defaults; a game it names that the table lacks gets settings of its
-// own (it needs a port). False with its line and what to do, `s` then as it was.
+// own (it needs a port), and `<game>_<kind>` is that game with `servers/<kind>.cfg`. False with its
+// line and what to do, `s` then as it was.
 bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettings& s,
                     std::string& error);
 // The games served, in the order named. False with `error` for one with no port, or two on one.

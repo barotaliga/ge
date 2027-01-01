@@ -2,7 +2,7 @@
 // game's one public port) and the servers behind it, each a process of its own on this machine's
 // loopback. A player's datagram crosses it whole with the player's own address in front, so the
 // server behind sees who it is from and answers them by name: bans, logs, throttles and the
-// masters' checks work as on a port of its own.
+// masters' checks work as if the public port were its own.
 //
 //   frame   'g' 'e' 'F' 'L', type (8), then
 //   data    the peer (family 8, bytes 16, port 16), the datagram: to the server one that came from

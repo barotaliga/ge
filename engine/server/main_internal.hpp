@@ -245,7 +245,8 @@ struct ServerRun {
   gn::Rates rates;
   SeriesKeeper lineups;  // kept across map and mod changes: a clan fight spans maps
   TermEdit own_edit;
-  // The link to the process that holds this server's public port; null on a port of its own.
+  // The link to the process that holds this server's public port; null when it has a port to
+  // itself.
   std::unique_ptr<gn::FrontLink> front;
   gn::Transport sock;
   gn::Transport lan;

@@ -9,10 +9,13 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <string_view>
 #include <utility>
 
 #include "console/console.hpp"
+#include "console/scope.hpp"
 #include "net/shared_servers.hpp"
 
 namespace ge::server {
@@ -23,7 +26,9 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr const char* kHelpGames = "The games served, by name, a space between. \"\": every one.";
-constexpr const char* kHelpServers = "The most servers running at once, every game's together.";
+constexpr const char* kHelpServers =
+    "The most servers running at once, every game's together. In a game's scope: the most of that "
+    "game's (0: only the limit for all).";
 constexpr const char* kHelpCpu =
     "The most of this machine's processor the servers may use, in per cent. 0: all but one core.";
 constexpr const char* kHelpMemory =
@@ -32,6 +37,11 @@ constexpr const char* kHelpClose =
     "How many seconds an extra server stays open with nobody on it. One empty server a game "
     "always stays.";
 constexpr const char* kHelpIp = "The address the ports are opened on. \"\": every one.";
+constexpr const char* kHelpPort =
+    "The one port this game is played on, however many servers it has.";
+constexpr const char* kHelpArgs =
+    "More words for this game's servers' command line, such as +set sv_maxclients 8. Never a "
+    "password: put that in server.cfg.";
 
 void text(cn::Console& con, const std::string& name, std::string* field, const char* help) {
   const std::string now = *field;
@@ -66,7 +76,13 @@ void bind_host(cn::Console& con, ScaleSettings& s) {
   text(con, "scale_ip", &s.ip, kHelpIp);
 }
 
-// A game's id as it stands in a setting's name.
+// What a game's servers take; in its scope, or outside every scope for all the games.
+void bind_game(cn::Console& con, ScaleGameSettings& g) {
+  integer(con, "scale_port", &g.port, 0, 65535, kHelpPort);
+  text(con, "scale_args", &g.args, kHelpArgs);
+}
+
+// A game's id as a scope names it.
 bool good_id(const std::string& id) {
   return !id.empty() && std::all_of(id.begin(), id.end(), [](char c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
@@ -79,17 +95,44 @@ ScaleGameSettings* find(ScaleSettings& s, const std::string& id) {
   return nullptr;
 }
 
-// The file run on `con`; its first error with the line, "" when it read.
-std::string run_file(cn::Console& con, const fs::path& path) {
+// A KIND of a game the program knows: `qw_duel` is qw's servers with `servers/duel.cfg` read over
+// its server.cfg. Null when `id` is none.
+const ScaleGameSettings* kind_of(const ScaleSettings& s, const std::string& id, std::string& kind) {
+  const ScaleGameSettings* base = nullptr;
+  for (const ScaleGameSettings& g : s.all) {
+    if (!id.starts_with(g.id + "_") || id.size() == g.id.size() + 1) continue;
+    if (base != nullptr && base->id.size() > g.id.size()) continue;
+    base = &g;
+    kind = id.substr(g.id.size() + 1);
+  }
+  return base;
+}
+
+// `text` run on `con` as the file at `path`; its first error with the line, "" when it read.
+std::string run_text(cn::Console& con, const fs::path& path, const std::string& text) {
   con.set_search_path({path.has_parent_path() ? path.parent_path() : fs::path(".")});
   con.set_sink([](std::string_view) {});
-  con.exec_file(path.filename().string());
+  con.append(text, cn::Source::local, {path.filename().string(), 1});
   con.run();
   for (const cn::Problem& p : con.problems()) {
     if (p.severity != cn::Problem::Severity::error) continue;
     return path.string() + " line " + std::to_string(p.where.line) + ": " + p.what +
            (p.next.empty() ? "" : " (" + p.next + ")");
   }
+  return "";
+}
+
+// A scope that names no game: a mistake, unless it is a kind that is not served for now.
+std::string wrong_scope(const ScaleSettings& s, const fs::path& path, const std::string& text) {
+  std::string kind;
+  for (const cn::ScopePart& p : cn::scope_parts(text))
+    for (const std::string& n : p.names) {
+      if (!p.mark || kind_of(s, n, kind) != nullptr) continue;
+      if (std::any_of(s.all.begin(), s.all.end(), [&](const auto& g) { return g.id == n; }))
+        continue;
+      return path.string() + " line " + std::to_string(p.line) + ": scope " + n +
+             ": no game here has that name (add it to scale_games, or check the name)";
+    }
   return "";
 }
 
@@ -126,51 +169,62 @@ ScaleSettings scale_defaults(const ServerGame& game) {
   return s;
 }
 
-void bind_scale_settings(cn::Console& con, ScaleSettings& s) {
-  bind_host(con, s);
-  for (ScaleGameSettings& g : s.all) {
-    integer(con, "scale_port_" + g.id, &g.port, 0, 65535,
-            "The one port this game is played on, however many servers it has.");
-    integer(con, "scale_max_servers_" + g.id, &g.most, 0, 256,
-            "The most servers of this game at once. 0: only the limit for all of them.");
-    text(con, "scale_args_" + g.id, &g.args,
-         "More words for this game's servers' command line, such as +set sv_maxclients 8. Never a "
-         "password: put that in server.cfg.");
-  }
-}
-
 bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettings& s,
                     std::string& error) {
-  std::error_code ec;
-  if (!fs::is_regular_file(path, ec)) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) {
     error = path + " is not there";
     return false;
   }
-  // Read twice: first for the games it names, so that those the program has no row for have
-  // settings to read into.
-  ScaleSettings first = scale_defaults(game);
+  std::ostringstream read;
+  read << in.rdbuf();
+  const std::string text = read.str();
+  const auto refuse = [&](const std::string& why) {
+    error = why;
+    return false;
+  };
+
+  // What stands outside every scope: the host's own, and what every game's servers take.
+  ScaleSettings next = scale_defaults(game);
+  ScaleGameSettings shared;
   {
     cn::Console con(false);
-    bind_host(con, first);
-    run_file(con, path);
+    bind_host(con, next);
+    bind_game(con, shared);
+    const std::string why =
+        run_text(con, path, cn::text_for(text, [](const std::string&) { return false; }));
+    if (!why.empty()) return refuse(why);
   }
-  ScaleSettings next = scale_defaults(game);
-  for (const std::string& id : scale_words(first.games)) {
+  for (const std::string& id : scale_words(next.games)) {
     if (find(next, id) != nullptr) continue;
-    if (!good_id(id)) {
-      error = path;
-      error += ": scale_games: '";
-      error += id;
-      error += "' is not a game's name (small letters and digits)";
-      return false;
+    if (!good_id(id))
+      return refuse(path + ": scale_games: '" + id +
+                    "' is not a game's name (small letters, digits and _)");
+    std::string kind;
+    ScaleGameSettings own{id, id, "", 0, 0, ""};
+    if (const ScaleGameSettings* base = kind_of(next, id, kind); base != nullptr) {
+      own.title = base->title + " " + kind;
+      own.own_args = base->own_args + " --cfg=servers/" + kind;
     }
-    next.all.push_back({id, id, "", 0, 0, ""});
+    next.all.push_back(std::move(own));
   }
-  cn::Console con(false);
-  bind_scale_settings(con, next);
-  error = run_file(con, path);
+  if (const std::string why = wrong_scope(next, path, text); !why.empty()) return refuse(why);
+
+  for (ScaleGameSettings& g : next.all) {
+    if (shared.port != 0) g.port = shared.port;
+    g.args = shared.args;
+    cn::Console con(false);
+    bind_game(con, g);
+    integer(con, "scale_max_servers", &g.most, 0, 256, kHelpServers);
+    const std::string why = run_text(
+        con, path, cn::with_scopes_settled(text, [&](const cn::ScopePart& p) {
+          const bool mine = std::find(p.names.begin(), p.names.end(), g.id) != p.names.end();
+          return mine ? text.substr(p.from, p.to - p.from) : std::string();
+        }));
+    if (!why.empty())
+      return refuse(why + ". In a scope stand only scale_port, scale_max_servers and scale_args");
+  }
   std::vector<const ScaleGameSettings*> served;
-  if (!error.empty()) return false;
   if (!scale_served(next, served, error)) {
     error.insert(0, path + ": ");
     return false;
@@ -190,13 +244,13 @@ bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>&
       if (g.id == id && std::find(out.begin(), out.end(), &g) == out.end()) out.push_back(&g);
   for (size_t i = 0; i < out.size(); i++) {
     if (out[i]->port == 0) {
-      error =
-          "scale_games names " + out[i]->id + ", which has no port: set scale_port_" + out[i]->id;
+      error = "scale_games names " + out[i]->id + ", which has no port: give it one, scope " +
+              out[i]->id + " { scale_port <number> }";
       return false;
     }
     for (size_t k = 0; k < i; k++) {
       if (out[k]->port != out[i]->port) continue;
-      error = "scale_port_" + out[k]->id + " and scale_port_" + out[i]->id + " are both " +
+      error = "the scale_port of " + out[k]->id + " and of " + out[i]->id + " are both " +
               std::to_string(out[i]->port) + ": give each game its own port";
       return false;
     }
@@ -231,6 +285,10 @@ std::string scale_cfg_text(const ServerGame& game) {
       "// and it is closed again when nobody has been on it for a while. What a game plays (its\n"
       "// name, its maps, its password) is set in its own server.cfg, as for any server.\n"
       "//\n"
+      "// What stands outside a scope is for the whole machine, or for every game. What stands in\n"
+      "// a game's scope is for that game. A game may be served twice: qw_duel is qw again with\n"
+      "// servers/duel.cfg read over its server.cfg; name it in scale_games and give it a port.\n"
+      "//\n"
       "// A change to this file is taken while the servers run, and nobody is thrown out.\n\n";
   const auto line = [&out](const std::string& name, const std::string& value,
                            const std::string& help) {
@@ -249,14 +307,13 @@ std::string scale_cfg_text(const ServerGame& game) {
   line("scale_max_cpu", "0", kHelpCpu);
   line("scale_max_memory", "0", kHelpMemory);
   line("scale_close_after", "300", kHelpClose);
+  out +=
+      "// Each game: its one port, the most servers it may have (0: only the limit for all), and\n"
+      "// more words for its servers' command line (never a password).\n";
   for (const ScaleGameSettings& g : s.all) {
-    out += "// " + g.title +
-           ": its port, and the most servers it may have (0: only the limit "
-           "for all)\n";
-    out += "scale_port_" + g.id + " " + std::to_string(g.port) + "\n";
-    out += "scale_max_servers_" + g.id + " 0\n";
-    out += "// More words for its servers' command line; never a password.\n";
-    out += "scale_args_" + g.id + " \"\"\n\n";
+    out += "scope " + g.id + " {  // " + g.title + "\n";
+    out += "  scale_port " + std::to_string(g.port) + "\n";
+    out += "  scale_max_servers 0\n  scale_args \"\"\n}\n";
   }
   return out;
 }

@@ -68,8 +68,9 @@ TEST(scale_cfg_settings_and_a_game_of_its_own) {
   std::string error;
   CHECK_MSG(load_scale_cfg(file("scale_games \"bb cc\" // two\nscale_max_servers 5\n"
                                 "scale_max_cpu 50\nscale_max_memory 900\nscale_close_after 60\n"
-                                "scale_port_cc 3000\nscale_max_servers_bb 2\n"
-                                "scale_args_cc \"+set game cc --map=x\"\n"),
+                                "scope cc {\n  scale_port 3000\n"
+                                "  scale_args \"+set game cc --map=x\"\n}\n"
+                                "scope bb\nscale_max_servers 2\n"),
                            g, s, error),
             error);
   CHECK_MSG(served(s) == "bb:2000 cc:3000", served(s));
@@ -80,6 +81,22 @@ TEST(scale_cfg_settings_and_a_game_of_its_own) {
   const ScaleLimits d = scale_limits(ScaleSettings{}, m);
   CHECK(d.cpu == 3 && d.memory_mb == 3000);
   CHECK(scale_limits(ScaleSettings{}, {1, 1000, 500}).cpu == 0.75);
+}
+
+TEST(scale_cfg_a_kind_is_its_game_with_a_file_of_its_own) {
+  const ServerGame g = two_games();
+  ScaleSettings s;
+  std::string error;
+  const std::string text =
+      "scale_args \"+set rate 9\"\nscale_games \"aa aa_duel bb\"\n"
+      "scope aa_duel {\n scale_port 1001\n scale_max_servers 3\n}\n"
+      "scope bb { scale_args \"\" }\nscope bb_ffa { scale_port 7 }\n";
+  CHECK_MSG(load_scale_cfg(file(text), g, s, error), error);
+  CHECK_MSG(served(s) == "aa:1000 aa_duel:1001 bb:2000", served(s));
+  CHECK(s.all[2].own_args == "+set game aa --cfg=servers/duel" && s.all[2].title == "Alpha duel");
+  // Outside every scope: every game's, until its own scope says something else.
+  CHECK(s.all[0].args == "+set rate 9" && s.all[2].args == "+set rate 9" && s.all[1].args.empty());
+  CHECK(s.all[2].most == 3 && s.all[0].most == 0 && s.max_servers == 16);
 }
 
 TEST(scale_cfg_that_does_not_read_changes_nothing) {
@@ -94,8 +111,10 @@ TEST(scale_cfg_that_does_not_read_changes_nothing) {
     CHECK(s.max_servers == 9);
   };
   refused("\nscale_max_server 5\n", "line 2");
-  refused("scale_games cc\n", "scale_port_cc");
-  refused("scale_port_aa 2000\n", "give each game its own port");
+  refused("scale_games cc\n", "scope cc { scale_port");
+  refused("\nscope cc {\n scale_port 5\n}\n", "line 2: scope cc");
+  refused("scope aa {\n scale_max_cpu 5\n}\n", "line 2");
+  refused("scope aa { scale_port 2000 }\n", "give each game its own port");
   refused("scale_games \"a-b\"\n", "not a game's name");
   CHECK(!load_scale_cfg("/nowhere/scaling.cfg", g, s, error));
 }

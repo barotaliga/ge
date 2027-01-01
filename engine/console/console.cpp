@@ -19,6 +19,7 @@
 
 #include "console/cfg.hpp"
 #include "console/lex.hpp"
+#include "console/scope.hpp"
 #include "console/words.hpp"
 #include "core/output.hpp"
 #include "core/replace_file.hpp"
@@ -324,6 +325,45 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
   return out;
 }
 
+std::string Console::scopes_settled(std::string_view text, const Origin& where) {
+  if (!may_have_scopes(text)) return std::string(text);
+  for (const ScopePart& p : scope_parts(text)) {
+    if (!p.mark) continue;
+    for (const std::string& name : p.names) {
+      if (!cvars_.scope_named(name).empty()) continue;
+      Args at;
+      at.where = {where.file, where.line + p.line - 1, where.remote};
+      const Args* outer = std::exchange(current_, &at);
+      error("scope " + name + ": no game here has that name, so its lines are passed over",
+            "check the name", Problem::Severity::warning);
+      current_ = outer;
+    }
+  }
+  return with_scopes_settled(text, [&](const ScopePart& p) {
+    const std::string command(text.substr(p.from, p.to - p.from));
+    if (p.names.empty()) return command;
+    const std::vector<std::string> w = tokenize(command);
+    const std::string verb = w.empty() ? std::string() : lower(w[0]);
+    const bool set = verb == "set" || verb == "seta" || verb == "setinfo" || verb == "unset";
+    const size_t at = set ? 1 : 0;
+    const bool setting = w.size() > at + (verb == "unset" ? 0 : 1) && (set || !known_name(verb)) &&
+                         (cvars_.find(w[at]) != nullptr || cvars_.synonym(w[at]) != nullptr);
+    if (!setting || cvars_.scope().empty())  // no game's values are kept apart here
+      return std::ranges::any_of(p.names, [&](const std::string& n) { return cvars_.in_scope(n); })
+                 ? command
+                 : std::string();
+    std::string out;
+    for (const std::string& n : p.names) {
+      const std::string scope = cvars_.scope_named(n);
+      if (scope.empty()) continue;
+      if (!out.empty()) out += "; ";
+      if (set) out += verb + " ";
+      out += scope + ":" + rest_after(command, at);
+    }
+    return out;
+  });
+}
+
 void Console::append(std::string_view text, Source source, const Origin& where) {
   // UNDO: a line typed (or a host's `execute`) is a step; a file's, the command line's and the
   // server's are not.
@@ -331,8 +371,9 @@ void Console::append(std::string_view text, Source source, const Origin& where) 
   const bool step = source == Source::local && here;
   const bool typed = here || where.file == kCommandLine;
   if (step) ++last_step_;
-  const std::string kept =
-      where.file.empty() ? std::string(text) : without_gone_settings(text, where);
+  const std::string kept = where.file.empty() ? std::string(text)
+                           : typed            ? without_gone_settings(text, where)
+                                   : without_gone_settings(scopes_settled(text, where), where);
   for (Line& l : split_commands(kept)) {
     Origin o = where;
     if (!o.file.empty()) o.line = where.line + l.line - 1;
@@ -779,10 +820,12 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
     std::string mine;
     if (read_file(own, mine)) {
       trace_.read({.name = own, .path = file_path(own), .from = from});
-      queue_front(mine, source, Origin{own, 1}, current_depth_ + 1, own, true);
+      queue_front(scopes_settled(mine, Origin{own, 1}), source, Origin{own, 1}, current_depth_ + 1,
+                  own, true);
     }
   }
-  queue_front(without_gone_settings(text, Origin{file, 1}), source, Origin{file, 1},
+  const Origin first{file, 1};
+  queue_front(without_gone_settings(scopes_settled(text, first), first), source, first,
               current_depth_ + 1, file, true);
   return true;
 }

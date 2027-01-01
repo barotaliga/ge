@@ -79,8 +79,8 @@ TEST(scale_run_one_port_a_second_server_and_the_end) {
   fs::create_directories(home);
   const fs::path cfg = home / "scaling.cfg", state = home / "scaling-state.json",
                  typed = home / "typed.txt";
-  std::ofstream(cfg) << "scale_port_base " << kPort << "\nscale_max_servers 2\n"
-                     << "scale_args_base \"+set sv_maxclients 1\"\n";
+  std::ofstream(cfg) << "scale_max_servers 2\nscope base {\n  scale_port " << kPort
+                     << "\n  scale_args \"+set sv_maxclients 1\"\n}\n";
   std::ofstream(typed) << "";
   const std::string log = (home / "log.txt").string();
   long pid = 0;

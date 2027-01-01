@@ -36,6 +36,7 @@
 
 #include "console/clock_macros.hpp"
 #include "console/commands_file.hpp"
+#include "console/lex.hpp"
 #include "core/num.hpp"
 #include "loop/game_speed.hpp"
 #include "net/address.hpp"
@@ -164,6 +165,10 @@ void mount(console::Console& con, const ServerCfg& cfg) {
   add(cfg.base);
   con.set_search_path(std::move(search));
   con.cvars().set("sv_mod", joined(cfg.mods), console::Source::code);
+  std::vector<std::string> names = console::tokenize(cfg.scope_names);
+  names.push_back(cfg.base);
+  names.insert(names.end(), cfg.mods.begin(), cfg.mods.end());
+  con.cvars().set_scope_names(std::move(names));
 }
 
 // The layers read (config.hpp) with the command line kept in `cfg`. Reading sets what a restart
@@ -584,6 +589,7 @@ bool server_configure(console::Console& con, const std::vector<std::string>& arg
     c.keep.clear();
   cfg.root = c.root;
   cfg.keep = c.keep;
+  cfg.scope_names = game.scope_names;
   mount(con, cfg);
   // `map dm2` in a cfg or on the command line, before the game that has the word is there: the map
   // the server starts on. Gone after, so the game's own `map` takes its place.
