@@ -154,6 +154,32 @@ TEST(asked_from_a_script_and_then_the_next_command) {
   CHECK(fs::exists(g.at / "movies/night.mp4"));
 }
 
+TEST(a_row_of_requests_is_done_one_after_the_other) {
+  Game g;
+  g.film(kFilm);
+  fs::path folder;  // not known yet, as when a script runs before the game is loaded
+  mv::MovieHost h = g.host();
+  h.folder = [&] { return folder; };
+  g.remake(h);
+  g.type("movie_sheet night 2");
+  g.type("movie_trace night");
+  g.type("movie_has night figures");
+  g.type("movie_then echo gone");
+  g.deck->frame(0.1);
+  CHECK(g.said.empty());
+  folder = g.at;
+  for (int i = 0; i < 60; i++) g.deck->frame(0.1);
+  CHECK(fs::exists(g.at / "movies/stills/night-sheet.png"));
+  CHECK(fs::exists(g.at / "movies/traces/night.tsv"));
+  const size_t sheet = g.said.find("2 pictures: "), trace = g.said.find("Picture by picture: "),
+               has = g.said.find("figure guard: "), gone = g.said.find("gone");
+  CHECK(sheet < trace && trace < has && has < gone && gone != g.said.npos);
+  g.said.clear();
+  g.type("movie_has night walrus");
+  for (int i = 0; i < 4; i++) g.deck->frame(0.1);
+  CHECK(g.said == "Nothing here has walrus in its name.\n");
+}
+
 TEST(it_waits_for_the_next_map_and_keeps_the_last_picture) {
   Game g;
   g.film("page \"a\"\n  wait 0.5\npage \"b\" with dissolve 1\n  wait 2\n");
