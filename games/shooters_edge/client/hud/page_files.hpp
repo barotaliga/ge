@@ -54,5 +54,8 @@ struct PageFiles {
 // What any picture of `game` needs whatever is shown (its row's basics and every weapon a player
 // may hold), appended to `out` (demo_content.cpp).
 void game_basics(const GameAdapter& game, std::vector<std::string>& out);
+// The file of the model `name`, or its folder where a model brings that. A map listed among the
+// models (Quake II's first one is the level) is its file alone: its folder is every map.
+std::string page_model(const PageFiles* page, std::string_view name);
 
 }  // namespace shooters_edge::client

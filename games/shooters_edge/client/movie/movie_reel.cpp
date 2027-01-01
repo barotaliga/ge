@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <future>
 #include <system_error>
 #include <utility>
@@ -166,7 +167,19 @@ bool MovieReel::record(const std::string& name, const std::string& map, std::str
                             ("se-set-" + std::to_string(reinterpret_cast<uintptr_t>(this)) + "-" +
                              std::to_string(made_.size()) + ".ged"))
                                .string();
-  if (!record_set(game_.id, game_.basedir, game_.folder, map, file, error)) return false;
+  if (game_.record_set == nullptr) {
+    std::vector<uint8_t> store;
+    const auto bytes = find_file(*game_.files, set_file(map), store);
+    std::ofstream f(file, std::ios::binary);
+    f.write(reinterpret_cast<const char*>(bytes.data()),
+            static_cast<std::streamsize>(bytes.size()));
+    if (bytes.empty() || !f) {
+      error = "the level " + map + " did not come with the film";
+      return false;
+    }
+  } else if (!game_.record_set(game_.id, game_.basedir, game_.folder, map, file, error)) {
+    return false;
+  }
   made_.push_back(file);
   auto k = std::make_unique<Known>();
   k->name = name, k->path = file;

@@ -42,6 +42,7 @@
 #include "shooters_edge/client/movie/movie_set.hpp"
 #include "shooters_edge/client/movie/movie_studio.hpp"
 #include "shooters_edge/client/movie/movie_trace.hpp"
+#include "shooters_edge/client/movie/record_set.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/draw.hpp"
 
@@ -62,6 +63,9 @@ struct ReelGame {
   const GameAdapter* adapter = nullptr;
   const ge::classic::look::Picture* picture = nullptr;
   const view::ViewSettings* hand = nullptr;  // the player's own held weapon's settings
+  // How a level is set up empty (record_set.hpp). Null, as on a page that has no server: the
+  // levels came with the film, recorded already (`set_file`).
+  decltype(&client::record_set) record_set = nullptr;
 };
 
 // What the film's picture is drawn into.

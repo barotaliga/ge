@@ -1,25 +1,16 @@
 // A film's own scenes (movie_set.hpp).
 //
 // ge:summary MovieSet: a film's figures, shots and effects written into an empty level's frame
-// ge:keywords movie-set movie_set record_set read_cast stage_cast actors missile film-effects
+// ge:keywords movie-set movie_set read_cast stage_cast actors missile film-effects
 // ge:skill shooter replay render
 // ge:test tests/shooters_edge_movie_set_test.cpp
 #include "shooters_edge/client/movie/movie_set.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
-#include <filesystem>
-#include <system_error>
 
-#include "server/hosted.hpp"
-#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/figures/told_death.hpp"
-#include "shooters_edge/client/listen/host_dedicated.hpp"
-#include "shooters_edge/net/net_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -28,7 +19,6 @@ using ge::core::Vec3;
 
 namespace {
 
-constexpr int kSetPort = 27990;  // the first tried, away from the games' own
 constexpr double kDegrees = 180 / 3.14159265358979323846;
 constexpr int kQ2Look = 255;      // a Quake II player's model and weapon: "his own"
 constexpr double kReach = 2048;   // a shot aimed at nobody lands no further than this
@@ -137,52 +127,6 @@ Fired fired(const FilmCast& cast, const gm::Plan& plan, const gm::Happening& h, 
 }
 
 }  // namespace
-
-bool record_set(const std::string& game, const std::string& basedir, const std::string& folder,
-                const std::string& map, const std::string& file, std::string& error) {
-  const net::NetModule* module = net::net_module(game);
-  if (module == nullptr) module = net::home_net_module();
-  if (module == nullptr || module->server_game == nullptr) {
-    error = "this game has no server of its own to set a level up with";
-    return false;
-  }
-  char seconds[16];
-  std::snprintf(seconds, sizeof seconds, "%.2f", kSetS);
-  // A socket no one is told of, on this computer alone: a match with none has no recording.
-  const std::string here = "127.0.0.1";
-  const int port = free_port(kSetPort, here);
-  if (port == 0) {
-    error = "no port is free on this computer to set the level up on";
-    return false;
-  }
-  std::vector<std::string> args = {"--root=" + basedir, "--port=" + std::to_string(port),
-                                   "--map=" + map,      "--for=" + std::string(seconds),
-                                   "--record=" + file,  "--status=0"};
-  for (const auto& [name, value] : {std::pair<std::string, std::string>{"fs_basegame", game},
-                                    {"net_ip", here},
-                                    {"sv_master", ""},
-                                    {"sv_visibility", "lan"}})
-    args.insert(args.end(), {"+set", name, value});
-  if (const std::string keep = ge::classic::content::kept_root(basedir); !keep.empty())
-    args.push_back("--keep=" + keep);
-  if (!folder.empty()) args.insert(args.begin() + 1, "--mod=" + folder);
-  std::string said;
-  ge::server::HostedRun run;
-  const auto lines = [&](std::string_view line, bool bad) {
-    if (bad && said.empty()) said = line;
-  };
-  if (!run.open(args, module->server_game(), lines, error)) return false;
-  // Its clock is run ahead of the wall's: the level is ready in a moment.
-  auto now = std::chrono::steady_clock::now();
-  for (int i = 0; i < 4000 && run.step(now); i++) now += std::chrono::milliseconds(10);
-  const int code = run.close();
-  std::error_code ec;
-  if (code != 0 || std::filesystem::file_size(file, ec) == 0 || ec) {
-    error = said.empty() ? "the level " + map + " could not be set up" : said;
-    return false;
-  }
-  return true;
-}
 
 bool read_cast(const ClientModule* module, const GameAdapter& adapter, const SearchPath& files,
                ReadCast& out) {
