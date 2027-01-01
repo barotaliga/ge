@@ -70,6 +70,8 @@ struct DemoScan {
   // With `tracks` asked for: every player's track on the scan's own clock (the flights'), one
   // point a frame he is present (the movement readers', shooterbots/hops.hpp).
   std::array<std::vector<ge::shooterbots::TrackPoint>, 32> tracks;
+  // And the view the recording is seen from (the eye itself, not a body's origin).
+  std::vector<ge::shooterbots::TrackPoint> eyes;
 };
 
 // A slot's stat (demo.hpp's DemoStat) in the frame `d` stands at: every player's in a multiview
