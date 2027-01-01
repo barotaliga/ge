@@ -37,7 +37,7 @@ It lives in `bot/` at the top of the tree (GPL-2.0-or-later, `bot/LICENSE.md`), 
 | `bot/<id>/` | One game's bot module (`q1`, `q2`, `q3`, `rtcw`): its row of the seam (`squad_<id>`), its network client turned into a bot's world (the mirror), its arsenal, its move for the nav |
 | `bot/cli/` | The `sebot` program: `connect`, `train`, `status`, the console on stdin |
 | `bot/<id>/labs/` | A game's bots' labs: a server and `sebot` in one process on the simulated network, left out with the module |
-| `bot/train/` | The offline trainer (Python, run on its own, never in a game) |
+| `kits/shooterbots/train/` | The offline trainer (Python, run on its own, never in a game) |
 
 `SEBOT_GAMES` (a CMake list, by default every game the build has) picks the modules a `sebot` is
 built with. A server whose protocol has no module in the build is refused: `sebot connect`

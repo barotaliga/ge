@@ -24,8 +24,8 @@ Recommend `2` for a hub on the internet, and `1` only for one at home. It is the
 **Pictures need one more piece**, the page's player, which is built from the source (`make build:web`) and copied over. Without it the hub still lists servers,
 players, results and demos to download, but Watch and Play show nothing. Ask whether they want it before the rest is promised.
 
-**Live matches on a page with a certificate do not draw yet**: a browser refuses the TV's plain stream there. Demos play in the page, and a live match plays in the game
-(`se -tv <host>:27950`, which the card says). Do not promise more.
+**Live matches draw in the page too**, over the hub's own port: the web server before it passes the browser's WebSocket on (Caddy by itself, nginx with the two
+`Upgrade` lines below), and no port of the TV's is opened. In the game: `se -tv <host>:27950`, which the card says.
 
 ## Set it up
 
