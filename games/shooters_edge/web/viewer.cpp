@@ -53,7 +53,9 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/content/map_load.hpp"
+#include "shooters_edge/client/content/play_content.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_content.hpp"
 #include "shooters_edge/client/demos/demo_fx.hpp"
 #include "shooters_edge/client/demos/demo_heard.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
@@ -83,6 +85,7 @@
 #include "web/browser.hpp"
 #include "web/fetch_files.hpp"
 #include "web/file_list.hpp"
+#include "web/own_files.hpp"
 #include "web/page_audio.hpp"
 #include "web/viewer_args.hpp"
 
@@ -100,6 +103,18 @@ int fail(const std::string& line, const std::string& detail = "") {
   if (!detail.empty()) std::fprintf(stderr, "shooters_edge_viewer: %s\n", detail.c_str());
   ge::web::say(line);
   return 1;
+}
+
+// What a page draws from is walked here as the hub walks it, in the visitor's own copy of the game,
+// when the hub sends only free content (web/own_files.hpp).
+ge::web::OwnWalk own_walk(const std::string& id) {
+  return {.file_needs = cl::content_needs,
+          .map_files = [id](std::string_view map, const ge::vfs::SearchPath& own,
+                            std::vector<std::string>& names, std::string& error) {
+            cl::SearchPath files;
+            files.vfs = own;
+            return cl::watch_files(files, map, names, error, cl::adapter_of(id));
+          }};
 }
 
 // The packs fetched and mounted in order, a later one searched first (as the game's folder). A
@@ -186,6 +201,7 @@ int main(int argc, char** argv) {
 
   cl::SearchPath files;
   ge::web::FileStore kept;
+  kept.own_walk = own_walk(args.game);
   if (!mount_packs(args, files, kept, error))
     return fail("The game's files did not load. Try again in a moment.", error);
   if (!args.join.empty()) {

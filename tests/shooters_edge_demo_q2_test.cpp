@@ -17,6 +17,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/games/q1/client/qw_adapter.hpp"
@@ -271,6 +272,8 @@ TEST(an_extended_recording_reads_its_wider_fields) {
   CHECK(s.effects.size() == 1);
   CHECK(s.effects[0].kind == cl::DemoEffectKind::explosion && s.effects[0].at.x == -50000.0f &&
         s.effects[0].at.y == 1.0f);
+  // He watches from a seat of his own: the player he rides is the one a page marks.
+  CHECK_MSG(cl::followed_name(s) == "Ranger", cl::followed_name(s));
   CHECK(cl::next_frame(d, error) == cl::DemoRead::end);
 }
 

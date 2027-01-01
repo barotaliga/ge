@@ -132,12 +132,21 @@ constexpr std::string_view kFighters[] = {
 // What a match's map stands about without naming its file: a gun on its stand, a barrel, a chair, a
 // door that says only which kind it is, a wall that says only what it is made of. A recording lists
 // each one its server took up; a live match's page is made before a word of the server's is read.
+// The big gates of mp_assault and mp_base are heard by their maps' scripts, which no page reads.
 constexpr std::string_view kPlaced[] = {
-    "models/furniture/barrel/",   "models/furniture/chair/",
-    "models/mapobjects/weapons/", "sound/movers/",
-    "sound/player/gurp1.wav",     "sound/player/gurp2.wav",
-    "sound/world/brickfall.wav",  "sound/world/electro.wav",
-    "sound/world/glassbreak.wav", "sound/world/metalbreak.wav",
+    "models/furniture/barrel/",
+    "models/furniture/chair/",
+    "models/mapobjects/weapons/",
+    "sound/movers/",
+    "sound/player/gurp1.wav",
+    "sound/player/gurp2.wav",
+    "sound/scenaric/assault/big_gate1.wav",
+    "sound/scenaric/assault/big_gate2.wav",
+    "sound/scenaric/assault/big_gate3.wav",
+    "sound/world/brickfall.wav",
+    "sound/world/electro.wav",
+    "sound/world/glassbreak.wav",
+    "sound/world/metalbreak.wav",
     "sound/world/stonefall.wav",
 };
 

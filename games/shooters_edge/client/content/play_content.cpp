@@ -104,6 +104,8 @@ bool watch_files(const SearchPath& files, std::string_view map, std::vector<std:
   std::vector<std::string> found{path};
   game_basics(game, found);
   players(game, found);
+  if (game.page_files != nullptr)
+    found.insert(found.end(), game.page_files->match.begin(), game.page_files->match.end());
   for (const ge::bsp::Entity& e : level.entities) {
     for (const char* key : {"model", "model2"})
       if (const std::string m = e.get(key); !m.empty() && m[0] != '*') found.push_back(m);

@@ -1,4 +1,4 @@
-# Demo metadata, version 1.1
+# Demo metadata, version 1.2
 
 **Status:** in use. **Date:** 2026-12-30. **Schema:** [`demo-metadata.schema.json`](demo-metadata.schema.json).
 
@@ -22,7 +22,7 @@ duel_foo_vs_bar_dm6.mvd.json
 ```json
 {
   "format": "demo-metadata",
-  "version": "1.1",
+  "version": "1.2",
   "filename": "duel_foo_vs_bar_dm6.mvd",
   "game": "quakeworld",
   "start": "2026-12-29T19:59:40Z",
@@ -115,7 +115,7 @@ A writer that has a value from two sources SHOULD take the recorded one.
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `format` | string | `"demo-metadata"`. REQUIRED in a file of its own; left out in an index |
-| `version` | string | this document's version, `"1.1"`. REQUIRED in a file of its own; left out in an index |
+| `version` | string | this document's version, `"1.2"`. REQUIRED in a file of its own; left out in an index |
 | `generator` | object | the writer: `name`, `version` |
 | `generated` | date | when the metadata was made |
 | `filename` | string | REQUIRED. The demo's file. In a file of its own: the name alone. In an index: the path from the index's folder, with `/` between folders on every system (§ 9). Inside the demo itself: left out (§ 10) |
@@ -192,6 +192,7 @@ A stretch in `present`:
 | `to_ms` | integer | REQUIRED. When it ended. The demo's `duration_ms`: they were there when the recording ended |
 | `as` | string | REQUIRED. `player` or `spectator` |
 | `team` | string | the team's name in plain letters, in a team game |
+| `ping_ms` | integer | the last ping the server told for them in this stretch. A spectator's stands only here; a player's MAY be left out, since a match's row has one (§ 7.2). Taken out when a demo is cut before the stretch's end |
 
 A player who changes team or starts to watch ends one stretch and begins the next.
 
@@ -398,7 +399,7 @@ An index is one file for a folder and all below it. Its name SHOULD be `demos.js
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `format` | string | REQUIRED. `"demo-metadata-index"` |
-| `version` | string | REQUIRED. `"1.1"` |
+| `version` | string | REQUIRED. `"1.2"` |
 | `generator`, `generated` | | as § 5 |
 | `detail` | string | `full`, or `summary`: the `stats` were left out to keep the file small. Missing: `full` |
 | `url` | string | where the folder can be fetched: a demo's address is this, `/` and its `filename`, unless it has a `url` |
@@ -576,6 +577,7 @@ with the source `recorded`.
   1.4. The first grows when something changes its meaning: a reader MUST refuse one it does not know.
 - 1.1 added a player's `class`, a match's `round` and `objectives`, and a level's `objectives`,
   `objectives_total`, `treasure` and `treasure_total`. Nothing of 1.0 changed.
+- 1.2 added `ping_ms` to a stretch in `present`. Nothing of 1.1 changed.
 - A reader MUST pass over members it does not know, and MUST NOT fail on a word it does not know
   where a table here says that others may come (`game`, `mode`, `type`, weapons, items).
 - Anyone MAY add members of their own anywhere. Their names begin with `x_` and the owner's name:

@@ -81,6 +81,13 @@ constexpr std::string_view kFigures[] = {"players/"};
 constexpr std::string_view kHeard[] = {"sound/ctf/", "sound/items/", "sound/misc/", "sound/player/",
                                        "sound/weapons/"};
 
+// Its campaign's monsters and their voices, half of what it holds, are in no match.
+constexpr std::string_view kMatch[] = {
+    "models/items/", "models/weapons/", "models/objects/", "sprites/",
+    "pics/",         "sound/items/",    "sound/weapons/",  "sound/misc/",
+    "sound/player/", "sound/doors/",    "sound/plats/",    "sound/switches/",
+};
+
 void recorded(const DemoState& s, std::vector<std::string>& out) {
   for (const std::string& img : s.images)
     if (!img.empty()) out.push_back("pics/" + img + ".pcx");
@@ -97,6 +104,7 @@ const PageFiles kQ2PageFiles{.basics = kBasics,
                              .model_folders = true,
                              .recorded = recorded,
                              .figures = kFigures,
-                             .heard = kHeard};
+                             .heard = kHeard,
+                             .match = kMatch};
 
 }  // namespace shooters_edge::client

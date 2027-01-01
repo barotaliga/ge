@@ -46,6 +46,21 @@ TEST(the_last_match_played_to_its_end_is_shown) {
   CHECK(f.players[2].name == "w" && f.players[2].spectator);
 }
 
+TEST(a_watchers_ping_is_the_one_of_the_match_shown) {
+  // The last stretch he watched that reaches into the match; one after it says nothing of it.
+  const md::Demo d = demo(R"("players":[{"id":1,"name":"a"},
+      {"id":2,"name":"w","present":[{"from_ms":0,"to_ms":200,"as":"spectator","ping_ms":90},
+        {"from_ms":300,"to_ms":500,"as":"spectator","ping_ms":38},
+        {"from_ms":600,"to_ms":700,"as":"spectator","ping_ms":12}]},
+      {"id":3,"name":"x","present":[{"from_ms":0,"to_ms":700,"as":"spectator"}]}],
+    "matches":[{"map":"dm6","start_ms":100,"end_ms":600,"players":[{"player":1,"ping_ms":25}]}]})");
+  const ge::replay::RecordingFacts f = md::facts_of(d);
+  CHECK(f.players.size() == 3);
+  if (f.players.size() != 3) return;
+  CHECK(f.players[0].ping == 25 && f.players[1].ping == 38);
+  CHECK(f.players[2].ping == ge::replay::kNoFigure);
+}
+
 TEST(a_demo_that_says_nothing_gives_nothing) {
   const ge::replay::RecordingFacts f = md::facts_of(demo(R"("maps":["dm1"]})"));
   CHECK(f.map == "dm1" && f.start_s == 0 && f.duration_ms == -1 && f.players.empty());

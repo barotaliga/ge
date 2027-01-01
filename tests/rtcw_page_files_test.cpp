@@ -76,8 +76,9 @@ TEST(a_live_match_has_both_sides_and_the_matchs_gear_before_anyone_is_in_it) {
 TEST(a_live_match_brings_what_a_map_places_without_naming_its_file) {
   const auto live = cl::kRtcwPageFiles.figures;
   const std::vector<std::string> recorded = named({"multi"});
-  for (const char* n : {"models/mapobjects/weapons/", "models/furniture/barrel/",
-                        "models/furniture/chair/", "sound/movers/", "sound/world/glassbreak.wav"}) {
+  for (const char* n :
+       {"models/mapobjects/weapons/", "models/furniture/barrel/", "models/furniture/chair/",
+        "sound/movers/", "sound/world/glassbreak.wav", "sound/scenaric/assault/big_gate2.wav"}) {
     CHECK_MSG(std::ranges::find(live, n) != live.end(), n);
     CHECK_MSG(!holds(recorded, n), n);
   }

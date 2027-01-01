@@ -304,4 +304,45 @@ TEST(the_player_watched_in_a_demo_is_recorded_and_played) {
   g.frame();
   g.play_out();
   CHECK_MSG(std::abs(g.x - 340) < 0.5, std::to_string(g.x));
+  // From where he stands: only near its start, and on its map.
+  g.x = 200;
+  g.con.execute("controls_play_here fifi fast");
+  g.frame();
+  CHECK(!g.deck.playing());
+  g.x = 310;
+  g.con.execute("controls_play_here fifi fast");
+  g.frame();
+  CHECK(g.deck.playing());
+  g.play_out();
+  CHECK(g.x > 340);
+  g.x = 310;
+  g.map = "dm6";
+  g.con.execute("controls_play_here fifi fast");
+  g.frame();
+  CHECK(!g.deck.playing());
+}
+
+TEST(a_followed_way_that_is_blocked_is_given_up) {
+  Game g(folder());
+  std::filesystem::create_directories(g.dir / "controls");
+  std::ofstream way(g.dir / "controls" / "way.controls");
+  way << "ge-controls 1\nmap: dm3\nplay: follow\nstart 300 0 0 look 0 0 move 300 0 0\n";
+  for (int i = 1; i <= 8; i++)
+    way << "wait 250\nplayer " << 300 + i * 75 << " 0 0 look 0 0 move 300 0 0\n";
+  way << "end\n";
+  way.close();
+  const auto report = g.dir / "way.json";
+  g.con.execute("controls_play way fast report=" + report.string());
+  g.frame();
+  g.play_out();
+  std::ostringstream out;
+  out << std::ifstream(report).rdbuf();
+  CHECK_MSG(out.str().find("\"how\": \"given up\"") != std::string::npos, out.str());
+  CHECK(out.str().find("\"followed\": true, \"lost\": true") != std::string::npos);
+  g.con.execute("controls_play way fast exact report=" + report.string());
+  g.frame();
+  g.play_out();
+  std::ostringstream again;
+  again << std::ifstream(report).rdbuf();
+  CHECK_MSG(again.str().find("\"how\": \"played\"") != std::string::npos, again.str());
 }

@@ -125,6 +125,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     discard;
     return FragmentOut();
   }
+  screen_mirrors = body.deep.w < 0.5;
   let t = frame.time.x;
   let sl = surface_slope(in.xz, t, px, py);
   let lost = sl.z;
@@ -172,6 +173,18 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let r = normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z));
     seen = vec4f(glance_room(in.rel, r, dot(n, v), walls), 1.0);
     sun_seen = 0.0;
+  }
+  // NOTHING OFF THE SCREEN (render/water.hpp's WaterQuality::screen off): where no planar mirror
+  // answers, the room's cube, which holds the level alone, stands in for the march and the glance;
+  // where it shows nothing, the sky by the open share over the room's walls.
+  if (!screen_mirrors && (seen.a < 1.0 || body.view.x < -0.5)) {
+    let r0 = reflect(in.rel / dist, n);
+    let r = normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z));
+    let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
+    let walls = white_luminance() * room_at(in.xz, body.emission.w) * kRoomAlbedo;
+    let far = mix(walls, clouded_sky(r), select(body.rough.w, 0.0, body.view.x < -0.5));
+    let own = select(seen.a, 0.0, body.view.x < -0.5);
+    seen = vec4f(mix(mix(far, cube.rgb, cube.a), seen.rgb, own), 1.0);
   }
   // A body under a roof (a cave's pool) sees the sky through `open` of its dome (rough.w) and the
   // room's own light, a share of a white face's (emission.w), over the rest; the day lights the

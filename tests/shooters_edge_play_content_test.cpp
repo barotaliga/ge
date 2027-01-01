@@ -13,6 +13,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/content/play_content.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 
@@ -77,6 +78,18 @@ TEST(a_map_the_files_lack_is_refused) {
   CHECK(!cl::play_files(files, "nowhere", shooters_edge::net::listen_options(), names, error));
   CHECK_MSG(error.find("nowhere") != std::string::npos, error);
   CHECK(names.empty());
+}
+
+// A hub that sends only free content names nothing of a map it lacks: the page finds the map in the
+// visitor's own copy, and what lies on its floors with it, no server there to say.
+TEST(a_map_watched_brings_its_items) {
+  const cl::SearchPath files = halls();
+  std::vector<std::string> names;
+  std::string error;
+  CHECK_MSG(cl::watch_files(files, "halls", names, error, cl::adapter_of("q1")), error);
+  CHECK(has(names, "maps/halls.bsp") && has(names, "gfx/palette.lmp"));
+  CHECK(has(names, "progs/") && has(names, "sound/") && has(names, "gfx/"));
+  CHECK(has(names, "maps/b_bh25.bsp"));  // a health box, kept as a map
 }
 
 TEST(the_item_boxes_kept_as_maps_are_not_played) {

@@ -47,7 +47,7 @@ void set_string(Demo& d, int index, std::string text) {
   } else if (index >= cs.skins - 512 && index < cs.skins - 512 + int(kDemoLightStyles)) {
     s.light_styles[static_cast<size_t>(index - (cs.skins - 512))] =
         std::move(text);  // the first 64 of 256
-  } else if (index >= cs.images && index < cs.images + (cs.sounds - cs.models)) {
+  } else if (index >= cs.images && index < cs.skins - 512) {
     put(s.images, index - cs.images, std::move(text));
   } else if (index == cs.max_clients - 1) {  // the air acceleration, just before the slots
     s.air_accelerate = static_cast<float>(std::atof(text.c_str()));
@@ -439,6 +439,9 @@ bool frame(Demo& d, DemoMsg& m, std::string& error) {
   }
   std::fill(std::begin(s.stats), std::end(s.stats), 0);
   std::copy(v.stats, v.stats + s.q2_stats.size(), s.q2_stats.begin());  // the bar reads 32
+  // A watcher's bar names the player he rides by the place of the name in the server's texts.
+  const int named = v.stats[kSeqChase] - layout_of(s.protocol).skins;
+  s.chased = named >= 0 && named < 32 ? named : -1;
   if ((v.stats[kSeqFlashes] & 1) != 0) s.hurts++;
   s.stats[kStatHealth] = v.stats[kSeqHealth];
   s.stats[kStatAmmo] = v.stats[kSeqAmmo];

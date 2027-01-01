@@ -69,11 +69,18 @@ std::string seal_keys(std::span<const std::pair<LockId, net::Key>> keys, const n
 bool open_keys(std::string_view sealed, const net::Key& visit, std::string_view number,
                KeyRing& ring);
 
-// The URLs: a visit opened (the page's public half in the header `kVisitHeader`), and on it the
-// keys of `of`: one id, or a list's name (`<sha>.files`, `<sha>.finer`: every file in it, and the
-// pack's own).
+// The URLs: a visit opened (the page's public half in the header `kVisitHeader`,
+// its ticket in `kTicketHeader`), and on it the
+// keys of `of`: one pack's id, or a list's name (`<sha>.files`, `<sha>.finer`: every file in it,
+// and the pack's own).
 inline constexpr std::string_view kUnlockPath = "/unlock/";
 inline constexpr std::string_view kVisitHeader = "x-ge-visit";
+inline constexpr std::string_view kTicketHeader = "x-ge-ticket";
+// What a page that draws says of the pack it draws from (its hash, or nothing it knows), in the
+// text the viewer starts on.
+inline constexpr std::string_view kDrawsFrom = ",geFrom:\"";
+// A refusal's body (429) that is a wait of the page's, then the seconds.
+inline constexpr std::string_view kWaitWord = "wait ";
 std::string visit_url();
 std::string keys_url(std::string_view number, std::string_view of);
 

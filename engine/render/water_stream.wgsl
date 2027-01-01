@@ -14,7 +14,7 @@
 struct StreamBody {
   c: vec4f,
   kd: vec4f,
-  deep: vec4f,
+  deep: vec4f,  // w: 1, it mirrors nothing off the screen (WaterQuality::screen)
   emission: vec4f,
 }
 
@@ -96,6 +96,7 @@ const kCycle = 1.6;  // s: the flow map's cycle
 fn fs_main(in: VertexOut) -> FragmentOut {
   let foot = max(length(dpdx(in.xz)), length(dpdy(in.xz)));
   let body = bodies[in.tag / 2u];
+  screen_mirrors = body.deep.w < 0.5;
   let o = Optics(body.c.rgb, body.kd.rgb, body.deep.rgb, body.emission.rgb);
   let t = frame.time.x;
   let dist = length(in.rel);

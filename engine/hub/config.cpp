@@ -167,6 +167,8 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
          "Seconds between reads of each relay's list of recordings.");
   integer(con, "hub_lock", &o.lock, 0, 1,
           "1: the game's files are sent locked, and only this hub's own pages get the keys.");
+  integer(con, "hub_lock_maps", &o.lock_maps, 0, 100000,
+          "How many maps' keys one visitor is given in an hour. 0: no limit.");
   integer(con, "hub_download", &o.download, 0, 2,
           "What the hub sends of a game. 0: nothing, visitors use their own copy; 1: everything "
           "it has; 2: only what is in hub_free, the rest from the visitor's own copy.");

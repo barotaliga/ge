@@ -56,6 +56,25 @@ constexpr std::string_view kBasics[] = {
 constexpr std::string_view kHeard[] = {"sound/items/", "sound/misc/", "sound/player/",
                                        "sound/weapons/"};
 
+// The whole game's models and sounds are smaller than one of its maps' packs. Health, ammunition
+// and the exploding boxes are kept as maps.
+constexpr std::string_view kMatch[] = {"progs/",
+                                       "sound/",
+                                       "gfx/",
+                                       "maps/b_bh10.bsp",
+                                       "maps/b_bh25.bsp",
+                                       "maps/b_bh100.bsp",
+                                       "maps/b_shell0.bsp",
+                                       "maps/b_shell1.bsp",
+                                       "maps/b_nail0.bsp",
+                                       "maps/b_nail1.bsp",
+                                       "maps/b_rock0.bsp",
+                                       "maps/b_rock1.bsp",
+                                       "maps/b_batt0.bsp",
+                                       "maps/b_batt1.bsp",
+                                       "maps/b_explob.bsp",
+                                       "maps/b_exbox2.bsp"};
+
 // The map's coloured light, where a pack has one.
 void recorded(const DemoState& s, std::vector<std::string>& out) {
   if (!s.map.empty()) out.push_back("maps/" + s.map + ".lit");
@@ -63,6 +82,7 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kQwPageFiles{.basics = kBasics, .recorded = recorded, .heard = kHeard};
+const PageFiles kQwPageFiles{
+    .basics = kBasics, .recorded = recorded, .heard = kHeard, .match = kMatch};
 
 }  // namespace shooters_edge::client
