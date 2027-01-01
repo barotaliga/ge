@@ -109,7 +109,9 @@ secli host new ktx-4on4 --name="Ann's league" --map=dm3 --rcon              # wr
 It writes a file of its own (`servers/ktx_4on4.cfg`; `--as=friday` another name, `--as=server` the `server.cfg` itself) and never over one
 that is there. What you leave out stays at the template's value; any other setting goes behind it as `name=value` (`sv_antilag=1`).
 `--rcon` and `--private` make up the passwords in the file, so none passes through you. A mod that is missing is said, with where it is free
-to get: fetch it only when the user says so. To change one value later: `player-config.md` § A server's config.
+to get: fetch it only when the user says so. To change a value in the file later:
+`secli config set timelimit 15 --path=<the file> --side=server --dry-run`, which shows the old value and the new one, then the same line without
+`--dry-run` (`player-config.md` § Any config file, by its path).
 
 For an evening with friends start from these. They are starting points: the words of the user win.
 
