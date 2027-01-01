@@ -7,6 +7,7 @@
 #include "console/cfg_edit.hpp"
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 #include "console/lex.hpp"
@@ -101,6 +102,72 @@ Sets sets(const Console& c, const Wanted& w, std::string_view command, std::stri
   return scoped ? Sets::game : Sets::common;
 }
 
+// `text` with `command` in place of the last of `found`, the others taken out; below the byte
+// `below` (the end of a line that says it with others), or at the end, when there is no place.
+std::string put(std::string_view text, std::vector<Span> found, size_t below,
+                const std::optional<std::string>& command) {
+  std::string out(text);
+  const bool in_place = command && !found.empty() && found.back().from >= below;
+  if (in_place) {
+    out.replace(found.back().from, found.back().to - found.back().from, *command);
+    found.pop_back();
+  } else if (command) {
+    const size_t at = below != 0 ? below : out.size();
+    const bool open = at > 0 && out[at - 1] != '\n';  // the last line has no line break
+    out.insert(at, (open ? "\n" : "") + *command + "\n");
+  }
+  // From the last back, so the places before stay right.
+  for (size_t k = found.size(); k-- > 0;) {
+    const Span& s = found[k];
+    if (s.alone) {
+      out.erase(s.line, s.line_end - s.line);
+      continue;
+    }
+    size_t to = s.to;  // with the ';' and blanks after it, or the ones before the last command
+    while (to < out.size() && blank(out[to])) ++to;
+    size_t from = s.from;
+    if (to < out.size() && out[to] == ';') {
+      ++to;
+      while (to < out.size() && blank(out[to])) ++to;
+    } else {
+      to = s.to;
+      while (from > s.line && (blank(out[from - 1]) || out[from - 1] == ';')) --from;
+    }
+    out.erase(from, to - from);
+  }
+  return out;
+}
+
+// The one command of `text` `says` recognises, written as `command`. `all`: the command that
+// clears every one of its kind, which the new line must stand below.
+template <class Says>
+std::string with_command(std::string_view text, std::string_view all, Says says,
+                         const std::optional<std::string>& command) {
+  std::vector<Span> found;
+  size_t below = 0;
+  for (const Span& s : commands_of(text)) {
+    const std::vector<std::string> words = tokenize(text.substr(s.from, s.to - s.from));
+    if (words.empty()) continue;
+    if (lower(words[0]) == all) below = s.line_end;
+    if (says(words)) found.push_back(s);
+  }
+  return put(text, std::move(found), below, command);
+}
+
+// Whether `words` binds or unbinds `key` in `mode`.
+bool binds_key(const std::vector<std::string>& words, BindMode mode, const std::string& key) {
+  const std::string verb = lower(words[0]);
+  if (verb != "bind" && verb != "unbind") return false;
+  size_t at = 1;
+  BindMode in = BindMode::game;
+  if (words.size() > 2 && words[1].size() > 1 && words[1][0] == '-' &&
+      parse_mode(lower(std::string_view(words[1]).substr(1)), in))
+    at = 2;
+  std::string named;
+  return words.size() > at && (verb == "unbind" || words.size() > at + 1) && in == mode &&
+         normalize_key(words[at], named) && named == key;
+}
+
 }  // namespace
 
 bool cfg_sets(const Console& c, std::string_view text, std::string_view name) {
@@ -133,36 +200,50 @@ std::string cfg_with(const Console& c, std::string_view text, std::string_view n
     for (const char ch : *value) command.append(ch == '$' ? 2 : 1, ch);
     command += "\"";
   }
-  std::string out(text);
-  const bool in_place = value && !found.empty() && found.back().from >= below;
-  if (in_place) {
-    out.replace(found.back().from, found.back().to - found.back().from, command);
-    found.pop_back();
-  } else if (value) {
-    const size_t at = below != 0 ? below : out.size();
-    const bool open = at > 0 && out[at - 1] != '\n';  // the last line has no line break
-    out.insert(at, (open ? "\n" : "") + command + "\n");
+  return put(text, std::move(found), below, value ? std::optional(command) : std::nullopt);
+}
+
+bool cfg_binds(std::string_view text, BindMode mode, const std::string& key) {
+  for (const Span& s : commands_of(text))
+    if (const auto words = tokenize(text.substr(s.from, s.to - s.from));
+        !words.empty() && binds_key(words, mode, key))
+      return true;
+  return false;
+}
+
+std::string cfg_with_bind(std::string_view text, BindMode mode, const std::string& key,
+                          const std::optional<std::string>& command) {
+  std::optional<std::string> line;
+  if (command) {
+    const std::string where =
+        (mode == BindMode::game ? std::string() : "-" + std::string(mode_name(mode)) + " ") + key;
+    line = command->empty() ? "unbind " + where : "bind " + where + " \"" + *command + "\"";
   }
-  // From the last back, so the places before stay right.
-  for (size_t k = found.size(); k-- > 0;) {
-    const Span& s = found[k];
-    if (s.alone) {
-      out.erase(s.line, s.line_end - s.line);
-      continue;
-    }
-    size_t to = s.to;  // with the ';' and blanks after it, or the ones before the last command
-    while (to < out.size() && blank(out[to])) ++to;
-    size_t from = s.from;
-    if (to < out.size() && out[to] == ';') {
-      ++to;
-      while (to < out.size() && blank(out[to])) ++to;
-    } else {
-      to = s.to;
-      while (from > s.line && (blank(out[from - 1]) || out[from - 1] == ';')) --from;
-    }
-    out.erase(from, to - from);
-  }
-  return out;
+  return with_command(
+      text, "unbindall", [&](const std::vector<std::string>& w) { return binds_key(w, mode, key); },
+      line);
+}
+
+bool cfg_makes_alias(std::string_view text, std::string_view name) {
+  const std::string n = lower(name);
+  for (const Span& s : commands_of(text))
+    if (const auto w = tokenize(text.substr(s.from, s.to - s.from));
+        w.size() > 1 && lower(w[0]) == "alias" && lower(w[1]) == n)
+      return true;
+  return false;
+}
+
+std::string cfg_with_alias(std::string_view text, std::string_view name,
+                           const std::optional<std::string>& body) {
+  const std::string n = lower(name);
+  std::optional<std::string> line;
+  if (body) line = "alias " + n + " \"" + *body + "\"";
+  return with_command(
+      text, "unaliasall",
+      [&](const std::vector<std::string>& w) {
+        return w.size() > 1 && lower(w[0]) == "alias" && lower(w[1]) == n;
+      },
+      line);
 }
 
 }  // namespace ge::console
