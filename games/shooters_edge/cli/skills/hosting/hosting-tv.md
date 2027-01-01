@@ -60,6 +60,7 @@ sefwd --port=27810 --server=203.0.113.7:27910                 # everyone to this
 
 A QuakeWorld player goes through it with `setinfo prx <forwarder>:30000` and then `connect <server>`; through the second form by connecting to the forwarder
 itself. `secli route <server>` says which way is quickest from where one sits. It helps only when its machine has the better line to both: measure before you promise.
+Prove the second form with `secli server info <forwarder>:27810`, which the server answers through it; the first with a game that joins.
 
 Play from a web page: `--websocket=4434` (TCP) and `--webtransport=4433` (UDP), for a hub (`hosting-hub.md`).
 
@@ -72,4 +73,4 @@ seproxy far --port=27701 --allow=203.0.113.7:27500              # on a machine n
 seproxy near --port=27700 --far=<that machine>:27701 --server=203.0.113.7:27500    # on the player's
 ```
 
-The player joins `127.0.0.1:27700`. It uses several times the traffic and mends loss, not distance: with no loss it does nothing, so look at the player's loss first.
+The player joins `127.0.0.1:27700`. Now and then a join through the pair sticks before the map is there: leave and join again, and if it still sticks, join the server directly. It uses several times the traffic and mends loss, not distance: with no loss it does nothing, so look at the player's loss first.

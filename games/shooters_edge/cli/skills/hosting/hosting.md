@@ -105,18 +105,23 @@ Start from these. They are starting points: the words of the user win.
 | Teams of four | `sv_maxclients 8`, `teamplay 2`, `deathmatch 1`, `timelimit 20`, `sv_lobby 1`, maps `dm2 dm3` | `sv_maxclients 8`, `dmflags 64` (one skin, one team), `timelimit 20`, `sv_lobby 1`, `q2dm8` | `sv_maxclients 8`, `g_gametype 3`, `timelimit 20`, `g_dowarmup 1`, `q3dm7` |
 | Capture the flag | the mod, § Mods | the mod `ctf` | `g_gametype 4`, `capturelimit 8`, `q3ctf1` |
 
-Wolfenstein: `g_gametype 5` objective, `6` stopwatch, `7` checkpoint; `sv_maxclients 16`; `mp_beach` is the map everyone
-knows, and `sv_pure 0` unless its folder has the 1.41 update's `mp_bin.pk3`. Set a `timelimit` everywhere: with none and no `fraglimit`, a match never ends and the map never changes.
+Wolfenstein: `g_gametype 5` objective, `6` stopwatch, `7` checkpoint; `sv_maxclients 16`; `g_usertimelimit 20` (each map brings its own
+`timelimit`, which wins over yours); `sv_maprotation "mp_beach mp_base mp_assault mp_village mp_depot mp_destruction mp_castle mp_sub"`; `mp_beach` is the
+one everyone knows. `sv_pure 0` unless its folder has the 1.41 update's `mp_bin.pk3`.
+
+In the others set a `timelimit`: with none and no `fraglimit`, a match never ends and the map never changes. `sv_maprotation` is the maps after the first, in
+turn; the first is `--map=` at the start.
 
 - `sv_lobby 1` opens every map in warmup: each player types `ready`, a countdown, then the match. Until then the server shows a
   `timelimit` of 0. Tell the user, or their friends stand there waiting.
 - Room to watch: `sv_maxspectators 8`. A TV needs a seat there as well. In Quake II a watcher counts as a player in the server's list.
 - Only for a competition, in Quake and Quake II: `sv_ruleset competition` (Quake also `smackdown`, Quake II also `duel`). It shuts out everyone
   who has not picked the same rules in their own game (`ruleset duel` in its console), so never for an evening with friends.
-- Every match recorded: `sv_autorecord 1`, into `demos/` in the game's folder. Cap it: `sv_demo_maxdirsize` (kilobytes)
+- Every match recorded: `sv_autorecord 1`, into `demos/` in the game's folder. With `sv_lobby 1` each match is a file of its own; without it one file runs on over
+  every map until the server stops. Cap it: `sv_demo_maxdirsize` (kilobytes)
   with `sv_demo_clearold`.
 - A name the server does not know is taken in silence: `secli server check` is what finds it. Search, never guess. `secli settings search <words> --side=server --fs_basegame=q1`, and
-  why one has its value: `secli settings trace <name> --side=server`. The topic on players' configs has the rest.
+  why one has its value: `secli settings trace <name> --side=server`. `player-config.md` § A server's config has the rest.
 
 ## 4. Start it
 
@@ -129,7 +134,7 @@ secli server info 127.0.0.1:27500 --fs_basegame=q1               # it answers, w
 If it stopped as it started, its last lines are in the answer and say why. It runs on when the terminal closes,
 not after a reboot: for that, `hosting-machine.md` § After a reboot, now or when they say it should stay.
 
-While it runs: `secli host send 27500 "map dm6"` types a line on its console (no password: it is this machine's own), `secli logs dedicated-27500` reads it,
+While it runs: `secli host send 27500 "map dm6"` types a line on its console (no password: it is this machine's own; what it thought of the line is in the log), `secli logs dedicated-27500` reads it,
 `secli host stop 27500` ends it. A changed `server.cfg` is read at the next start, so stop it and start it; a single
 setting can be sent at once with `host send` and written with `server set` as well.
 
@@ -160,7 +165,8 @@ Quake II: `master.quakeservers.net:27900 --game=q2`. Quake III: `master.quake3ar
 
 It is done when someone OUTSIDE has joined, not when it answers here. In this order:
 
-1. `secli server info 127.0.0.1:<port>`: it runs.
+1. `secli server info 127.0.0.1:<port>`: it runs. Whether the password holds is not seen from here: Quake III and Wolfenstein ask none of a player on the
+   machine itself.
 2. The same with this machine's network address, from another machine at home if there is one: the machine's own firewall lets it in.
 3. From outside: a friend, or the user's own laptop on their phone's connection, runs
    `secli server info <public address>:<port>` or joins. From inside the same house the public address often does
@@ -201,12 +207,12 @@ The game's own packs are never sent: those are what each player has to own.
 ## Bots
 
 ```sh
-secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3
-secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3 --password-file=<file>     # a server with a password
+nohup secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3 --skills=average > bots.log 2>&1 &
 ```
 
 They are players like others: each takes one of `sv_maxclients`, so leave room for the people. They learn a new map first (seconds to a minute), and
-leave when the command is stopped or after `--seconds=`. The file's first line is the `sv_password`; `chmod 600` it too.
+play until the command is stopped (`kill` it), `--seconds=` have passed or the server ends. `--skills=` is `novice`, `average` or `expert`; the default is a mix that beats most
+friends. In team play `--team=<name>` is their side. A server with a password: `--password-file=<file>`, whose first line is the `sv_password`; `chmod 600` it too.
 
 Quake III has its own as well, and for it they are the better ones: `bot_minplayers 4` in `server.cfg` keeps that many in the match, people counted
 (in team play it is per team). They rest while nobody is on, so an empty server shows none: `sv_bots_rest 0` keeps them playing.

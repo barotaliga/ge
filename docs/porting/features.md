@@ -187,6 +187,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 
 - The player's agent's skills (`secli install-skills`, M210): written from the program's own tables. To
   see it: `secli install-skills --path=<an empty folder>`.
+- The hosting guide for a player's agent (`games/shooters_edge/cli/skills/hosting/`, M216): a new game's words, port,
+  play table and TV line go in. To see it: an agent with only the skill, asked to host the game.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the

@@ -21,30 +21,36 @@ copy of the game, which they may not hand out. By default everything is sent, lo
 
 Recommend `2` for a hub on the internet, and `1` only for one at home. It is the user's decision: say what it means, and set what they choose.
 
+**Pictures need one more piece**, the page's player, which is built from the source (`make build:web`) and copied over. Without it the hub still lists servers,
+players, results and demos to download, but Watch and Play show nothing. Ask whether they want it before the rest is promised.
+
+**Live matches on a page with a certificate do not draw yet**: a browser refuses the TV's plain stream there. Demos play in the page, and a live match plays in the game
+(`se -tv <host>:27950`, which the card says). Do not promise more.
+
 ## Set it up
 
 A folder of its own, and its settings in `hub.cfg` there:
 
 ```
 // hub.cfg: this community's hub
-hub_ip "127.0.0.1"                 // only the web server on this machine reaches it
-hub_http 28080
+hub_http 28080                     // the web server in front asks here; closed to the outside
 hub_games "q1"                     // q1 q2 q3 rtcw; "" all
-hub_servers "127.0.0.1:27500"      // yours, asked directly; a range: 127.0.0.1:27500-27505
+hub_servers "203.0.113.7:27500"    // yours, by the address players use; a range: 203.0.113.7:27500-27505
 hub_browse_master ""               // "shared": every public Quake server too
 hub_browse_master_q2 ""
 hub_browse_master_q3 ""
 hub_serve_master 27900             // the TV and the forwarder report here
 hub_content "/home/games/data"     // the folder holding q1, q2, q3: secli path data
 hub_download 2
-hub_demos "/home/games/data"       // where servers and players record
+hub_free "free"                    // what 2 sends: make the folder, empty is fine
+hub_demos "/home/games/data"       // where servers record
 hub_archive "archive"              // demos are kept here
 hub_keep_gb 20
-hub_viewer "viewer"                // the page's player; without it: lists, no pictures
+hub_viewer "viewer"                // the page's player; leave the line out until the folder is there
 ```
 
 ```sh
-cd <the folder> && sehub                        # http://localhost:28080 on this machine
+cd <the folder> && mkdir -p free && sehub                        # http://localhost:28080 on this machine
 sehub --cfg-trace                               # which files set what
 curl -s http://localhost:28080/v1/servers       # the same in numbers: your server is there, "answered": true
 secli service add hub --folder=<the folder> -- sehub
@@ -52,20 +58,32 @@ secli service add hub --folder=<the folder> -- sehub
 
 `hub_viewer` is built from the source with `make build:web` (`build/web/shooters_edge_viewer`), from the same version as the hub.
 
-`hub_ip` is where both its web port and `hub_serve_master` listen: a TV on ANOTHER machine cannot report to `127.0.0.1`. Then leave `hub_ip` out, and
-close the web port to the outside in the firewall.
+**One address for everything.** A server's card, its TV and its forwarder find each other by address, and visitors' browsers use the same one. So the public address
+goes in `hub_servers`, in every `--watch`, `--allow` and `--master`, never `127.0.0.1`, though all of it runs on this machine. At home it is the machine's address on the
+network. For the same reason leave `hub_ip` out: with `127.0.0.1` the hub cannot ask the public address. What keeps visitors off port 28080 is the firewall: open only
+what § Ports names.
 
 ## TV, and play from the page
 
 Both on the same machine, reporting to the hub's own list:
 
 ```sh
-setv --port=27950 --watch=<server's public address>:27500 --web=27951 --master=127.0.0.1:27900
-sefwd --port=27800 --allow=<server's public address> --webtransport=4433 --websocket=4434 --master=127.0.0.1:27900
+setv --port=27950 --watch=203.0.113.7:27500 --web=27951 --master=203.0.113.7:27900
+sefwd --port=27800 --allow=203.0.113.7 --webtransport=4433 --websocket=4434 --master=203.0.113.7:27900
 ```
 
-Within a minute the server's card has Watch, then Play here. Use the address visitors see for the server, everywhere the same: a card, its TV and its
-forwarder find each other by it. Open UDP 27950 and 4433 for them.
+Within a minute the server's card has Watch, then Play here. An entry under a wrong address stays until the hub is started again.
+
+### Ports
+
+| Open to everyone | For |
+| --- | --- |
+| UDP 27500 | the server |
+| TCP 80 and 443 | the page, through the web server |
+| UDP 27950 | the TV, for people with the game |
+| UDP 27800 and 4433 | the forwarder, for the game and for the page |
+
+Closed to the outside: 28080 (the hub behind its web server) and 27900 (the list, asked from this machine; open it only for a TV or a server on another one).
 
 ## On the internet: a name and a certificate
 
@@ -128,5 +146,5 @@ must log the visitor's own address (nginx: `real_ip_header`), or one visitor's b
 
 ## Prove it
 
-From a phone off the home network: the page opens over https, the server's card shows its name and map, a demo plays in the page, and with someone on
-the server Watch draws the match, 45 s behind. Then tell the user what is open, where the archive lies, and that the hub and its servers are updated together.
+From a phone off the home network: the page opens over https, the server's card shows its name and map, a demo plays in the page, and the card says
+how to watch and play with the game. Then tell the user what is open, where the archive lies, and that the hub and its servers are updated together.
