@@ -15,8 +15,13 @@ pictures, change it, and save it as a video. The game does the acting and the fi
    where it goes (a video site, or their own video editor).
 2. **See what there is.** `movie_has <film>` in the game's console lists figures and their animations,
    effects, things to hold, models, sounds, fonts and, for each recording, who is in it, when they lived
-   and what happened when. It needs a film to ask for: begin with the two or three lines that name the
-   `game`, the `map` or the `demo` files, and one empty scene.
+   and what happened when. It needs a film to ask for: begin with the lines that name the `game`, the
+   `map` or the `demo` files, one `camera` at any place and one empty scene. Ask one kind at a time
+   (`movie_has night figures`).
+   **Find the place** with a scouting film: two figures where the map's own stand (the game's CLI lists them:
+   `map ents <map>`), six or eight cameras round them, `cut to` and `wait 0.5` for each. Its `movie_map`
+   gives the ground with numbers to read places off, its sheet what each corner looks like.
+   A recorded match on the map you stage on ties the two together.
 3. **Write the outline first**: the scenes in order, each with one line of what it is for and how long.
    Show the player that, not the file.
 4. **One scene at a time.** Write it, `movie check` it, look at its sheet, change it. Then the next.
@@ -42,13 +47,18 @@ before the big moment, and one after it.
 The game's own program runs the console's commands and quits:
 
 ```sh
-<game> +exec film.cfg        # film.cfg: movie_sheet night cuts     then: movie_then quit
+<game> -hidden -logfile film.log +exec film.cfg   # film.cfg, in the game's settings folder, a line each:
+                                       #   movie_trace night   movie_sheet night cuts   movie_then quit
 <game's CLI> movie check night.ges     # every line that does not read; also `ge movie check`
 <game's CLI> movie show night.ges      # its scenes, cameras and files
 <game's CLI> movie guide               # this text
 ```
 
-`movie_then <command>` runs once what was asked is done. Pictures land in `movies/stills`.
+What is asked for in a row is done one after the other, and `movie_then <command>` runs after all of it.
+The answers are in the log file. Pictures land in `movies/stills`. `<game's CLI> path` names the folders: `movies`
+lies beside the game's `settings`. On a machine with no screen run it under `xvfb-run -a` with
+`SDL_AUDIO_DRIVER=dummy` set. How good the picture is, is the player's own setting, not the film's: for the
+last save name it on the command line (`+set r_quality 10`).
 
 | Command | What it gives |
 | --- | --- |
@@ -125,7 +135,8 @@ camera's name, or three numbers `x y z` as the game counts them (its own positio
 ## When things happen
 
 One line after another. A walk, a spoken line, an animation, a title, a fade and `wait` hold up the next
-line until they are done; a cut, a camera's move, a look, a sound, an effect do not. So a scene of
+line until they are done, and so does an effect on its way `from` one place `to` another, so that what it
+does there is the next line; a cut, a camera's move, a look, a sound, an effect at a place do not. So a scene of
 nothing but cuts and camera moves lasts no time: give it a `wait`.
 
 ```ges
@@ -217,6 +228,9 @@ are made in another program, as `.wav` or `.flac`; ask the player to record them
 
 A camera stands `at` a place, or keeps `behind <actor> <n>` (or `ahead of`) with `up <n>` and `side <n>`. It is
 aimed by `looks at <who>` (`and <who>`: the middle of them), or `facing <degrees>` and `tilt <degrees>`.
+`up` is counted from their eyes: `up -6` is a little under them, as most close shots want. `looks at` someone
+is at their eyes, at a mark as high as who would stand there, at `x y z` that very point. A figure that
+stoops has its face lower than its eyes are said to be: if the sheet shows it low in the picture, look at the point.
 
 ```ges
 map hall
@@ -349,4 +363,7 @@ are back when the film ends. Commands, binds and passwords in it are left out.
 - Someone is not there: `hidden` with no `appears`, or `leaves` before.
 - The film is shorter than meant: camera moves do not hold it up; `wait`.
 - A walk through a wall: name marks on the way with `via`.
+- `movie_trace` says someone is walking and its feet will slide: the walk before is not over as the animation
+  begins. A shorter way, or no `meanwhile`. An animation `goes back`: played again before it was over; `wait`.
+- A rocket or a grenade `slides on one frame`: it has no feet. Nothing is wrong.
 - Films do not play on a server someone else runs, or under a competition's rules.
