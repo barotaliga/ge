@@ -255,6 +255,27 @@ measured round trip) and the loss (the share that never came) over the same pack
 client records each packet into a `NetHistory` as it reads it (`net_arrived`, `net_lost`); the
 `se-net` lab draws one for each condition preset (`net-graph`).
 
+**The poor connection's sign** (`scr_netgraph 2`, `hud/net_sign.hpp`; If Poor in the menus) shows
+nothing on a good link, and while the link is poor a small plate in the same corner: four bars and
+what is wrong. It is judged by the clock over the last ten seconds (the delay over the last three),
+and starts three seconds after the first packet.
+
+| It says | When (over the limit) |
+| --- | --- |
+| PACKET LOSS 8% | 5% of the packets never came, and at least 8 of them |
+| HIGH DELAY 240 MS | the mean round trip passes 200 ms |
+| UNEVEN DELAY 45 MS | the round trips stand more than 25 ms from their mean, with what a slow server's frames add |
+| LINK FULL 25% | the server held back 10% of its packets to keep within the player's rate |
+| NO ANSWER 3 S | nothing has come for 1.5 s |
+
+Yellow is past the limit, red twice past it. It goes once the trouble it names has been under 70% of
+its limit, and every other under its own, for two seconds. The `net-link` lab measures the limits
+on the simulated network: never up on a cable or broadband, under 5% of the time on wireless at home,
+always up on a bad link. A game keeps a `NetWatch` beside its `NetHistory`, calls `watch_net` once
+a frame while it plays on a server, clears both when it leaves or changes level, and calls
+`draw_net_sign` where it calls `draw_net_graph`. It records the packets the server says it held
+back with `net_choked`, apart from the lost ones.
+
 Along the bottom of the screen, `hud/bottom_graph.hpp` draws a **development graph**: one column a
 sample in its own colour across the whole width, newest at the right, a column `value x scale +
 shift` units of the game's 2D screen tall, held to the graph's height. A game feeds it and owns
