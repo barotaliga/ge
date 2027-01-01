@@ -220,6 +220,38 @@ A game's own folder wins over `fs_data`, and the other games never see it.
   `+set fs_data_<id>`) they hold for that run and ask nothing; `fs_data` there sets aside every
   folder remembered, so a trial run touches none of the player's.
 
+**A game folder that carries everything with it** (`classic/content/game_homes.hpp`,
+`client/content/game_home_setup.hpp`). A game whose own folder lies outside the data folder (a Quake
+install named with `fs_data_game`) is never written among its own files: what we write for it goes in
+`se/` inside that folder, laid out as a data folder is.
+
+| In the folder | What |
+| --- | --- |
+| `id1/pak0.pak`, ... | the player's own files, only read |
+| `se/settings/config.cfg` | the settings while this game is played (the other games keep the data folder's) |
+| `se/id1/` | saves, screenshots, recordings, downloads, place names, hot spots, this game's own config |
+| `se/servers/` | the masters and the servers met |
+| `se/enhanced/` | classic enhance's cache, its `upscaled/` files named and laid out as ezQuake reads them |
+
+- **Code that writes** passes the install's path through `kept_path`; code that reads uses the search
+  path, where `se/<folder>` lies over `<folder>`. The cache's root for a pack is `cache_root_for`.
+- **The first time**, the settings, the masters and what older versions left among the game's files
+  are copied in, and a pack already enhanced is copied from the shared cache, not made again. A move
+  into the folder (`cfg_save`'s question) puts what we wrote in `se/`, and a move back takes it out.
+- **Started in such a folder** (the folder a program is run from, or the one it is placed in, is an
+  install with an `se/`), the window, `secli`, `sesv`, `setv` and the hub take that `se/` as their data
+  folder and play that game alone: `folders.cfg` and the usual data folder are not read, and the
+  account signed in, the recordings' index and the logs stay there too. So the folder copied to
+  another machine plays on with the same settings. `+set fs_data`, `fs_data_game`, `fs_basedir_<id>`,
+  `--root` or another game's `fs_basegame` on the command line turn this off for that run.
+- **A folder nothing can be written in** is played all the same. What is written goes where it would
+  without a folder of its own (`<data folder>/<id>/`), with the data folder's settings, and the
+  console, SELECT GAME and the other programs say so.
+- Kept on the machine, not in the folder: the GPU's compiled pipelines, a crash's note, and which
+  game is played and where each one is. `fs_artifacts_basedir 1` still writes among the game's files.
+- A dedicated server still keeps its `server.cfg`, recordings and accounts in the game folder itself
+  (so they travel with it), until the engine's server takes a second folder (M177).
+
 **The player's own files** (`BaseGame::own_files`). Each game keeps its saves (`saves/`), screenshots
 (`screenshots/`) and recordings under the game folder it plays: `<data folder>/q1/id1/`,
 `<data folder>/q2/baseq2/`, and Shooter's Edge's own game `<data folder>/se/id1/`

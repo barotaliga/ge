@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
@@ -98,8 +99,9 @@ std::string BaseGame::dir(std::string_view id) const {
 std::string BaseGame::own_files(std::string_view id, const std::string& basedir,
                                 const std::string& folder) const {
   const std::string install = artifacts ? dir(id) : std::string();
-  return (fs::path(install.empty() ? (basedir.empty() ? "." : basedir) : install) / folder)
-      .string();
+  if (!install.empty()) return (fs::path(install) / folder).string();
+  return ge::classic::content::kept_path(
+      (fs::path(basedir.empty() ? "." : basedir) / folder).string());
 }
 
 std::string resolve_basedir(const std::string& value, const std::string& from) {
@@ -185,6 +187,11 @@ std::string base_game_asked(const BaseGame& base, std::string* seen, std::string
            ge::classic::content::profile_ids() + ".";
   } else if (!plays(*p)) {
     *why = not_played_words(*p);
+  } else if (base.dir(base.game).empty() && ge::classic::content::game_homes().alone) {
+    *why =
+        "Shooter's Edge was started in another game's folder and plays that game alone. Start it "
+        "from somewhere else to play " +
+        std::string(p->what) + ".";
   } else if (base.dir(base.game).empty()) {
     *why = std::string(p->what) + " has no install set. Add it in SELECT GAME, or set " +
            basedir_setting(p->id) + " to its folder.";

@@ -48,6 +48,9 @@ struct MovedFile {
 
 struct MoveState {
   std::string from, to;
+  // A file's place in the new folder by its place in the old (game_home_setup.hpp's `moved_place`);
+  // none: the same.
+  std::function<std::filesystem::path(const std::filesystem::path&)> place = {};
   std::vector<MovedFile> files;   // in the new folder and checked
   std::vector<std::string> left;  // those that stay in the old one: another of the name is there
   uint64_t bytes = 0;             // of `files`
@@ -81,7 +84,8 @@ class DataMove {
   DataMove(const DataMove&) = delete;
   DataMove& operator=(const DataMove&) = delete;
   ~DataMove();
-  void start(const std::string& from, const std::string& to);
+  void start(const std::string& from, const std::string& to,
+             std::function<std::filesystem::path(const std::filesystem::path&)> place = {});
   bool running() const { return thread_.joinable(); }
   // True once, when the copying has ended: `state()` with `*error` empty, or why it stopped.
   bool finished(std::string* error);

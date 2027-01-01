@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include "assets/sha256.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/put_file.hpp"
 
 namespace ge::classic {
@@ -32,10 +33,35 @@ std::string env(const char* name) {
 #endif
 }
 
+// Whether the player named the cache's folder.
+bool named_cache_root() { return !env("GE_CLASSIC_CACHE").empty(); }
+
 }  // namespace
 
 fs::path default_cache_root() {
+  if (const std::string home = content::played_home(); !home.empty() && !named_cache_root())
+    return fs::path(home) / kHomeCache;
+  return shared_cache_root();
+}
+
+fs::path cache_root_for(const fs::path& file) {
+  if (named_cache_root()) return shared_cache_root();
+  if (file.empty()) return default_cache_root();
+  if (const std::string home = content::home_of(file.string()); !home.empty())
+    return fs::path(home) / kHomeCache;
+  // An install brought back into the data folder with what was made for it.
+  const fs::path install = fs::absolute(file).parent_path().parent_path();
+  std::error_code ec;
+  if (const fs::path left = install / content::kHomeFolder / kHomeCache; fs::is_directory(left, ec))
+    return left;
+  return shared_cache_root();
+}
+
+fs::path shared_cache_root() {
   if (const std::string set = env("GE_CLASSIC_CACHE"); !set.empty()) return set;
+  const content::GameHomes homes = content::game_homes();
+  if (homes.alone)
+    return homes.homes.empty() ? fs::path() : fs::path(homes.homes[0].keeps) / kHomeCache;
   fs::path base;
 #if defined(_WIN32)
   base = env("LOCALAPPDATA");

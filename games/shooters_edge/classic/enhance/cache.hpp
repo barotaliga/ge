@@ -34,8 +34,17 @@
 
 namespace ge::classic {
 
-// The cache's root on this machine (see above); an empty path when no home folder is known.
+// The cache every game on this machine shares (see above); an empty path when no home folder is
+// known. In a program started in a game folder that carries its own (classic/content/
+// game_homes.hpp), that folder's: no other is read or written.
+std::filesystem::path shared_cache_root();
+// The cache of the game being played: in its install's own `se/` folder when it has one
+// (game_homes.hpp), else the shared one. GE_CLASSIC_CACHE names it over both.
 std::filesystem::path default_cache_root();
+// The cache what is made from `file`, a game's pack or its install, goes in: the same rule for that
+// install, whichever is played. An empty `file`: the played game's.
+std::filesystem::path cache_root_for(const std::filesystem::path& file);
+inline constexpr const char* kHomeCache = "enhanced";  // the cache's folder in an `se/`
 // The folder for the pack with digest `pack_sha256` under `root`.
 std::filesystem::path pack_dir(const std::filesystem::path& root, const std::string& pack_sha256);
 // The folder below it that a game's second program reads first (`program_dir`).
