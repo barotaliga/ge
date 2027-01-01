@@ -169,6 +169,29 @@ struct HubSetting {
   std::vector<std::pair<std::string, std::string>> choices;  // choice: value, label
   std::string about;  // a few words beside the label ("" none)
   std::vector<HubAlong> along;
+  // The toggle row that turns this one off: while that one is on, this is dimmed, cannot be changed
+  // and keeps its own value, which the page goes on showing ("": none).
+  std::string off_by;
+  // A choice shown in a window over the page, a card for each with its picture
+  // (`HubSpec::setting_pictures`); the row says the one chosen.
+  bool pictures = false;
+  std::vector<std::string> games;  // the games it concerns (empty: all): whose pictures are shown
+};
+
+// THE PICTURES OF A SETTING'S CHOICES (pick_window.hpp): what `setting` at `value` looks like in
+// `game`, drawn by the game out of its own content (the hub's --content word, as HubStills has it).
+struct HubSettingPictures {
+  // The picture's cache key: a digest of everything that draws it. "" when there is none.
+  std::function<std::string(std::string_view content, std::string_view game,
+                            std::string_view setting, std::string_view value, int width,
+                            int height)>
+      key;
+  // Drawn into `rgba` at `width` x `height`, off the pages' thread and never beside a map's still
+  // (`HubStills::render`). False with the reason.
+  std::function<bool(std::string_view content, std::string_view game, std::string_view setting,
+                     std::string_view value, int width, int height, std::vector<uint8_t>& rgba,
+                     std::string& error)>
+      draw;
 };
 
 struct HubSpec {
@@ -241,6 +264,7 @@ struct HubSpec {
   // page's rows, and the console lines the buttons under a game played there send. Empty: no
   // Settings page, no such button.
   std::vector<HubSetting> page_settings;
+  HubSettingPictures setting_pictures;  // of the rows with `pictures`
   std::string page_add_bot;            // adds a bot to the visitor's own match
   std::string page_ready, page_break;  // the player is ready, is not (both or neither)
   // Whether a map the packs hold is one to play (a game keeps some models as maps). Unset: all.
