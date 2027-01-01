@@ -11,6 +11,7 @@
 // ge:test tests/shooters_edge_gib_claims_test.cpp
 #include <future>
 #include <initializer_list>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -66,7 +67,7 @@ struct Scene {
     cl::Fallen b;
     b.used = b.burst = true;
     b.entity = entity;
-    models.fallen.bodies.bodies.push_back(b);
+    models.fallen.bodies.bodies.push_back(std::move(b));
     models.fallen.living.erase(entity);
   }
   bool shown(int entity) const {

@@ -45,6 +45,7 @@ constexpr double kTrailS = 2.5;       // nor one torn off longer ago than this
 constexpr double kHeardMs = 1.0;      // a strike slower than this is not heard
 constexpr double kLoudMs = 6.0;       // and one this fast is as loud as it gets
 constexpr double kFaintest = 0.06;    // the least volume worth a voice
+constexpr double kLateS = 0.3;        // a film's body caught up with: what it did before is over
 constexpr double kHeardAgainS = 0.2;  // a body's strikes this close together are one
 constexpr size_t kMostHeard = 8;      // the effects' own sounds a frame at most
 constexpr int kTearDrops = 4;         // the pellets' worth a tear past a body's first sprays
@@ -238,7 +239,7 @@ void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out) {
 
 void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out) {
   out.burst_damage = 0;
-  if (!s.on.ragdolls || s.models == nullptr) {
+  if (!(s.on.ragdolls || out.told_deaths) || s.models == nullptr) {
     s.body_blood.clear();
     return;
   }
@@ -255,7 +256,12 @@ void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.fallen_seen = e.serial;
     const Fallen& b = f.bodies[size_t(e.place)];
     if (!b.used || b.serial != e.body) continue;
-    if (e.kind == rg::Event::landed && l.game_fx != nullptr)
+    const bool late = out.told_deaths && f.t - e.t > kLateS;
+    if (late && e.kind != rg::Event::landed) {
+      if (e.kind == rg::Event::tore) s.body_blood[e.body].burst = true;
+      continue;
+    }
+    if (!late && e.kind == rg::Event::landed && l.game_fx != nullptr)
       strike_sound(s, b, l.game_fx->body_sounds, e, out);
     if (!bleeds) continue;
     event_blood(s, b, s.body_blood[e.body], e, own, t, out);
