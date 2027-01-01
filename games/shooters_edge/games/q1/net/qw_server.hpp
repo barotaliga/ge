@@ -72,6 +72,7 @@
 #include "net/status.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
+#include "replay/watched_wire.hpp"
 #include "server/bans.hpp"
 #include "server/cmdfilter.hpp"
 #include "server/guards.hpp"
@@ -254,6 +255,7 @@ struct ServerConfig {
   bool antilag_cover = false;  // sv_antilag_cover: nobody is hit behind the cover he has reached
   int antilag_max_ms = 0;      // sv_antilag_max: no further back than this; 0 the history
   bool voice = false;          // offer the voice bit and relay voice
+  bool demo_inputs = true;     // sv_demo_inputs: a spectator's client may ask for commands
   // sv_protocol hybrid or native: the socket runs the engine's node (net/tunnel.hpp), and the
   // challenge answers our client's `getchallenge native` with the ge family's native bit; our
   // clients then join through the node, everyone else as before on the same port (hybrid).
@@ -364,6 +366,7 @@ struct QwClient {  // NOLINT(clang-analyzer-optin.performance.Padding): fields b
   int statics_sent = 0;  // static entities the client has (signon and later)
   // The server's time each item it was told of comes back (ge `item-back`), by entity; -1 none.
   std::vector<double> back_told;
+  ge::replay::WatchedSender watched;  // the commands of the player he follows (`track`)
   double team_told = -1e9;  // the network's time his team's lines were last sent (qw_frame.cpp)
   bool local = false;  // a seat the game plays in its own process (a bot): no address, no packets
   bool rules_bot = false;  // a local seat the rules made and run themselves (a module's add_bot)

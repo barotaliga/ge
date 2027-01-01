@@ -911,6 +911,19 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         }
         s.aim_bend = m.i16();
         break;
+      case 112: {  // the game's own: the commands of the player followed (net/ge_ext.hpp)
+        if (!d.named_effects) {
+          error = "message id 112 is not one this reader knows";
+          ok = false;
+          break;
+        }
+        const auto n = static_cast<size_t>(m.i16() & 0xffff);
+        std::vector<uint8_t> packet;
+        packet.reserve(n);
+        for (size_t k = 0; k < n && !m.bad; k++) packet.push_back(static_cast<uint8_t>(m.u8()));
+        if (!m.bad) s.watched.take(std::move(packet));
+        break;
+      }
       default:
         error = "message id " + std::to_string(id) + " is not one this reader knows";
         ok = false;

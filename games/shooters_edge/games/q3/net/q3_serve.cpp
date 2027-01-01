@@ -203,6 +203,13 @@ int32_t Q3Serve::rules_score(int slot) const {
 }
 const std::string& Q3Serve::rules_name(int slot) const { return game->clients[slot].pers.name; }
 void Q3Serve::rules_set_ping(int slot, int32_t ms) { game->clients[slot].ps.ping = ms; }
+int Q3Serve::rules_watches(int slot) const {
+  if (game == nullptr || game->module) return -1;
+  const server::Q3Session& s = game->clients[slot].sess;
+  return s.team == gc::kQ3TeamSpectator && s.spectator == server::Q3Spectator::follow
+             ? s.spectator_client
+             : -1;
+}
 void Q3Serve::pump_in(int64_t now_us) { q3_host_frame(host, now_us); }
 void Q3Serve::pump_out(int64_t now_us) { q3_host_flush(host, now_us); }
 

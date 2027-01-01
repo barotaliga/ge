@@ -13,6 +13,7 @@
 
 #include "core/inflate.hpp"
 #include "shooters_edge/games/q2/defs/q2_limits.hpp"
+#include "shooters_edge/net/ge_ext.hpp"
 
 namespace shooters_edge::net {
 
@@ -42,7 +43,8 @@ constexpr int kGameOwnFirst = 114, kGameOwnLast = 127;  // the game's own messag
 // One of the game's own messages. Protocols 35 and 36 keep a frame's flags in the top three bits
 // of its id, so 116 in that range is a frame (20) with two of them set, never one of ours.
 constexpr bool game_own(int byte) {
-  return byte >= kGameOwnFirst && byte <= kGameOwnLast && (byte & 31) != kFrame;
+  return byte == kSvcWatched ||
+         (byte >= kGameOwnFirst && byte <= kGameOwnLast && (byte & 31) != kFrame);
 }
 constexpr size_t kMostBlock = 1400;
 constexpr size_t kMostInflated = 32768;

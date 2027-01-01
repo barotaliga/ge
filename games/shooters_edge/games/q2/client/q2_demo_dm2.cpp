@@ -205,6 +205,14 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         if (!m.bad) take_item_back(s, b);
         break;
       }
+      case kGeWatched: {
+        const auto n = static_cast<size_t>(m.i16() & 0xffff);
+        std::vector<uint8_t> packet;
+        packet.reserve(n);
+        for (size_t k = 0; k < n && !m.bad; k++) packet.push_back(static_cast<uint8_t>(m.u8()));
+        if (!m.bad) s.watched.take(std::move(packet));
+        break;
+      }
       case kGeMoved:  // the newest of the player's moves through the node run
         d.moved = static_cast<uint32_t>(m.i32());
         d.moved_told = true;

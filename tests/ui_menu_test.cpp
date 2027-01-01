@@ -94,6 +94,31 @@ TEST(items_adjust_by_kind) {
   CHECK(item_value(*m.top().find("camera")) == "TIPS");  // wraps backwards
 }
 
+TEST(a_slider_says_a_word_for_one_value) {
+  Item it{.id = "outline",
+          .text = "OUTLINE",
+          .kind = ItemKind::slider,
+          .value = 30,
+          .min = 0,
+          .max = 100,
+          .step = 10,
+          .unit = "%"};
+  it.word = "OFF";
+  CHECK(item_value(it) == "30%");
+  it.value = 0;
+  CHECK(item_value(it) == "OFF");
+  it.value = 10;
+  CHECK(item_value(it) == "10%");
+  // Another value than 0, reached by steps whose sum is not exactly it.
+  it.step = 0.1, it.value = 0.7 + 0.1 + 0.1 + 0.1, it.word_at = 1, it.word = "FULL";
+  CHECK(it.value != 1.0);
+  CHECK(item_value(it) == "FULL");
+  it.value = 0.9;
+  CHECK(item_value(it) == "0.9%");
+  it.word.clear(), it.value = 1;  // no word: the number, as ever
+  CHECK(item_value(it) == "1.0%");
+}
+
 TEST(back_closes_pages_and_reports_at_the_root) {
   Menu m = demo();
   m.open("options");

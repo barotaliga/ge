@@ -177,7 +177,7 @@ TEST(a_row_of_requests_is_done_one_after_the_other) {
   g.said.clear();
   g.type("movie_has night walrus");
   for (int i = 0; i < 4; i++) g.deck->frame(0.1);
-  CHECK(g.said == "Nothing here has walrus in its name.\n");
+  CHECK(g.said.starts_with("Nothing here has walrus in its name. The kinds are figures, "));
 }
 
 TEST(it_waits_for_the_next_map_and_keeps_the_last_picture) {

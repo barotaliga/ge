@@ -273,6 +273,9 @@ struct Timedemo {
   // the timeline and the frames kept all run on it.
   double time = -1;
   SteadyClock steady;
+  // Told every frame read with a map to show, but for those a seek passes over: for whoever follows
+  // the watched player frame by frame (watched_moments.hpp). Empty: nobody does.
+  std::function<void(const Demo&)> each_frame;
 };
 
 // The end of a run, told: a paced one says it ended or why it stopped; a timed one `say`s its
