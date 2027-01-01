@@ -8,7 +8,7 @@
 // spellings too (`Spec::add_game_layer`). A CHANGE EDITS ONE LINE (console/cfg_edit.hpp) and
 // leaves every other byte alone: the CLI knows neither the game's default binds nor every tier, so
 // a whole save from here would lose what it did not understand. autoexec.cfg is the player's own
-// file, never written, and a setting it also sets is named, since it wins at the game's start.
+// file, never written, and a setting it also sets is named, since in most games it is read later.
 // A game of a series (`Places::series`) reads the series' one config, then config.cfg with the
 // game's own meanings, then the game's own config the player saved (`Places::own`): a change goes
 // to the last of them that sets the setting, else to the first. What a game keeps in files of
@@ -92,7 +92,7 @@ std::string row_text(const con::Cvar& v) {
          (v.help.empty() ? "" : "  " + v.help) + "\n";
 }
 
-// Whether autoexec.cfg sets `name` (it wins over config.cfg at the game's start).
+// Whether autoexec.cfg sets `name` (most games read it after config.cfg).
 bool autoexec_sets(const Ctx& ctx, const fs::path& dir, const std::string& name) {
   std::string text;
   if (ctx.side != Side::client || !read_text(dir / con::kAutoexecFile, text)) return false;
@@ -265,8 +265,11 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
                         {"value", json_str(after)},
                         {"file", json_str(file)}});
     if (next.empty() && !one_file && autoexec_sets(ctx, p.dir, name))
-      next = "autoexec.cfg sets " + name +
-             " too and wins at the start: change it there (--file=autoexec)";
+      next.append("autoexec.cfg sets ")
+          .append(name)
+          .append(" too; if `settings trace ")
+          .append(name)
+          .append("` shows that it wins, change it there (--file=autoexec)");
   }
   std::string backup;
   for (size_t k = 0; k < p.files.size(); ++k) {
@@ -379,7 +382,7 @@ int cmd_settings_get(Ctx& ctx) {
       ctx, row_json(*v),
       row_text(*v) + "  " + tier_of(v->flags) + ", " + con::kind_name(v->kind) + " " +
           range_words(*v),
-      "", autoexec ? "autoexec.cfg sets " + v->name + " too and wins at the game's start" : "");
+      "", autoexec ? "autoexec.cfg sets " + v->name + " too, and most games read it later" : "");
 }
 
 namespace {

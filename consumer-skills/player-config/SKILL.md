@@ -42,9 +42,10 @@ value you may find why it was not taken: outside the range, held by a ruleset, w
 no effect now` names another setting that switches this one off or takes its place: change that one, or tell
 the player what they would give up. A setting nobody set is at its default, and the line says whose.
 
-The order is the whole story: defaults, then what the game keeps (`config list` shows the files in order),
-then `autoexec.cfg`, then the command line. Later wins. So a value that comes back at every start is nearly
-always in `autoexec.cfg`, and a change made to an earlier file does nothing.
+The order is the whole story: later wins, and `config list` shows the files in the order this game reads them.
+It starts with defaults and ends with the command line and then `f_start`, an alias of the player's that runs
+last of all. Where `autoexec.cfg` stands differs: some games read it after the settings the player saved, others
+before, so never assume that it wins. A value that comes back at every start is set by a later file: the trace names it.
 
 ## Change
 
@@ -79,8 +80,8 @@ For "set me up for duels", make a config of its own, so their usual one stays:
 2. `settings set <name> <value> --file=duel` and `config bind <key> "<command>" --file=duel` for each.
 3. `config try duel`: what changes, and under `Asked for, but without effect` what does not and why. Fix those.
 4. Tell them: `cfg_load duel` in the console loads it for now. To have it at every start, either
-   `config use duel` makes it their config, or `config alias f_start "cfg_load duel" --file=autoexec` loads it
-   after everything else.
+   `config use duel` makes it their config, or `config alias f_start "cfg_load duel"` loads it after everything
+   else, in every game.
 
 `config save <name>` keeps the config they have now under a name: do it before a big change.
 
