@@ -41,6 +41,10 @@ struct ActorMoment {
   double look_pitch = 0;
   Playing legs, upper;  // the same but on a figure whose body is free of its legs
   bool moving = false;
+  // Dead for `dead_s` of the world's seconds, `legs` the pose it died in when it is limp or gibbed:
+  // the game draws that body, or the pieces, as they are so long after `dead->pos` and `dead->vel`.
+  const Death* dead = nullptr;
+  double dead_s = 0;
   bool speaking = false;
   double mouth = 0;          // 0 shut .. 1
   const std::string* holds;  // never null
@@ -123,6 +127,7 @@ Moment moment_at(const Plan& plan, double t);
 
 // The pieces, for an editor and the lab.
 Vec3 actor_place(const Plan& plan, int actor, double t);
+double actor_yaw(const Plan& plan, int actor, double t);
 camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens = nullptr,
                          camera::Pose* steady = nullptr);
 // The strength of the blur a lens gives something far behind its focus (render/dof.hpp).

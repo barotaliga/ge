@@ -4,7 +4,8 @@
 // the water, under a roof, at the quality with no fine march, on a river, from under the
 // surface and from the air under a pool with no floor; and the room's cube is what the water
 // mirrors in its place.
-// With Snell's window shut (WaterQuality::window) nothing over the water shows from under it.
+// With Snell's window shut (WaterQuality::window) nothing over the water shows from under it but
+// the light that falls on it.
 //
 // ge:summary Tests that with the switch off the water mirrors nothing off the finished screen
 // ge:keywords test render water reflection screen water-quality fair competition room-probe river
@@ -249,6 +250,46 @@ TEST(nothing_over_the_water_shows_from_under_it_with_the_window_shut) {
   const int open = step();
   CHECK_MSG(shut * 3 < open, "a step of " + std::to_string(shut) + " shut, " +
                                  std::to_string(open) + " at the window's rim");
+  CHECK(device->errors.load() == 0);
+}
+
+// The light over the shut surface lies on it where it falls: a grid bright on one side of the pool
+// and dark on the other shows that side bright, and turned round the other.
+TEST(the_shut_surface_is_bright_where_light_falls_on_the_water) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  gw::World world(ge::wind::Field{});
+  gw::Hull h;
+  h.planes = {{0, 1, 0, 0},     {0, -1, 0, 6},  {1, 0, 0, 260},
+              {-1, 0, 0, -252}, {0, 0, 1, 264}, {0, 0, -1, -252}};
+  const std::vector<gw::Hull> hulls{h};
+  gw::Body& b = world.bodies[static_cast<size_t>(gw::add_volume(world, hulls))];
+  b.level = 0;
+  b.box[0] = b.box[1] = 252;
+  b.box[2] = 260;
+  b.box[3] = 264;
+  Scene s(*device, std::move(world));
+  r::WaterDraw draw;
+  draw.room = 0.3;
+  draw.open_sky = 0;
+  r::add_water_body(s.d, s.water, s.world.bodies[0], draw);
+  s.water.quality.screen = false;
+  s.water.quality.window = false;
+  const auto lit = [&](float left, float right) {
+    ge::relight::PoolLight grid;
+    grid.nx = 2;
+    grid.nz = 1;
+    grid.points.resize(2);
+    const float light[6] = {left, left, left, right, right, right};
+    r::set_water_light(s.water, 0, r::show_pool(grid, light, 1, 0));
+    const std::vector<uint8_t> seen = s.shot(-2, 1.2, false, true);
+    int sum[2] = {0, 0};
+    for (size_t k = 0; k < seen.size(); k += 4) sum[(k / 4) % kW >= kW / 2] += seen[k + 1];
+    return sum[1] - sum[0];
+  };
+  const int one = lit(0.02f, 1), other = lit(1, 0.02f);
+  CHECK_MSG(one * other < 0 && std::abs(one - other) > int{kW * kH},
+            "right less left " + std::to_string(one) + ", turned round " + std::to_string(other));
   CHECK(device->errors.load() == 0);
 }
 

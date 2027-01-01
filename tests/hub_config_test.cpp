@@ -46,12 +46,11 @@ void write(const fs::path& p, const std::vector<uint8_t>& bytes) {
             static_cast<std::streamsize>(bytes.size()));
 }
 
-// A replay file of `map`, its `variant` word set when given.
-std::vector<uint8_t> demo(const std::string& map, const std::string& variant = "") {
+// A replay file of `map`, its header naming `game`.
+std::vector<uint8_t> demo(const std::string& map, const std::string& game = "alpha") {
   gr::StreamHeader h;
-  h.game = "test_game";
+  h.game = game;
   h.meta = {{"map", map}, {"mode", "ffa"}, {"start", "1794450000"}};
-  if (!variant.empty()) h.meta.emplace_back("variant", variant);
   h.tracks = {{1, gr::TrackKind::meta, gr::TrackCodec::stored, "meta"}};
   std::vector<uint8_t> out;
   gr::StreamWriter w;
@@ -72,7 +71,7 @@ HubSpec two_games() {
   HubSpec s;
   s.games = {"alpha", "beta"};
   s.local_servers = "127.0.0.1:27500-27502 127.0.0.1:27910";
-  s.demo_game = [](const DemoRow& r) { return r.variant.empty() ? "alpha" : r.variant; };
+  s.demo_game = [](const DemoRow& r) { return r.game; };
   // A game's own recording ("<map>" as text in a `.rec`) packed into a replay file of beta.
   s.demo_endings = {".rec"};
   s.demo_pack = [](std::string_view name, std::span<const uint8_t> rec, std::vector<uint8_t>& out,
@@ -81,7 +80,7 @@ HubSpec two_games() {
       error = "empty";
       return false;
     }
-    out = demo(std::string(rec.begin(), rec.end()), name.ends_with(".rec") ? "beta" : "");
+    out = demo(std::string(rec.begin(), rec.end()), name.ends_with(".rec") ? "beta" : "alpha");
     return true;
   };
   return s;
@@ -184,7 +183,7 @@ TEST(demo_folders_take_recordings_where_they_lie) {
   CHECK(a.rows.size() == 3 && errors.size() == 1 && errors[0].find("empty") != std::string::npos);
   for (const DemoRow& r : a.rows) {
     CHECK(r.tags.size() == 1 && r.tags[0] == kLocalTag);
-    if (r.map == "e1m1") CHECK(r.variant == "beta");  // packed by the game, its ending's game
+    if (r.map == "e1m1") CHECK(s.demo_game(r) == "beta");  // packed by the game, its ending's game
   }
   CHECK(fs::exists(dir / "q1" / "demos" / "duel.ged"));  // left where it lies
   errors.clear();
