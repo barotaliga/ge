@@ -108,7 +108,8 @@ double still_lit(std::span<const uint8_t> rgba) {
   size_t lit = 0;
   for (size_t i = 0; i + 3 < rgba.size(); i += 4)
     lit += std::max({rgba[i], rgba[i + 1], rgba[i + 2]}) >= 24;
-  return rgba.size() < 4 ? 0 : double(lit) / double(rgba.size() / 4);
+  const size_t pixels = rgba.size() / 4;
+  return pixels == 0 ? 0 : double(lit) / double(pixels);
 }
 
 }  // namespace shooters_edge::client

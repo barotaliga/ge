@@ -75,9 +75,9 @@ TEST(a_spot_that_shows_nothing_has_the_spawns_behind_it) {
 
   // An even dark wall is as good as black though every pixel has a little light; a dark hall with a
   // lamp in it is not.
-  std::vector<uint8_t> picture(4 * 100, 12);
+  std::vector<uint8_t> picture(400, 12);
   CHECK(cl::still_lit(picture) < cl::kStillBlack);
-  for (int i = 0; i < 4 * 5; i++) picture[size_t(i)] = 90;
+  for (int i = 0; i < 20; i++) picture[size_t(i)] = 90;
   CHECK(cl::still_lit(picture) >= cl::kStillBlack);
   CHECK(cl::still_lit({}) == 0);
 }
