@@ -7,6 +7,7 @@
 // ge:keywords hear_worlds_on set_world_hdr
 // ge:skill render bsp shooter
 #include "shooters_edge/classic/map_look.hpp"
+#include "shooters_edge/client/figures/fallen_figures.hpp"
 #include "shooters_edge/client/tv/xray.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
 
@@ -537,6 +538,10 @@ void settle_world(WorldDraw& w) {
 }
 
 const WorldModels& world_models(const WorldDraw& w) { return w.models; }
+
+void fall_told(WorldDraw& w, std::span<const Placed> placed, const FallenWorld& world, double t) {
+  fall_told(w.models, w.scene.map, placed, world, t);
+}
 
 std::span<const BehindMover> behind_movers(const WorldDraw* w,
                                            const std::vector<ge::shooter::BrushModel>* models,

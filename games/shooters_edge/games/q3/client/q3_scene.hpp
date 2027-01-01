@@ -63,6 +63,7 @@
 
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/demos/lerp_spans.hpp"
+#include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/games/q3/defs/q3_figure.hpp"
 #include "shooters_edge/games/q3/defs/q3_state.hpp"
 #include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
@@ -96,6 +97,7 @@ struct Q3SceneFigure {
   // lasts its time on the screen whatever the snapshot rate; for the viewer's own shot run ahead
   // of the server it counts from the shot on the run ahead's clock (q3_remote).
   int32_t flash_ms = -1;
+  ToldDeath death{};  // a film's: how it died and how long ago (client/figures/told_death.hpp)
   bool own = false;
   int32_t bob_cycle = 0;  // the viewer's own: its state's stride counter, for the weapon's sway
   // The viewer's own: its last hard landing, when on the scene's clock and how far it dips the
