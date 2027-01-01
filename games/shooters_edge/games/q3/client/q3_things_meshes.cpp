@@ -100,7 +100,9 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     const Q3BarrelSpin barrel = memory.barrel;
     memory = Remembered{};
     memory.barrel = barrel;
-    gc::q3_reset_part(look->files.table, memory.figure.legs, in.legs_anim, scene.time_ms);
+    // A film's dead come to later: as far into its clip as it was.
+    const int32_t into = fig.death.told() ? int32_t(fig.death.pose_s * 1000) : 0;
+    gc::q3_reset_part(look->files.table, memory.figure.legs, in.legs_anim, scene.time_ms - into);
     gc::q3_reset_part(look->files.table, memory.figure.torso, in.torso_anim, scene.time_ms);
     memory.figure.legs_yaw.angle = memory.figure.torso_yaw.angle = one_turn(in.view[1]);
     memory.figure.torso_pitch.angle = one_turn(in.view[0]);
@@ -139,15 +141,19 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   const bool dying =
       anim == gc::kQ3AnimDeath1 || anim == gc::kQ3AnimDeath2 || anim == gc::kQ3AnimDeath3;
   const int32_t body =
-      fallen_.meet({.entity = fig.entity,
-                    .look = look->fallen,
-                    .pose = &pose,
-                    .origin = fig.origin,
-                    .velocity = {fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]},
-                    .dead = anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3,
-                    .dying = dying && scene.time_ms - memory.figure.legs.clip_from < kDyingMs});
+      fig.death.told()
+          ? fallen_.meet_told(fig, look->fallen, pose)
+          : fallen_.meet(
+                {.entity = fig.entity,
+                 .look = look->fallen,
+                 .pose = &pose,
+                 .origin = fig.origin,
+                 .velocity = {fig.pose.velocity[0], fig.pose.velocity[1], fig.pose.velocity[2]},
+                 .dead = anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3,
+                 .dying = dying && scene.time_ms - memory.figure.legs.clip_from < kDyingMs});
   // Whoever can be seen casts a shadow, the viewer's own figure too.
-  if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0) {
+  const bool in_pieces = fig.death.told() && fig.death.gibbed;
+  if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0 && !in_pieces) {
     // A fallen body's lies under its middle.
     Vec3f under = fig.origin;
     if (body >= 0) {
@@ -163,6 +169,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     effects_.hurries(fig.entity, fig.origin);
   add_carried_flags(f, fig);
   add_mark(f, fig);
+  if (body < 0 && in_pieces) return;  // his pieces are all there is
   if (body >= 0) {
     // The weapon fell from his hands: the game drops it as an item. The gun in front of his own
     // eyes stays, unless they ride his body (v_deathcam).
@@ -255,8 +262,11 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   casts(at.legs);
 }
 
-void Q3Things::add_fallen(const ThingsFrame& f) {
-  fallen_.draw(f, list_, room_, eyes_, own_entity_, f.fx->own_body);
+void Q3Things::add_fallen(const ThingsFrame& f, const Q3Scene& scene) {
+  // A film's pictures are often through nobody's eyes: no body is the viewer's own then.
+  const bool nobodys =
+      f.fx->told_deaths && std::ranges::none_of(scene.figures, [](const auto& g) { return g.own; });
+  fallen_.draw(f, list_, room_, eyes_, nobodys ? -1 : own_entity_, f.fx->own_body);
   for (const Q3Fallen::Laid& l : fallen_.laid())  // the wounds he had are his body's
     for (Wound& w : wounds_)
       if (w.entity == l.entity) w.entity = body_id(l.serial);

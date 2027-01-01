@@ -82,6 +82,7 @@
 #include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
 #include "shooters_edge/client/demos/lerp_spans.hpp"
+#include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/client/view/head_knocks.hpp"
 #include "shooters_edge/net/voice_out.hpp"
 #if SE_BUILT_Q2
@@ -183,6 +184,7 @@ struct DemoEntity {
   // Client: a player's visible weapon, an index into DemoState::vweps (0 none): his command's
   // impulse while the server offers the visible weapons (`*z_ext`), 0 for a gibbed one.
   int vwep = 0;
+  ToldDeath death;  // a film's own figure: how it died (told_death.hpp)
 };
 
 // A sound the frame started: the protocol's sound message, or one the client plays itself for an

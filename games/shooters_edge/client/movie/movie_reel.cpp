@@ -24,6 +24,7 @@
 #include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/figures/fallen_figures.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/client/view/view.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
@@ -38,6 +39,8 @@ namespace {
 
 constexpr double kHandLens = 75;  // degrees
 constexpr double kDegrees = 180 / 3.14159265358979323846;
+constexpr double kDeadWarmS = 20;        // and the dead from their deaths, when no longer ago
+constexpr size_t kMostBodySounds = 8;    // heard of them in a picture
 constexpr float kWallGap = 8;            // units a camera keeps from the wall it stops at
 constexpr double kSetAtS = 1.2;          // the moment of a set's recording that stands
 constexpr double kWarmStepS = 1.0 / 30;  // a cut's effects are run up to it in such steps
@@ -62,9 +65,20 @@ void nobodys_eyes(FxFrame& fx) {
   fx.own_powers = 0;
 }
 
+// What the dead fall on: the level's clip hull or its brushes.
+FallenWorld fallen_level(const LoadedMap& map, std::unique_ptr<ge::bsp::BrushTracer>& brushes) {
+  FallenWorld w;
+  if (!map.bsp.world.models.empty() && map.bsp.world.models[0].hulls[0].nodes != nullptr) {
+    w.hull = &map.bsp.world.models[0].hulls[0];
+  } else if (!map.bsp.map.models.empty()) {
+    if (brushes == nullptr) brushes = std::make_unique<ge::bsp::BrushTracer>(map.bsp.map);
+    w.brushes = brushes.get();
+  }
+  return w;
+}
+
 }  // namespace
 
-// One recording, open.
 // What stops a film's figures and cameras: walls and floors, and the panes and clips the
 // families of brushes hold beside them (their contents' first two bits).
 constexpr int32_t kStops = 3;
@@ -356,7 +370,12 @@ bool MovieReel::bring_to(const gm::Plan& plan, const gm::Moment& moment, int eye
     at.jumped = o->shown_s < 0 || at.at_s < o->shown_s - 1e-9 || at.at_s > o->shown_s + kReelJumpS;
     if (at.jumped) {
       o->demo_fx = {};
-      at.since_s = at.at_s > kSetWarmS ? at.at_s - kSetWarmS : -1;
+      double from = at.at_s - kSetWarmS;
+      // The dead are followed from their deaths on, for the blood they left.
+      for (const gm::ActorMoment& a : moment.actors)
+        if (a.dead != nullptr && a.dead->how != gm::Death::How::clip && a.dead_s < kDeadWarmS)
+          from = std::min(from, at.at_s - a.dead_s - kWarmStepS);
+      at.since_s = from > 0 ? from : -1;
     }
     own->prepare(plan);
     at.read = at.seen = &own->level();
@@ -564,10 +583,17 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
   if (jumped) demo_fx_jump(++o->jumps, read, o->demo_fx, o->fx_state, o->fx);
   o->demo_fx.draw_own = slot < 0;
   o->fx_state.models = &world_models(*o->world);
+  // In a scene of the film's own only those it says are dead fall, as it says.
+  o->fx.told_deaths = own != nullptr;
+  if (own != nullptr) own->bodies(game_.picture->ce.ragdolls);
   thread_local FxScene scene;
   const auto step = [&](const DemoState& now, double t, double dt) {
     demo_fx_scene(now, o->demo_fx, o->map.get(), view, scene);
+    // Who appears in a film's own scene is there at once: a teleport is asked for by name.
+    if (own != nullptr) scene.bodies.clear();
     if (std::exchange(o->fx_state.begin_within, false)) fx_begin_within(scene, o->fx_state);
+    if (own != nullptr)  // before the effects, which hear them fall and bleed where they tear
+      fall_told(*o->world, scene.models, fallen_level(*o->map, o->brushes), t);
     step_fx(scene, o->fx_state, t, dt, o->fx);
     demo_frame_things(now, o->fx);
   };
@@ -583,8 +609,8 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
     std::vector<DemoSound> unheard;
     for (double t = std::max(0.0, since_s + kWarmStepS); jumped && t < at_s - 1e-9;
          t += kWarmStepS) {
-      const DemoState& then =
-          own->frame(plan, gm::moment_at(plan, t), since_s, moment.eyes, clearly, unheard);
+      const DemoState& then = own->frame(plan, gm::moment_at(plan, plan.clock.film(t)), since_s,
+                                         moment.eyes, clearly, unheard);
       demo_fx_frame(then, o->demo_fx);
       step(then, t, since_s < 0 ? 0 : t - since_s);
       dt = at_s - t;
@@ -594,6 +620,8 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
         own->frame(plan, moment, since_s, moment.eyes, clearly, o->t.heard.started);
     demo_fx_frame(now, o->demo_fx);
     step(now, at_s, dt);
+    // Nothing of the game's is heard from here in a film but its bodies.
+    hear_fx(o->fx, o->t.heard.started, o->t.heard.started.size() + kMostBodySounds);
   } else {
     step(s, at_s, dt);
   }

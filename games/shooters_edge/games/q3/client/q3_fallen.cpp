@@ -295,8 +295,10 @@ void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
   drips_.clear();
   laid_.clear();
   meshes_.clear();
-  on_ = f.picture != nullptr && f.map != nullptr && f.picture->ce.ragdolls && !f.classic &&
-        gc::look::look_of(*f.picture) == gc::look::Look::modern;
+  told_ = f.fx != nullptr && f.fx->told_deaths;
+  on_ = f.picture != nullptr && f.map != nullptr &&
+        (told_ || (f.picture->ce.ragdolls && !f.classic &&
+                   gc::look::look_of(*f.picture) == gc::look::Look::modern));
   if (!on_) {
     if (!bodies_.bodies.empty()) clear_fallen(bodies_);
     living_.clear();
@@ -312,6 +314,18 @@ void Q3Fallen::begin(const ThingsFrame& f, const Q3Scene& scene) {
     living_.clear();
     tracer_ = std::make_unique<ge::bsp::BrushTracer>(*f.map);
     map_ = f.map;
+  }
+  if (told_) {
+    living_.clear();
+    blows_.clear();
+    begin_told(bodies_, t_);
+    world_ = {};
+    world_.brushes = tracer_.get();
+    world_.brush_mask = uint32_t(gc::kQ3MaskDeadSolid);
+    world_.gravity_m = kGravityUnits * kUnitM;
+    world_.movers = f.movers;
+    bleed(was_t);
+    return;
   }
   if (wound) living_.clear();
   begin_fallen(bodies_, t_);
@@ -436,7 +450,7 @@ int32_t Q3Fallen::lay(int32_t entity, const Stand& now, const Stand* before, boo
 }
 
 int32_t Q3Fallen::meet(const Figure& figure) {
-  if (!on_ || figure.pose == nullptr) return -1;
+  if (!on_ || told_ || figure.pose == nullptr) return -1;
   Stand now{figure.look, *figure.pose, figure.origin, figure.velocity, t_};
   FallenFigure as;
   as.entity = figure.entity + 1;
@@ -477,6 +491,30 @@ int32_t Q3Fallen::meet(const Figure& figure) {
   return lay(figure.entity, from, moved ? &was : nullptr, true);
 }
 
+int32_t Q3Fallen::meet_told(const Q3SceneFigure& figure, uint32_t look,
+                            const gc::Q3FigurePose& pose) {
+  if (!on_ || !told_ || !figure.death.body) return -1;
+  int32_t place = told_body(bodies_, figure.entity + 1, figure.death, t_);
+  if (place < 0) {
+    if (look >= looks_.size() || !looks_[look].makeup.valid()) return -1;
+    looks_[look].makeup.wait();  // a film waits for him: the picture is the same at every showing
+    Born born;
+    born.makeup = makeup_now(looks_[look].makeup);
+    if (born.makeup == nullptr || !points({look, pose, figure.origin, {}, t_}, now_)) return -1;
+    born.figure.entity = figure.entity + 1;
+    born.figure.kin = &kKin;
+    born.figure.dead = true;
+    put(q3_to_world(figure.origin), born.figure.at);
+    born.look = look;
+    born.verts = now_;
+    place = lay_told(bodies_, world_, born, figure.death, t_);
+    if (place < 0) return -1;
+    laid_.push_back({figure.entity, bodies_.bodies[size_t(place)].serial});
+  }
+  step_told(bodies_, world_, place, t_);
+  return place;
+}
+
 Q3ThingSize Q3Fallen::room(const Q3ThingSize& figure) {
   const ge::bsp::app::MeshRoom all =
       FallenMeshes::room({figure.meshes, figure.vertices, figure.indices});
@@ -487,6 +525,7 @@ void Q3Fallen::draw(const ThingsFrame& f, ca::Q3MeshList& list, const ge::bsp::a
                     const ca::Q3FrameEyes& eyes, int32_t own, bool own_shown) {
   meshes_.clear();
   if (!on_) return;
+  if (told_) end_told(bodies_);
   meshes_.draw({f, bodies_, list, most, eyes, own, own_shown}, [&](const Fallen& b) {
     return FallenDress{b.look < looks_.size() ? &looks_[b.look].mesh : nullptr};
   });

@@ -76,6 +76,7 @@ struct Q3Gib {
   int32_t seen_ms = 0;
   int32_t ends_ms = 0;  // it is gone from here on
   bool resting = false;
+  bool told = false;     // a film's, put in flight anew each frame (Q3EffectMeshes::told)
   bool stained = false;  // it has left its stain
   float kept = 0.6f;     // the share of its speed it keeps off whatever it strikes
   // A shell: how it lay when thrown and how fast it turns in flight (degrees, and degrees a

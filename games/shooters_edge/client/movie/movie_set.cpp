@@ -17,6 +17,7 @@
 #include "server/hosted.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
+#include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/client/listen/host_dedicated.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
@@ -35,7 +36,8 @@ constexpr double kChest = 0.35;   // a shot leaves this share of the eyes' heigh
 constexpr double kHand = 18;      // and this far ahead of him, units
 constexpr double kFlashS = 0.1;   // a gun's flash
 constexpr int kFlashBit = 2;      // the protocol's
-constexpr int kMostActors = 512;  // entity numbers kept for the figures, the missiles after them
+constexpr int kMostActors = 512;  // entity numbers kept for the figures, the pieces after them
+constexpr int kMostGibs = 512;    // and for those, the missiles after them
 
 sh::Vec3f map_place(const Vec3& p) {
   return {static_cast<float>(p.x), static_cast<float>(p.z), static_cast<float>(p.y)};
@@ -48,6 +50,26 @@ Vec3 along(const Vec3& a, const Vec3& b, double share) {
 double apart(const Vec3& a, const Vec3& b) {
   return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +
                    (a.z - b.z) * (a.z - b.z));
+}
+
+// Which death of the film's this is: the chances of it are drawn from it.
+uint32_t seed_of(const gm::ActorTrack& who, const gm::Death& d) {
+  const auto ms = static_cast<uint32_t>(std::lround(d.from_s * 1000));
+  return static_cast<uint32_t>(who.line) * 7919u + ms * 2u + 1u;
+}
+
+// How `a` died, for a body or pieces; not told when it lives or an animation shows it.
+// `bodies`: one blown apart tears as a body.
+ToldDeath told(const gm::Plan& plan, const gm::ActorMoment& a, bool bodies) {
+  ToldDeath d;
+  if (a.dead == nullptr || a.dead->how == gm::Death::How::clip) return d;
+  d.since_s = std::max(0.0, a.dead_s);
+  d.gibbed = a.dead->how == gm::Death::How::gibbed;
+  d.body = !d.gibbed || bodies;
+  d.pose_s = a.legs.at_s;
+  d.push = map_place(a.dead->push), d.velocity = map_place(a.dead->vel);
+  d.seed = seed_of(plan.actors[static_cast<size_t>(a.actor)], *a.dead);
+  return d;
 }
 
 // One of the film's fires: where from, where to and how long it flies.
@@ -147,6 +169,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
   out.cast.outside = all.outside;
   out.cast.face = all.face;
   out.cast.tell = all.tell;
+  out.cast.pieces = all.pieces;
   if (all.read != nullptr) {
     all.read(files, out.cast.figures, out.clips);
     return !out.cast.figures.empty();
@@ -158,6 +181,10 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
         model.form != ge::classic::content::ModelForm::morph)
       continue;
     out.clips.push_back(film_clips(model.morph));
+    f.limp =
+        (f.player || (module->corpse_marks != nullptr && !module->corpse_marks(f.model).empty())) &&
+        std::ranges::any_of(out.clips.back(), [](const FilmClip& c) { return death_clip(c.name); });
+    f.gibs = all.pieces != nullptr && !all.pieces(f, 1).empty();
     out.cast.figures.push_back(std::move(f));
   }
   return !out.cast.figures.empty();
@@ -221,6 +248,11 @@ void MovieSet::prepare(const gm::Plan& plan) {
     else if (!a.who->model.empty())
       model(a.who->model);
     for (const gm::Held& h : a.held) shot(h.thing);
+    if (const FilmFigure* f = cast_.cast.figure(a.who->figure);
+        f != nullptr && cast_.cast.pieces != nullptr && cast_.cast.put == nullptr)
+      for (const gm::Death& d : a.deaths)
+        if (d.how == gm::Death::How::gibbed)
+          for (const FilmPiece& p : cast_.cast.pieces(*f, seed_of(a, d))) model(p.model);
   }
   for (const gm::Happening& h : plan.happenings) {
     if (h.kind == gm::Happening::Kind::fire) shot(h.name);
@@ -253,9 +285,12 @@ DemoEntity& MovieSet::entity(int id) {
   return e;
 }
 
-void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, int& slot) {
+void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, int& slot,
+                      const Trace& clear) {
   const gm::ActorTrack& track = plan.actors[static_cast<size_t>(a.actor)];
   const gm::ActorLine* const who = track.who;
+  // The dead fire no more: what it did is as it was when it died.
+  const double lived_s = a.dead != nullptr ? t - a.dead_s : t;
   const float lift = lift_ != nullptr && who != nullptr ? lift_(*who) : 0;
   if (cast_.cast.put != nullptr) {
     if (who == nullptr) return;
@@ -275,11 +310,19 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
     b.look_pitch = static_cast<float>(a.look_pitch * kDegrees);
     b.legs = a.legs.clip, b.upper = a.upper.clip, b.upper_s = a.upper.at_s;
     b.moving = a.moving;
+    b.death = told(plan, a, bodies_);
+    if (a.dead != nullptr && b.death.told()) {
+      b.origin = map_place(a.dead->pos);
+      b.origin.z += lift;
+      b.moving = false;
+    }
     b.held = a.holds != nullptr ? cast_.cast.shot(*a.holds) : nullptr;
     for (const gm::Happening& h : plan.happenings) {
-      if (h.kind != gm::Happening::Kind::fire || h.actor != a.actor || h.from_s > t) continue;
+      if (h.kind != gm::Happening::Kind::fire || h.actor != a.actor) continue;
+      const double at = plan.clock.at(h.from_s);
+      if (at > lived_s) continue;
       b.fires++;
-      b.fired_s = t - h.from_s;
+      b.fired_s = lived_s - at;
     }
     scene_.bodies.push_back(std::move(b));
     return;
@@ -318,9 +361,10 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
   if (clips != nullptr) {
     const int idle = track.figure != nullptr ? track.figure->clip(track.figure->idle) : -1;
     for (const gm::Happening& h : plan.happenings) {
-      if (h.kind != gm::Happening::Kind::fire || h.actor != a.actor || h.from_s > t) continue;
-      const double age = t - h.from_s;
-      flash = flash || age < kFlashS;
+      if (h.kind != gm::Happening::Kind::fire || h.actor != a.actor) continue;
+      const double age = lived_s - plan.clock.at(h.from_s);
+      if (age < 0) continue;
+      flash = flash || (a.dead == nullptr && age < kFlashS);
       const int fires = film_clip(
           *clips, f->player && held != nullptr && !held->clip.empty() ? -1.0f : f->attack_frame,
           held != nullptr && !held->clip.empty() ? held->clip : "attack");
@@ -335,6 +379,22 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
       body.frame =
           c.first + std::clamp(static_cast<int>(clip_s / kFilmFrameS + 1e-6), 0, c.count - 1);
     }
+  }
+  if (a.dead != nullptr && a.dead->how != gm::Death::How::clip) {
+    body.origin = map_place(a.dead->pos);
+    body.origin.z += lift;
+    const ToldDeath death = told(plan, a, bodies_ && f != nullptr && f->limp);
+    if (!death.body) {
+      if (in_slot) slot++;  // the others keep theirs
+      if (f != nullptr) gibs(*f, a, death, body.origin, clear);
+      return;
+    }
+    const int lies = clips == nullptr ? -1 : film_clip(*clips, -1, "death");
+    if (a.dead_s <= longest_dead_s_)
+      body.death = death;
+    else if (lies >= 0)
+      body.frame =
+          (*clips)[static_cast<size_t>(lies)].first + (*clips)[static_cast<size_t>(lies)].count - 1;
   }
   if (flash) body.effects |= level_.format == DemoFormat::q2 ? 0 : kFlashBit;
 
@@ -376,6 +436,19 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
     now_.angles = {static_cast<float>(-a.look_pitch * kDegrees), body.angles.y, 0};
 }
 
+// What `f` was blown into, where it died: each piece an entity of its own.
+void MovieSet::gibs(const FilmFigure& f, const gm::ActorMoment& a, const ToldDeath& death,
+                    const sh::Vec3f& place, const Trace& clear) {
+  for (const FilmGib& g : gibs_.of(cast_.cast, f, a.actor, death, place, clear)) {
+    if (gib_ >= kMostGibs) return;
+    DemoEntity& e = entity(kMostActors + gib_++);
+    e.model = model(g.piece.model);
+    e.effects = g.piece.bits;
+    e.origin = g.at;
+    e.angles = g.angles;
+  }
+}
+
 void MovieSet::missile(const std::string& name, int bits, const Vec3& from, const Vec3& to,
                        double share, int id) {
   DemoEntity& e = entity(id);
@@ -397,11 +470,18 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
   scene_.t = now.world_s;
   scene_.eyes = hide;
   int slot = 0;
+  gib_ = 0;
+  // The last to die are bodies, as many as there is room for.
+  std::vector<double> dead;
+  for (const gm::ActorMoment& a : now.actors)
+    if (a.dead != nullptr && a.dead->how != gm::Death::How::clip) dead.push_back(a.dead_s);
+  std::ranges::sort(dead);
+  longest_dead_s_ = dead.size() > kFallenPlaces ? dead[kFallenPlaces - 1] : 1e9;
   for (const gm::ActorMoment& a : now.actors) {
     if ((a.actor == hide && cast_.cast.put == nullptr) ||
         plan.actors[static_cast<size_t>(a.actor)].player)
       continue;
-    figure(plan, a, now.world_s, slot);
+    figure(plan, a, now.world_s, slot, clear);
   }
   // All of it on the world's clock, which a scene's `speed to` slows down.
   const double t = now.world_s;
@@ -423,7 +503,14 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
     s.origin = map_place(at);
     started.push_back(s);
   };
-  int id = kMostActors;
+  for (const gm::ActorTrack& a : plan.actors) {
+    const FilmFigure* const f = a.who != nullptr ? cast_.cast.figure(a.who->figure) : nullptr;
+    for (const gm::Death& d : a.deaths)
+      if (f != nullptr && d.how == gm::Death::How::gibbed && began(plan.clock.at(d.from_s)) &&
+          plan.page(d.from_s) == now.page)
+        hear(f->torn, d.pos, static_cast<int>(&a - plan.actors.data()));
+  }
+  int id = kMostActors + kMostGibs;
   for (const gm::Happening& h : plan.happenings) {
     id++;
     const double from_s = plan.clock.at(h.from_s), to_s = plan.clock.at(h.to_s);

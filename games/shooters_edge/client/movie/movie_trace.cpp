@@ -87,10 +87,12 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
                                   ? "players/" + drawn.looks[k]
                                   : model_of(e.model);
     const sh::Vec3f& as_read = k < read.players.size() ? read.players[k].origin : e.origin;
+    const bool fell = e.death.told();  // thrown: it has no feet on the ground
     DemoEntity facing = e;  // told by where he looks: his body leans by a part of it alone
     facing.angles = player_look(drawn, static_cast<int>(k), e);
     thing("player " + std::to_string(k + 1) + (said.empty() ? "" : " " + said), model, facing,
           as_read, kPlayerSnapUnits);
+    out.back().carried = fell;
   }
   for (size_t k = 1; k < drawn.entities.size(); k++) {
     const DemoEntity& e = drawn.entities[k];
@@ -104,8 +106,9 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
     thing("#" + std::to_string(k) + " " + std::filesystem::path(model).stem().string(), model,
           facing, as_read, kEntitySnapUnits);
     // A rocket, a grenade or a thing that lies there has no feet to walk with.
-    out.back().carried = std::none_of(cast.figures.begin(), cast.figures.end(),
-                                      [&](const FilmFigure& f) { return f.model == model; });
+    out.back().carried =
+        e.death.told() || std::none_of(cast.figures.begin(), cast.figures.end(),
+                                       [&](const FilmFigure& f) { return f.model == model; });
   }
   if (cast.tell != nullptr) {
     std::vector<FilmPart> parts;

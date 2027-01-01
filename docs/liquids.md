@@ -213,7 +213,11 @@ smoke (`kLakeSmoke`): a pale sky mirrored whole turns orange melt pink and black
 **Its air** is the next section's. A fog a map lays over all of a place (`render/fog.hpp`) would grey
 the black of the lake's rock, so the lake keeps part of its own contrast through it (`lava_haze`).
 
-**Bubbles and drops** are solid shapes over the surface (`vs_blob`), lit by the same rules.
+**Bubbles and drops** are solid shapes over the surface (`vs_blob`), lit by the same rules. Drops are
+fine: 1 to 4 cm in radius from a blast, half that from a bubble, half of them finer still and leaving no
+splat (`throw_drops`). What stands over the melt stops them: a drop is gone for good from the moment its
+flight meets a cell of the cover with less room than it needs (`lava_drop_flies`), and a bubble too high
+for the room over it is not drawn.
 
 **Its light moves** (`lava_lamp_level`). How brightly the lake glows round a point against its mean:
 the level of a lamp that stands for that much of a pool, so the walls dim as it crusts over and flare

@@ -43,6 +43,7 @@ constexpr std::string_view kClips[] = {
 static_assert(std::size(kClips) == size_t(gc::kQ3AnimFileCount));
 
 constexpr int kFirstBody = 512;           // the entity numbers the film's own figures take
+constexpr double kBurstNewS = 0.1;        // a burst come to later than this has thrown its blood
 constexpr int kLiesFlat = 255;            // a direction byte that names no wall
 constexpr float kWalk = 150, kRun = 320;  // units a second
 
@@ -91,7 +92,10 @@ void read(const gc::content::SearchPath& files, std::vector<FilmFigure>& figures
                        .run = kRun,
                        .eyes = 26,
                        .idle = "idle",
-                       .upper_free = true});
+                       .upper_free = true,
+                       .limp = true,
+                       .gibs = true,
+                       .torn = "player/gibsplt1.wav"});
   }
 }
 
@@ -113,6 +117,8 @@ Q3SceneFigure figure(const FilmBody& b, bool own, int32_t now) {
   f.pose.now_ms = now;
   f.weapon = weapon_of(b.held);
   const bool fist = f.weapon == gc::kQ3Gauntlet;
+  f.death = b.death;
+  if (b.death.told()) f.weapon = gc::kQ3WeaponNone;  // let go of
   int32_t legs = b.legs >= 0 ? b.legs : int32_t{gc::kQ3LegsIdle};
   int32_t torso = b.upper;
   if (torso >= 0 && torso <= gc::kQ3AnimDead3) {  // a death is the whole body's
@@ -226,6 +232,15 @@ void put(const FilmScene& film, DemoState& s) {
     scene.figures.push_back(figure(b, b.id == film.eyes, scene.time_ms));
   }
   std::vector<Q3LiveEffect> live;
+  for (const FilmBody& b : film.bodies) {  // the blood of whoever is blown apart
+    if (!b.death.told() || !b.death.gibbed || b.figure == nullptr) continue;
+    Q3EffectAsk ask;
+    ask.event = gc::kQ3EvGibPlayer;
+    ask.at = b.origin;
+    const size_t had = live.size();
+    q3_effects_start(ask, scene.time_ms - int32_t(b.death.since_s * 1000), live);
+    for (size_t i = had; i < live.size(); i++) live[i].listed = b.death.since_s > kBurstNewS;
+  }
   for (const FilmShown& w : film.shown) {
     if (w.shot != nullptr && w.age_s < w.flight_s) {
       const Vec3f way = w.to - w.from;
@@ -344,6 +359,7 @@ void tell(const DemoState& s, const gc::content::SearchPath& files, std::shared_
     legs.animation = clip_name(table->second, in.legs_anim, pose.legs_frame, was->second.legs);
     legs.frame = pose.legs_frame, legs.last_frame = pose.legs_before;
     legs.mix = double(pose.legs_back), legs.moved = moved;
+    legs.carried = f.death.told();  // thrown: no feet on the ground
     FilmPart torso = part(f, who, figure, "torso", "upper.md3", pose.torso);
     torso.animation = clip_name(table->second, in.torso_anim, pose.torso_frame, was->second.torso);
     torso.frame = pose.torso_frame, torso.last_frame = pose.torso_before;
