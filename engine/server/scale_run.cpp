@@ -462,11 +462,11 @@ void Scaler::run_beside(Game& g, int64_t at) {
   for (const std::string& line : said) say(stdout, "%s\n", line.c_str());
 }
 
-// The hub, from the start to the end: it shows the ports that answer, with no server running too.
+// The hub runs as long as `--scale` does: with every game asleep its pages still list the ports.
 void Scaler::run_hub(int64_t at) {
   std::vector<std::string> words, said;
   if (set.hub != nullptr && set.hub_on != 0 && !ending) {
-    // The servers, and the TVs that may come to stand beside them.
+    // scale_port and scale_tv_ports of each game: a TV's own record puts Watch on its server.
     std::string servers;
     const auto ask = [&servers](const std::string& ports) {
       servers += (servers.empty() ? "127.0.0.1:" : ",127.0.0.1:") + ports;
