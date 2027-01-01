@@ -182,7 +182,7 @@ TEST(the_games_own_pieces_fly_and_lie_still) {
       jumped.of(c.cast, c.cast.figures[0], 0, d, place, floor_only);
   CHECK(now->size() == 2 && then.size() == 2);
   for (size_t i = 0; i < now->size() && i < then.size(); ++i) {
-const cl::FilmGib& g = (*now)[i];
+    const cl::FilmGib& g = (*now)[i];
     CHECK_MSG(g.still && g.at.x > 50 && std::fabs(g.at.z) < 4,
               std::to_string(g.at.x) + " " + std::to_string(g.at.z) + " still " +
                   std::to_string(g.still));
@@ -193,7 +193,8 @@ const cl::FilmGib& g = (*now)[i];
 TEST(a_film_tells_who_dies_limp_and_who_in_pieces) {
   const cl::ReadCast c = cast();
   gm::Plan plan;
-  plan_of(c, "  ann dies limp toward 90 force 400 up 30 meanwhile\n  bo dies gibbed meanwhile\n", plan);
+  plan_of(c, "  ann dies limp toward 90 force 400 up 30 meanwhile\n  bo dies gibbed meanwhile\n",
+          plan);
   for (const bool bodies : {true, false}) {
     cl::MovieSet set(c, level(), true);
     set.bodies(bodies);
