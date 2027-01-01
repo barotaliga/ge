@@ -33,6 +33,7 @@
 #include "cli/game/gamecli.hpp"
 #include "server/main.hpp"
 #include "server/process.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/client/content/data_folders.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
 #include "shooters_edge/client/content/game_home_setup.hpp"
@@ -164,6 +165,20 @@ bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std:
   return true;
 }
 
+// What the server writes for a game in the player's own folder goes in that folder's `se/`
+// (classic/content/game_homes.hpp), unless the command line says where.
+void keep_in_home(const std::vector<char*>& given, std::vector<std::string>& owned) {
+  std::string root;
+  for (const char* w : given) {
+    if (std::strncmp(w, "--keep=", 7) == 0) return;
+    if (std::strncmp(w, "--root=", 7) == 0) root = w + 7;
+  }
+  for (const std::string& w : owned)
+    if (w.starts_with("--root=")) root = w.substr(7);
+  if (const std::string keep = ge::classic::content::kept_root(root); !keep.empty())
+    owned.push_back("--keep=" + keep);
+}
+
 int main(int argc, char** argv) {
   // `+set fs_data` and its kin are this program's own words, never the server console's.
   std::vector<std::string> words(argv, argv + argc);
@@ -176,9 +191,10 @@ int main(int argc, char** argv) {
   bool help = false;
   std::vector<char*> args;
   std::vector<std::string> owned;
-  owned.reserve(static_cast<size_t>(argc) + 1);  // `args` points into it: never reallocated
+  owned.reserve(static_cast<size_t>(argc) + 2);  // `args` points into it: never reallocated
   const shooters_edge::net::NetModule* module = nullptr;
   if (!pick_game(argc, argv, args, owned, help, module, said)) return 1;
+  keep_in_home(args, owned);
   for (std::string& w : owned) args.push_back(w.data());
   if (help && module == nullptr)
     std::puts(
