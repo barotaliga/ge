@@ -110,6 +110,9 @@ bool quake_torn(int kind, int health, bool& torn);  // told for Quake's kinds al
 void quake_falls(Q2Server& s, const Q2Monster& m);
 // The zombie's knockdown: a blow it lived through (told whether it went down), and its step.
 bool quake_knocked(Q2Server& s, Q2Monster& m, int damage);
+// What a blow of `damage` does to one that has only so much given back (`mends_left`): its end when
+// that is spent.
+int quake_worn(const Q2Server& s, Q2Monster& m, int damage);
 bool quake_down(Q2Server& s, Q2Monster& m);  // false: up
 int ranged_count(const Kind& k);
 int pick_ranged(Q2Server& s, const Q2Monster& m, float dist);

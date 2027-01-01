@@ -108,6 +108,27 @@ TEST(a_recording_with_a_stuffed_command_before_its_server_data_plays) {
   CHECK(!cl::is_q2_demo(cut));
 }
 
+TEST(a_recording_whose_server_data_follows_a_command_in_its_own_block_plays) {
+  // A server with its own commands for a client signing on writes them in front of the server data,
+  // in the same message: a live match watched on a page of the hub opens so.
+  const std::vector<uint8_t> plain = cl::q2_fixture(4, 7);
+  std::vector<uint8_t> said = {11, '\n', 0, 10, 2, 'h', 'i', '\n', 0, 6};
+  const size_t len = (plain[0] | plain[1] << 8) + said.size();
+  std::vector<uint8_t> file = {static_cast<uint8_t>(len), static_cast<uint8_t>(len >> 8), 0, 0};
+  file.insert(file.end(), said.begin(), said.end());
+  file.insert(file.end(), plain.begin() + 4, plain.end());
+  CHECK(cl::is_q2_demo(file));
+  CHECK(cl::is_q2_recording(file) == cl::is_q2_recording(plain));
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(file, d, error), error);
+  cl::DemoRead end{};
+  const Read r = read_all(d, end, error);
+  CHECK_MSG(end == cl::DemoRead::end, error);
+  CHECK(r.frames == 40);
+  CHECK(d.state.map == "yard");
+}
+
 TEST(an_entity_s_event_plays_its_sound_for_its_frame_alone) {
   // The second player steps each second and lands hard on frame 30: a footstep (one of the four
   // steps, the body channel) and the hard landing (`*fall2.wav`, the player's own), each started

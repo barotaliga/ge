@@ -224,6 +224,10 @@ void Serve<D, G, Text>::take_events() {
         if (!words.empty()) d().rules_words(n, words);
         break;
       }
+      case EventKind::tail:
+        if constexpr (requires { d().rules_tail(n, e.text); })
+          if (known) d().rules_tail(n, e.text);
+        break;
       case EventKind::dropped:
         if (n >= 0 && size_t(n) < forget_drop.size() && forget_drop[size_t(n)] > 0) {
           forget_drop[size_t(n)]--;

@@ -76,6 +76,8 @@ bool talk_route(const sv::RulesCommon* game, int earshot, int talker, int listen
 inline bool talk_mutes(const TalkState& t, int talker) {
   return !t.heard || (talker >= 0 && talker < 32 && ((t.ignored >> talker) & 1u) != 0);
 }
+// The same for a game without those rules: `near_by`, whether he stands within earshot.
+bool talk_route(bool spectalk, bool near_by, int listener, VoiceTo to, int one, const TalkPair& p);
 // A client's talk word (voicetarg, unmuteall, muteall, vignore) applied to `t`: true when it was
 // one. `slots`: the slots there are.
 bool talk_word(TalkState& t, const ge::quakec::Words& w, int slots);

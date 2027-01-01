@@ -234,6 +234,7 @@ void monster(Io& io, Q2Monster& m) {
   io.since(20, m.stagger_until, 0.0);
   io.since(21, m.match_harm, 1.0f);
   io.since(21, m.match_left, 0.0f);
+  io.since(22, m.mends_left, -1);
 }
 
 template <class Io>
