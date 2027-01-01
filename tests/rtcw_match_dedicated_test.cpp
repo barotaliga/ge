@@ -25,6 +25,7 @@
 #include "net/transport.hpp"
 #include "replay/metadata_stream.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
@@ -252,6 +253,19 @@ TEST(the_match_s_log_is_added_to_a_file) {
   const size_t ended = text.find("ShutdownGame:", first);
   CHECK(ended != std::string::npos);
   CHECK(text.find("InitGame: ", ended) != std::string::npos);
+
+  // In a folder that carries everything with it, the log is in its `se/`.
+  const auto before = fs::file_size(root / "main" / "games.log");
+  ge::classic::content::set_game_homes(
+      {.homes = {{.install = fs::canonical(root).string(), .keeps = (root / "se").string()}},
+       .shared_config = {}});
+  {
+    Match m(c);
+    m.run(1);
+  }
+  ge::classic::content::set_game_homes({});
+  CHECK(fs::file_size(root / "se" / "main" / "games.log") > 0);
+  CHECK(fs::file_size(root / "main" / "games.log") == before);
 }
 
 TEST(settings_follow_the_map_and_the_kind_of_match_its_layout) {
@@ -329,7 +343,8 @@ TEST(the_server_is_a_match_or_the_campaign_by_its_map) {
   };
   for (const char* word : {"spmap", "map", "addbot", "loadgame", "start_match"})
     CHECK_MSG(has_word(word) == 1, word);
-  for (const char* rule : {"g_gametype", "g_gameskill", "g_maxlives", "bot_minplayers", "sv_save"})
+  for (const char* rule :
+       {"g_gametype", "g_gameskill", "g_maxlives", "bot_minplayers", "sv_save", "g_log"})
     CHECK_MSG(std::count_if(
                   game.rules, game.rules + game.rule_count,
                   [rule](const gs::GameRule& r) { return std::string_view(rule) == r.name; }) == 1,
