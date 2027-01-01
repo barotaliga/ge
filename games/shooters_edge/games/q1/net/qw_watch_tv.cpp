@@ -129,13 +129,29 @@ void got_in(WatchTv& w) {
   say(w, "in the match on " + gn::to_string(w.server));
 }
 
+bool loops_back(const gn::Address& a) {
+  const gn::Address v6 = [] {
+    gn::Address one;
+    one.family = gn::Family::ipv6;
+    one.bytes[15] = 1;
+    return one;
+  }();
+  if (a.family == gn::Family::ipv4) return a.bytes[0] == 127;
+  return a.family == gn::Family::ipv6 && std::equal(a.bytes, a.bytes + 16, v6.bytes);
+}
+
 }  // namespace
+
+gn::Address upstream_address(const gn::Address& bind, const gn::Address& server) {
+  gn::Address any = bind;
+  any.port = 0;
+  if (loops_back(bind) && !loops_back(server)) std::fill_n(any.bytes, 16, uint8_t{0});
+  return any;
+}
 
 bool watch_tv_open(WatchTv& w, const gn::Address& bind, const gn::Address& server,
                    const WatchTvConfig& config, std::string& error) {
-  gn::Address any = bind;
-  any.port = 0;
-  if (!gn::open_udp_transport(w.up, any, &error)) return false;
+  if (!gn::open_udp_transport(w.up, upstream_address(bind, server), &error)) return false;
   if (!gn::open_udp_transport(w.down, bind, &error)) return false;
   if (config.web_port != 0) {
     gn::Address at = bind;

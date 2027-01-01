@@ -132,6 +132,14 @@ struct Rig {
 
 }  // namespace
 
+TEST(a_node_kept_to_this_machine_reaches_servers_elsewhere) {
+  const gn::Address here = gn::loopback_v4(27900), far = gn::ipv4(192, 0, 2, 7, 27500);
+  CHECK(cn::upstream_address(here, far) == gn::ipv4(0, 0, 0, 0, 0));
+  CHECK(cn::upstream_address(here, gn::loopback_v4(27500)) == gn::loopback_v4(0));
+  const gn::Address card = gn::ipv4(192, 0, 2, 9, 27900);  // one of several network cards
+  CHECK(cn::upstream_address(card, far) == gn::ipv4(192, 0, 2, 9, 0));
+}
+
 TEST(a_window_joined_to_the_node_is_sent_the_servers_match) {
   auto owned = std::make_unique<Rig>();
   Rig& r = *owned;

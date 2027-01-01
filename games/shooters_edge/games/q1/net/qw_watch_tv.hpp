@@ -76,6 +76,9 @@ struct WatchTv {
   std::vector<std::string> log;  // what happened, in the operator's words, oldest first
 };
 
+// Where the watcher's own socket opens: where the node does, but on every address when that one
+// reaches only this machine and the server is elsewhere.
+gn::Address upstream_address(const gn::Address& bind, const gn::Address& server);
 // The node bound at `bind` (and the WebSocket's port on the same host), its watcher joining
 // `server`. False with the reason when a socket does not open.
 bool watch_tv_open(WatchTv& w, const gn::Address& bind, const gn::Address& server,
