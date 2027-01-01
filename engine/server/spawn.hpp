@@ -52,6 +52,9 @@ struct Hosted {
   std::string log;
   long long started = 0;  // seconds since the epoch
   std::string command;    // as started, a password shown as ***
+  // The system service that runs it (the CLI's `service add`), which starts it again by itself
+  // under another process: its stop is the service's ("": started by a program).
+  std::string service;
 };
 
 // The record's path for `port` in the folder `state`.

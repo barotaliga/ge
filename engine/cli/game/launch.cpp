@@ -42,32 +42,9 @@ using server::process_stop;
 using server::program_path;
 using server::spawn_detached;
 
-namespace {
-
-using server::Hosted;
-
-std::string record_path(const Ctx& ctx, int port) {
-  return server::hosted_path(ctx.places.state, port);
-}
-bool read_record(const std::string& p, Hosted& h) { return server::hosted_read(p, h); }
-bool write_record(const Ctx& ctx, const Hosted& h) {
-  return server::hosted_write(ctx.places.state, h);
-}
-std::vector<Hosted> records(const Ctx& ctx) { return server::hosted_list(ctx.places.state); }
-
-std::string hosted_json(const Hosted& h, bool alive) {
-  return json_obj({{"port", json_num(h.port)},
-                   {"kind", json_str(h.kind)},
-                   {"pid", json_num(h.pid)},
-                   {"running", json_bool(alive)},
-                   {"log", json_str(h.log)},
-                   {"started", json_num(h.started)},
-                   {"command", json_str(h.command)}});
-}
-
 std::string bin_dir(const Ctx& ctx) { return ctx.flag("bin", ctx.self_dir); }
 
-std::string tail(const std::string& path, int lines) {
+std::string log_tail(const std::string& path, int lines) {
   std::ifstream f(path, std::ios::binary);
   std::vector<std::string> all;
   std::string l;
@@ -79,17 +56,27 @@ std::string tail(const std::string& path, int lines) {
   return out;
 }
 
-std::string joined(const std::vector<std::string>& argv) {
+std::string shown_words(const std::vector<std::string>& argv) {
   std::string s;
   for (const std::string& a : argv) {
-    const bool q = a.find_first_of(" \t\"") != std::string::npos || a.empty();
-    s += (s.empty() ? "" : " ") + (q ? "\"" + a + "\"" : a);
+    std::string w = a;
+#ifndef _WIN32
+    // What a shell would still read inside double quotes stands in single ones, so the line can be
+    // pasted.
+    if (a.find_first_of("\"$`\\!") != std::string::npos) {
+      w = "'";
+      for (const char c : a) w += c == '\'' ? std::string("'\\''") : std::string(1, c);
+      s += (s.empty() ? "" : " ") + w + "'";
+      continue;
+    }
+#endif
+    if (a.find_first_of(" \t\"'&|;<>()#~") != std::string::npos || a.empty()) w = "\"" + a + "\"";
+    s += (s.empty() ? "" : " ") + w;
   }
   return s;
 }
 
-// Whether a server answers its status query on this machine's `port` within `wait_ms`.
-bool answers(const Ctx& ctx, int port, int wait_ms) {
+bool server_serves(const Ctx& ctx, int port, int wait_ms) {
   const Asks ask = asks(ctx);
   if (ask.query.status == nullptr) return true;
   gn::Transport t;
@@ -121,6 +108,34 @@ bool answers(const Ctx& ctx, int port, int wait_ms) {
   return ok;
 }
 
+namespace {
+
+using server::Hosted;
+
+std::string record_path(const Ctx& ctx, int port) {
+  return server::hosted_path(ctx.places.state, port);
+}
+bool read_record(const std::string& p, Hosted& h) { return server::hosted_read(p, h); }
+bool write_record(const Ctx& ctx, const Hosted& h) {
+  return server::hosted_write(ctx.places.state, h);
+}
+// Every record, a service's with the process it runs as now.
+std::vector<Hosted> records(const Ctx& ctx) {
+  refresh_service_records(ctx);
+  return server::hosted_list(ctx.places.state);
+}
+
+std::string hosted_json(const Hosted& h, bool alive) {
+  return json_obj({{"port", json_num(h.port)},
+                   {"kind", json_str(h.kind)},
+                   {"pid", json_num(h.pid)},
+                   {"running", json_bool(alive)},
+                   {"log", json_str(h.log)},
+                   {"started", json_num(h.started)},
+                   {"command", json_str(h.command)},
+                   {"service", json_str(h.service)}});
+}
+
 int int_flag(const Ctx& ctx, const char* name, int fallback) {
   const std::string v = ctx.flag(name);
   return v.empty() ? fallback : std::atoi(v.c_str());
@@ -146,10 +161,10 @@ int started(Ctx& ctx, const Hosted& h) {
   const std::string port = std::to_string(h.port);
   bool serving = true;
   if (dedicated) {
-    serving = answers(ctx, h.port, 10000);
+    serving = server_serves(ctx, h.port, 10000);
     if (!serving && !process_alive(h.pid))
       return refuse(
-          ctx, 1, "the server stopped as it started:\n" + tail(h.log, 12),
+          ctx, 1, "the server stopped as it started:\n" + log_tail(h.log, 12),
           "fix what its log says, then " + std::string(ctx.spec.cli) + " host --dedicated");
   }
   // Asked to open the port: the router's answer (PCP and NAT-PMP answer in a moment; UPnP's
@@ -260,12 +275,15 @@ int cmd_host(Ctx& ctx) {
                   std::string(ctx.spec.title) + " has no " +
                       (dedicated ? "dedicated server" : "listen server in its window"),
                   std::string(ctx.spec.cli) + " host" + (dedicated ? "" : " --dedicated"));
+  refresh_service_records(ctx);
   Hosted was;
   if (read_record(record_path(ctx, ask.port), was) && process_alive(was.pid))
     return refuse(ctx, 1,
                   "this CLI already runs a server on port " + std::to_string(ask.port) +
                       " (process " + std::to_string(was.pid) + ")",
-                  std::string(ctx.spec.cli) + " host stop " + std::to_string(ask.port) +
+                  std::string(ctx.spec.cli) +
+                      (was.service.empty() ? " host stop " + std::to_string(ask.port)
+                                           : " service stop " + was.service) +
                       ", or another --port");
   if (dedicated) return host_dedicated(ctx, ask);
   ask.commands = fs::absolute(server::hosted_commands_path(ctx.places.state, ask.port)).string();
@@ -281,7 +299,7 @@ int cmd_host(Ctx& ctx) {
     if (masked[i] == "--password=" + ask.password) masked[i] = "--password=***";
     if (masked[i] == "+sv_password" && i + 1 < masked.size()) masked[++i] = "***";
   }
-  const std::string shown = joined(masked);
+  const std::string shown = shown_words(masked);
   if (ctx.has("dry-run"))
     return answer(ctx,
                   json_obj({{"kind", json_str("listen")},
@@ -299,7 +317,8 @@ int cmd_host(Ctx& ctx) {
   long pid = 0;
   std::string error;
   if (!spawn_detached(argv, "", log, pid, error)) return refuse(ctx, 1, error, "read " + log);
-  const Hosted h{pid, ask.port, "listen", log, static_cast<long long>(std::time(nullptr)), shown};
+  const Hosted h{pid,   ask.port, "listen", log, static_cast<long long>(std::time(nullptr)),
+                 shown, ""};
   write_record(ctx, h);
   return started(ctx, h);
 }
@@ -314,7 +333,8 @@ int cmd_host_list(Ctx& ctx) {
     running += alive ? 1 : 0;
     rows.push_back(hosted_json(h, alive));
     text += std::to_string(h.port) + "  " + h.kind + "  " + (alive ? "running" : "stopped") +
-            "  process " + std::to_string(h.pid) + "  " + h.log + "\n";
+            "  process " + std::to_string(h.pid) + "  " + h.log +
+            (h.service.empty() ? "" : "  (service " + h.service + ")") + "\n";
   }
   return answer(
       ctx, json_obj({{"servers", json_arr(rows)}}), text,
@@ -324,13 +344,25 @@ int cmd_host_list(Ctx& ctx) {
 int cmd_host_stop(Ctx& ctx) {
   if (!need_places(ctx)) return 1;
   std::vector<Hosted> stop;
+  // A service's server is the service's to stop: the system may start it again.
+  std::string services;
   if (ctx.has("all")) {
-    stop = records(ctx);
+    for (const Hosted& h : records(ctx)) {
+      if (h.service.empty())
+        stop.push_back(h);
+      else
+        services += (services.empty() ? "" : ", ") + h.service;
+    }
   } else if (ctx.words.size() == 1) {
     Hosted h;
     if (!read_record(record_path(ctx, std::atoi(ctx.words[0].c_str())), h))
       return refuse(ctx, 1, "this CLI started no server on port " + ctx.words[0],
                     std::string(ctx.spec.cli) + " host list");
+    if (!h.service.empty())
+      return refuse(ctx, 1,
+                    "the server on port " + ctx.words[0] + " is the service " + h.service +
+                        ", which the system keeps running",
+                    std::string(ctx.spec.cli) + " service stop " + h.service);
     stop.push_back(h);
   } else {
     return refuse(ctx, 2, "host stop takes a port, or --all",
@@ -346,7 +378,9 @@ int cmd_host_stop(Ctx& ctx) {
     text += "stopped the " + h.kind + " server on port " + std::to_string(h.port) + "\n";
   }
   return answer(ctx, json_obj({{"stopped", json_arr(rows)}}), text,
-                std::to_string(rows.size()) + " stopped");
+                std::to_string(rows.size()) + " stopped" +
+                    (services.empty() ? "" : "; left running, as services: " + services),
+                services.empty() ? "" : std::string(ctx.spec.cli) + " service stop <name>");
 }
 
 int cmd_host_send(Ctx& ctx) {
@@ -355,6 +389,7 @@ int cmd_host_send(Ctx& ctx) {
     return refuse(ctx, 2, "host send takes a port and a console line",
                   std::string(ctx.spec.cli) + " host send 27500 mod arena");
   const int port = std::atoi(ctx.words[0].c_str());
+  refresh_service_records(ctx);
   std::string line;
   for (size_t i = 1; i < ctx.words.size(); i++) line.append(i > 1 ? " " : "").append(ctx.words[i]);
   Hosted h;
@@ -373,7 +408,7 @@ int cmd_host_send(Ctx& ctx) {
       std::string("sent to the ") + (window ? "window hosting" : "server") + " on port " +
           ctx.words[0] + ": " + line,
       "it runs within a quarter of a second; its answer is in its log",
-      std::string(ctx.spec.cli) + " logs " + (window ? "listen-" : "dedicated-") + ctx.words[0]);
+      std::string(ctx.spec.cli) + " logs " + fs::path(h.log).stem().string());
 }
 
 int cmd_join(Ctx& ctx) {
@@ -398,7 +433,7 @@ std::string window_path(const Ctx& ctx) { return program_path(bin_dir(ctx), ctx.
 int start_window(Ctx& ctx, const std::vector<std::string>& argv, const std::string& log_name,
                  const std::string& what, const std::string& address) {
   const std::string log = (fs::path(ctx.places.logs) / (log_name + ".log")).string();
-  const std::string shown = joined(argv);
+  const std::string shown = shown_words(argv);
   if (ctx.has("dry-run"))
     return answer(ctx, json_obj({{"address", json_str(address)}, {"command", json_str(shown)}}),
                   shown, "would start the game " + what + " (--dry-run: nothing started)");
@@ -448,7 +483,7 @@ int cmd_logs(Ctx& ctx) {
   if (!fs::exists(file))
     return refuse(ctx, 1, "no log " + file.string(), std::string(ctx.spec.cli) + " logs");
   const int lines = int_flag(ctx, "lines", 30);
-  const std::string text = tail(file.string(), lines > 0 ? lines : 30);
+  const std::string text = log_tail(file.string(), lines > 0 ? lines : 30);
   return answer(ctx, json_obj({{"file", json_str(file.string())}, {"text", json_str(text)}}), text,
                 "");
 }

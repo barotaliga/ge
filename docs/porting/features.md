@@ -186,6 +186,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 
 - The player's agent's skills (`secli install-skills`, M210): written from the program's own tables. To
   see it: `secli install-skills --path=<an empty folder>`.
+- A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any
+  program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the
