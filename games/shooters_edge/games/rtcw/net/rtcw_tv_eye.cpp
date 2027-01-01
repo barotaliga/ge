@@ -16,6 +16,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_match_eyes.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_server_game.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_match.hpp"
 
@@ -121,7 +122,7 @@ int rtcw_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uin
 
 std::unique_ptr<client::LiveEye> rtcw_live_eye(std::span<const uint8_t> stream) {
   // Whose broadcast it is, the kit's reader says; which release's, the first keyframe.
-  if (client::gen3_live_eye<RtcwTvEye>(stream, "rtcw") == nullptr) return nullptr;
+  if (client::gen3_live_eye<RtcwTvEye>(stream, kRtcwRecorded) == nullptr) return nullptr;
   return std::make_unique<EitherEye>();
 }
 

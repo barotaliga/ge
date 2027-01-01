@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "replay/commands.hpp"
+#include "replay/stream.hpp"
 #include "rtcw_watched.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
@@ -60,6 +61,13 @@ TEST(a_recorded_match_plays_back_as_each_player_was_shown_it) {
     live.push_back(stepped ? w.views(seats) : live.back());
   }
   gs::record_finish(rec, w.server);
+
+  // Its opening names the game, not the program that served it; one of an older build still plays.
+  ge::replay::StreamReader opening;
+  CHECK_MSG(ge::replay::read_stream_header(rec.bytes, opening, error), error);
+  CHECK_MSG(opening.header.game == "rtcw", opening.header.game);
+  CHECK(cn::rtcw_server_game().plays_recording_of("sesv"));
+  CHECK(!cn::rtcw_server_game().plays_recording_of("quake3"));
 
   gs::Playback pb;
   CHECK_MSG(gs::playback_open(pb, cn::rtcw_server_game(), rec.bytes, error), error);
