@@ -91,3 +91,12 @@ TEST(a_line_of_chat_is_broken_at_its_spaces_into_three_rows_at_most) {
 }
 
 }  // namespace
+
+TEST(the_corner_keeps_the_newest_lines_whole) {
+  const std::vector<ge::classic::CaptionLine> said = {
+      {"one", false}, {"two two two", false}, {"three", false}};
+  const auto kept = cl::wrap_newest(said, 7, 3);
+  CHECK(kept.size() == 3 && kept[0].text == "two two" && kept[2].text == "three");
+  CHECK(cl::wrap_newest(said, 7, 2).size() == 1);
+  CHECK(cl::wrap_newest({{"two two two", false}}, 7, 1).size() == 2);  // never silent
+}

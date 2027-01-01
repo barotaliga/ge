@@ -176,6 +176,16 @@ std::vector<ge::classic::CaptionLine> wrap_lines(const std::vector<ge::classic::
   return out;
 }
 
+std::vector<ge::classic::CaptionLine> wrap_newest(std::vector<ge::classic::CaptionLine> lines,
+                                                  size_t columns, size_t rows) {
+  std::vector<ge::classic::CaptionLine> out = wrap_lines(lines, columns);
+  while (out.size() > rows && lines.size() > 1) {
+    lines.erase(lines.begin());
+    out = wrap_lines(lines, columns);
+  }
+  return out;
+}
+
 std::string phone_centre(std::string_view text, const PhoneScreen& s) {
   constexpr size_t kRows = 12;
   std::string out;

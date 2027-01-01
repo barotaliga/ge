@@ -28,7 +28,8 @@
 
 namespace shooters_edge::client {
 
-inline constexpr size_t kPhoneRows = 3;  // the most rows one line of chat takes
+inline constexpr size_t kPhoneRows = 3;    // the most rows one line of chat takes
+inline constexpr size_t kCornerRows = 7;  // the most the corner's words take with what is read
 
 // A screen `width` x `height` px drawn `scale` times as large with its corner at (x, y).
 struct PhoneScreen {
@@ -57,6 +58,10 @@ size_t phone_columns(const PhoneScreen& s);
 std::vector<std::string> wrap_text(std::string_view text, size_t columns, size_t rows = kPhoneRows);
 std::vector<ge::classic::CaptionLine> wrap_lines(const std::vector<ge::classic::CaptionLine>& lines,
                                                  size_t columns);
+// The newest of `lines` broken the same way: whole lines, the oldest left out first, that take no
+// more than `rows` rows (the newest always said), so they end above a game's own centre print.
+std::vector<ge::classic::CaptionLine> wrap_newest(std::vector<ge::classic::CaptionLine> lines,
+                                                  size_t columns, size_t rows);
 // A centre print broken to `s`.
 std::string phone_centre(std::string_view text, const PhoneScreen& s);
 

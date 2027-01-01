@@ -836,7 +836,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     std::vector<CaptionLine> read_lines = o.messages ? notices.at(at) : std::vector<CaptionLine>{};
     if (upright) {
       said = wrap_lines(said, phone_columns(screens_at.words));
-      read_lines = wrap_lines(read_lines, phone_columns(screens_at.words));
+      const size_t left = kCornerRows - std::min(said.size(), kCornerRows - 1);
+      read_lines = wrap_newest(std::move(read_lines), phone_columns(screens_at.words), left);
     }
     if (hud_drawn) {
       if (own_bar != nullptr)
