@@ -17,7 +17,7 @@
 //
 // ge:summary secli host templates and host new: a competition server's config from a template
 // ge:keywords secli host new templates template server-config competition league ktx 4on4 duel
-// ge:keywords dotnet-new scaffold-server ServerTemplate read_template fill_template
+// ge:keywords dotnet-new scaffold-server server-template read_template fill_template
 // ge:skill shooter agent-interface
 // ge:test tests/shooters_edge_cli_templates_test.cpp
 #pragma once
