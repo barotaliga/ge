@@ -290,11 +290,17 @@ TEST(classic_game_a_map_from_the_game_folder_s_pack) {
   c.root = root.string();
   c.maprotation = "halls arena";
   c.rules["timelimit"] = "0.05";  // 3 s, then the mod's 5 s intermission, then its changelevel
-  Server s;
-  CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
-  CHECK(server_status(s).find("map=halls") != std::string::npos);
-  for (int f = 0; f < 800; f++) server_frame(s);  // 10.4 s
-  CHECK_MSG(server_status(s).find("map=arena") != std::string::npos, server_status(s));
+  // Quake's own rules name the level's next map (here one nobody has): the rotation's turn too.
+  const fs::path lines = root / "lines.txt";
+  std::ofstream(lines) << "localinfo rules q1\nlocalinfo halls elsewhere\n";
+  for (const bool named : {false, true}) {
+    if (named) c.commands = lines.string();
+    Server s;
+    CHECK_MSG(server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
+    CHECK(server_status(s).find("map=halls") != std::string::npos);
+    for (int f = 0; f < 800; f++) server_frame(s);  // 10.4 s
+    CHECK_MSG(server_status(s).find("map=arena") != std::string::npos, server_status(s));
+  }
   ge::test::clear_dir(root);
 }
 

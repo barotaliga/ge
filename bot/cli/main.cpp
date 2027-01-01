@@ -485,11 +485,12 @@ int run(int argc, char** argv) {
     next_tick += 13000;
     if (now - next_tick > 200000) next_tick = now;  // a stall: never a flood of ticks after it
     sn::bot_team_tick(team, now);
-    // Refused before any of them played (a password, a ban, no seat): nothing to wait for.
-    shut_out = !entered;
+    // None of them on the server any more (refused, kicked, or the server shut down): a bot dropped
+    // never joins again, so nothing is left to wait for.
+    shut_out = true;
     for (const auto& s : team.seats) {
       entered = entered || s->c->in_game();
-      shut_out = shut_out && !entered && s->c->stage() == sn::ClientStage::dropped;
+      shut_out = shut_out && s->c->stage() == sn::ClientStage::dropped;
     }
     // The console.
     for (const std::string& line : take_stdin_lines()) {

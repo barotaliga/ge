@@ -58,6 +58,11 @@ class QwSquadClient final : public SquadClient {
   // The side the server seated it on (a mod that picks sides writes it into the user info), else
   // the one it asked for.
   std::string team() const override {
+    // A free for all has no sides, whatever team names the players' infos carry.
+    if (!info_get(c.serverinfo, "deathmatch").empty() &&
+        std::atoi(info_get(c.serverinfo, "deathmatch").c_str()) != 0 &&
+        std::atoi(info_get(c.serverinfo, "teamplay").c_str()) == 0)
+      return {};
     const std::string seated = present(c.playernum) ? team_of(c.playernum) : std::string();
     return seated.empty() ? c.cfg.team : seated;
   }
@@ -124,6 +129,7 @@ const SquadGame kQ1{
     .book = &book,
     .start_class = "info_player_deathmatch",
     .coop_nav = &coop_nav,
+    .leave = "drop",
     .nav_move = nullptr,
     .content = "q1",
     .join = &join,

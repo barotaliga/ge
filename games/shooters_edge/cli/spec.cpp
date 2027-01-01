@@ -35,6 +35,7 @@
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
 #include "core/json_write.hpp"
+#include "net/local_pipe.hpp"
 #include "quakec/cli/commands.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
@@ -215,7 +216,7 @@ namespace {
 // refuses a typo the same way as for its own commands.
 const std::vector<gc::Flag>& bot_flags() {
   static const std::vector<gc::Flag> flags = {
-      {"game", "<id>", "the game the server plays (q1, q2, q3)"},
+      {"game", "<id>", "the game the server plays (q1, q2, q3, rtcw)"},
       {"config", "<bot.cfg>", "the bots' settings file"},
       {"count", "<n>", "how many bots join"},
       {"password-file", "<file>", "its first line is the password the server asks of players"},
@@ -270,6 +271,9 @@ int cmd_bot(gc::Ctx& ctx) {
   for (const gc::Flag& f : bot_flags())
     if (const auto it = ctx.flags.find(f.name); it != ctx.flags.end())
       command += " " + word("--" + it->first + (it->second.empty() ? "" : "=" + it->second));
+  // The bots leave when this program ends, however it ends.
+  if (!ctx.words.empty() && ctx.words[0] == "connect")
+    command += " " + word("--parent=" + std::to_string(ge::net::local_process_id()));
   // The game and its folder, as every other command here finds them; `--game` names the game
   // itself for sebot, never a mod's folder.
   if (!ctx.words.empty() && ctx.words[0] == "connect") {
