@@ -14,6 +14,7 @@
 #include <system_error>
 #include <vector>
 
+#include "capture/phone.hpp"
 #include "capture/video.hpp"
 #include "core/output.hpp"
 #include "core/side_work.hpp"
@@ -54,6 +55,9 @@ std::vector<std::string> demo_video_lines(const DemoVideoOptions& o, const DemoV
                 std::to_string(r.voice_frames) + " frames in " + std::to_string(r.voice_messages) +
                 " messages, " + std::to_string(r.voice_concealed) + " concealed");
   if (r.anywhere) out.emplace_back(kPlaysAnywhere);
+  for (const std::string& note :
+       upload_notes(o.file, r.seconds, ge::capture::upright(o.width, o.height)))
+    out.push_back("demovideo: " + note);
   const std::string words = r.text_font == "cache"   ? "the packs' console font, enhanced"
                             : r.text_font == "packs" ? "the packs' console font"
                             : r.text_font.empty()    ? ""
@@ -164,7 +168,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   int width = args.width, height = args.height;
   if (!args.size_given && !size_named(video.size, width, height)) {
     out::error("shooters_edge: demo_video_size \"" + video.size +
-               "\" is not WxH or 480p, 720p, 1080p, 1440p, 4k; next: fix it in video.cfg");
+               "\" is not WxH or 480p, 720p, 1080p, 1440p, 4k, upright; next: fix it in video.cfg");
     beside.refuse("The size in video.cfg, demo_video_size " + video.size + ", is none it knows.");
     return 2;
   }

@@ -36,7 +36,7 @@ namespace gu = ge::ui;
 // The keys by their USB HID scancode (the platform's key numbers).
 constexpr int kKeyJ = 13, kKeyK = 14, kKeyL = 15, kKeyN = 17, kKeyP = 19, kKeySpace = 44;
 constexpr uint16_t kKeyB = 5, kKeyR = 21, kKeyS = 22;
-constexpr int kKeyV = 25;
+constexpr int kKeyU = 24, kKeyV = 25;
 constexpr int kKeyHome = 74, kKeyPageUp = 75, kKeyEnd = 77, kKeyPageDown = 78, kKeyRight = 79;
 constexpr int kKeyLeft = 80, kKeyDown = 81, kKeyUp = 82;
 
@@ -84,15 +84,6 @@ double step_speed(double now, int dir) {
   return kDemoSpeeds.front();
 }
 
-// Whether the view follows the action: asked for, or a live match of every player whose watcher
-// picked nobody, or picked one who has left.
-bool follows_action(const DemoPlayback& p, const DemoState& s) {
-  if (p.autotrack != 0) return true;
-  if (!p.replays.live || p.hightrack != 0 || s.format != DemoFormat::multiview) return false;
-  const size_t picked = static_cast<size_t>(p.track);
-  return p.track < 0 || picked >= s.names.size() || s.names[picked].empty();
-}
-
 // Autotrack and the top fragger: the slot the view rides.
 void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
   const DemoState& s = t.demo.state;
@@ -119,6 +110,13 @@ void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
 constexpr const char* kNoKeys =
     "This recording keeps no player's keys: only a player's own recording and a server's "
     "recording with sv_demo_inputs 1 have them.";
+
+bool follows_action(const DemoPlayback& p, const DemoState& s) {
+  if (p.autotrack != 0) return true;
+  if (!p.replays.live || p.hightrack != 0 || s.format != DemoFormat::multiview) return false;
+  const size_t picked = static_cast<size_t>(p.track);
+  return p.track < 0 || picked >= s.names.size() || s.names[picked].empty();
+}
 
 void playback_follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
   if (!p.replays.away && !replay_on(p.replays)) follow(p, t, say);  // the replay's camera first
@@ -495,6 +493,7 @@ void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, d
   if (tap(kKeyPageDown) || tap(kKeyN)) p.jump_ask++;
   if (tap(kKeyPageUp) || tap(kKeyP)) p.jump_ask--;
   if (tap(kKeyV)) p.video_wish = {.of = VideoWish::Of::moment};
+  if (tap(kKeyU)) p.video_wish = {.of = VideoWish::Of::moment, .upright = true};
   if (tap(kKeyHome)) p.seek_ask = 0;
   if (tap(kKeyEnd)) p.seek_ask = std::max(0.0, length - 1);
   for (const uint16_t k : {kKeyS, kKeyR, kKeyB})

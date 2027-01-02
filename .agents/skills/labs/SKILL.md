@@ -21,7 +21,7 @@ software GPU adapter read back to a `Picture` (`gpu-capture` is the pattern). A 
 is a `Det::measured` shot, so its pixels stay out of the digest. Never write a lab that
 needs a window or a person: `frame-pace` runs under `xvfb-run -a` and passes, noting it,
 without a display. A measurement only the Mac can make keeps a Linux smoke mode and follows the
-needs-the-Mac rule in `AGENTS.md`.
+`start-work` skill's rule for a Mac (§ 0).
 
 ## Run one
 

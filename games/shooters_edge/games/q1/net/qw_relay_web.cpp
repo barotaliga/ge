@@ -66,6 +66,7 @@ void relay_web_start(RelayWeb& r, TvNode& tv, const RelayWebConfig& cfg) {
   r.config = cfg;
   ge::tv::tv_host_init(r.host, {}, r.down, cfg.max_viewers, cfg.seed);
   r.host.source = cfg.match_of;
+  r.host.every_view = true;  // a stream port sends every player
   r.host.public_protocol = gn::protocol_id("shooters_edge", 1);
   if (r.has_web) r.host.web = &r.web;
   if (!cfg.masters.empty()) ge::tv::tv_host_list(r.host, cfg.masters, kListedVersion, cfg.seed + 1);

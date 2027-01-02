@@ -4,8 +4,9 @@ A HUB is a website a game's community hosts: it lists every server playing that 
 shows each match's scoreboard as it changes, lets a visitor watch a live match or a recorded one,
 and keeps a searchable archive of demos. Servers and broadcast nodes announce themselves to a
 MASTER; the hub reads the masters, asks every server for its state, follows the broadcasts and
-indexes the demos they keep. Row M56 ([`goals/M56.md`](goals/M56.md)). This page is the design;
-nothing is built yet. The maintainer chose the engine in the browser as the way a page shows a
+indexes the demos they keep. Row M56 ([`goals/M56.md`](goals/M56.md)). The pages, the
+JSON API, the archive, live matches and recordings drawn in the page, and playing from it are all built; to run one,
+read the hosting topic's [`hosting-hub.md`](../games/shooters_edge/cli/skills/hosting/hosting-hub.md). The maintainer chose the engine in the browser as the way a page shows a
 match (2026-11-11; § Watching in a browser).
 
 Quake's community runs such a site; what it does, measured and read in its public
@@ -822,7 +823,9 @@ picture, turns Auto off; Auto turns it on again.
 
 The page only asks. The viewer says each frame what is so and answers what was asked
 (`engine/web/follow.hpp`): `page_following(name)`, `page_auto_track(state, names)`, `page_follow()`.
-One that says nothing (a match the visitor plays) has no button, and its names are only names.
+One that says nothing (a match the visitor plays) has no button, and its names are only names. The
+games' viewer answers by `client/demos/demo_follow.hpp`, which the window's keys use too; a recording
+of one player's own view has nobody else to go to, so it has neither.
 
 Of a live match there may be several broadcasts: one spectator's view, where there is nobody else to
 follow, and a server's own TV, which holds every player's (`docs/servers.md` § Spectators on the
@@ -900,6 +903,13 @@ choice looks like in the game the visitor came from (the Settings button on a pi
 `draw`. The hub asks for each once, on a worker, never beside a map's still, and keeps it as a PNG in
 `<stills>/settings/<game>/`. `/pick/<game>/<setting>/<value>.png` answers 202 until it is made. A
 choice without a picture is a card with its name.
+
+**What the preview and the pictures show.** `client/tv/still_scene.hpp`: a player standing still at a spot of
+one of the game's own maps (`kStillPlaces`; any other map at the spot its still is taken from), with
+the health, the weapon and the bar his game gives him (`ClientModule::still_player`). The same scene
+is drawn by the hub for the pick windows (`hub/setting_pictures.hpp`) and by the page for the preview
+(`web/preview.hpp`), so a picture never shows what the game would not. The preview draws while
+something changes and for a moment after it, then four times a second: a page left open costs little.
 
 ## Files in paks
 
@@ -1062,7 +1072,7 @@ forwarder on public addresses do not meet them.
 
 Next: Fall Line's live races on its hub, once it has a dedicated server (M17k).
 
-## The plan
+## The order it was built in
 
 | Phase | Row | What lands | Shown by |
 | --- | --- | --- | --- |
@@ -1078,7 +1088,7 @@ Next: Fall Line's live races on its hub, once it has a dedicated server (M17k).
 | 8 | M56h | The live map for phones and slow machines: the RADAR track, the hub's SVG view, live updates | `hub-radar` lab: a bot match drawn frame by frame |
 | 9 | M56i | Playing in a browser: the player build, a match against bots in the page, the Play pages and a map's content pack; then online: WebTransport datagrams from the page into a forwarder that sends them on as UDP; files cached by hash, sound | `hub-viewer` lab: the Play page in headless Chromium, keys and mouse sent, the match screenshotted |
 
-### Built so far
+### What each row brought
 
 - **M56a** (`hub-master`): `engine/net/status.hpp` is the record (version 2 since the players' colour rows; rows left out from
   the end with a `truncated` flag when it outgrows the datagram) and its ask: a padded 64-byte ask,
@@ -1185,10 +1195,7 @@ Next: Fall Line's live races on its hub, once it has a dedicated server (M17k).
   game, Download and Map. The cards' Watch and the Demos page's Watch open them. `/viewer/{file}`
   serves the viewer's `.js`, `.wasm` and data from `--viewer=<dir>`. A hub with no viewer, or a node
   that takes no browser, shows the reason in the picture's place. The script is the few lines
-  that start the viewer. The viewer itself (the engine built by Emscripten) is next.
-
-Phase 2 and later depend on the TV layer's header and meta track (M57a, the replay file v2, and M57b, the native TV node); the
-master can land before them, since a dedicated server's heartbeat needs nothing of TV.
+  that start the viewer. The viewer itself is § Watching in a browser.
 
 ## Decisions
 

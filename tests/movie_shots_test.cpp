@@ -24,6 +24,11 @@ TEST(times_and_a_sheet) {
   CHECK(even.size() == 5 && std::abs(even[2] - plan.seconds / 2) < 1e-9);
   const std::vector<double> cuts = mv::times_of(plan, all, {mv::Look::At::cuts, 0});
   CHECK(cuts.size() >= plan.shots.size() && std::ranges::is_sorted(cuts));
+  // Scenes that fade in from black are pictured once they are to be seen.
+  for (const mv::Shot& shot : plan.shots) {
+    const auto first = std::ranges::lower_bound(cuts, shot.from_s);
+    CHECK(first != cuts.end() && mv::moment_at(plan, *first).fade < 0.5);
+  }
   CHECK(mv::scene_named(plan, "1") == 0 && mv::scene_named(plan, plan.scenes[0].name) == 0);
   CHECK(mv::scene_named(plan, "99") == -1 && mv::scene_named(plan, "nowhere") == -1);
 

@@ -43,8 +43,8 @@ mechanism's (vehicle, checkpoint, track).
    than one module (`mountain/mapgen/`, `mountain/analysis/`), and include each other as
    `"<name>/<file>.hpp"` or `"<name>/<module>/<file>.hpp"`.
    The simulation half is held by `make libm-check` like the engine's core.
-4. The skill: `.agents/skills/<name>/SKILL.md` and `.lessons/.gitkeep`, routed from AGENTS.md's
-   Skills table and listed in `.agents/skills/README.md` under Plugins. Every file in the plugin
+4. The skill: `.agents/skills/<name>/SKILL.md` and `.lessons/.gitkeep`, with its
+   line in AGENTS.md § Skills. Every file in the plugin
    names `<name>` first in its `ge:skill` line.
 5. Tests: `tests/<name>_<topic>_test.cpp`, goldens `tests/golden/<name>_<topic>.txt`. A test links
    the plugins its includes reach (`cmake/TestLinks.cmake`); nothing to wire.
@@ -58,7 +58,7 @@ mechanism's (vehicle, checkpoint, track).
    `APP` list names a target the build does not make (`render` without `GE_GPU`) is skipped, its
    shaders sit under `if(TARGET ge_<name>_app)` and the tests that include it skip: configure once
    with `-DGE_GPU=OFF` to see it vanish cleanly.
-8. Add the plugin's row to AGENTS.md § Where things live, run `make index` and `make agents-check`.
+8. Add the plugin's row to `docs/tree.md`, run `make index` and `make agents-check`.
 
 ## Move code between homes
 
@@ -74,7 +74,7 @@ mechanism's (vehicle, checkpoint, track).
    Move verbatim first; change behaviour in a later PR. A piece that reads a file format splits on
    what it reads: the format-free half to its rung, each reader's call beside its reader
    (`engine/overview` with `kits/bsp/app/overview_floors` and `kits/morph/overview_mesh`).
-4. Update AGENTS.md's table, `porting/README.md`'s layout map when a whole directory moved,
+4. Update `docs/tree.md`'s table, `porting/README.md`'s layout map when a whole directory moved,
    and any skill or lesson `scope:` that names the old path.
 5. Tell every open thread that edits the moved files where they went (the old path, the new
    path, the namespace sed), because their branch will not rebase cleanly by itself.

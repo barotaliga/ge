@@ -2,7 +2,7 @@
 // stick, or a disc image named by `fs_basedir_<id>` (client/content/installs.hpp), LOAD GAME,
 // SELECT GAME's folder chooser or the console's `import`, is copied into the game's own data folder
 // by the shooter content layer (games/shooters_edge/classic/content/import.hpp: the packs, the
-// loose game files, the soundtrack as music/trackNN.flac), and the copy is what opens. Pointing at
+// loose game files, the soundtrack as music/trackNN), and the copy is what opens. Pointing at
 // a game already in the data folder opens it as it is.
 //
 // The data folder is `data/` in the player's own settings folder, which outlives the game's
@@ -27,7 +27,7 @@
 //
 // THE KEPT MUSIC plays from there too: `add_take_in_commands` points the engine's music console
 // (engine/audio/music_console.hpp: `bgmvolume`, `cd`, bound by the window before the game's own
-// settings) at `<basedir>/music/trackNN.flac`, and
+// settings) at `<basedir>/music/trackNN` (soundtrack.hpp), and
 // `level_music` plays the track a level's world names when the level starts.
 //
 // ge:summary The window's games taken in: a folder, volume or disc image copied into data/ first
@@ -53,6 +53,10 @@
 #include "shooters_edge/classic/content/import.hpp"
 #include "shooters_edge/client/content/data_folders.hpp"
 #include "shooters_edge/client/content/installs.hpp"
+
+namespace ge::classic::content {
+struct SearchPath;
+}
 
 namespace shooters_edge::client {
 
@@ -103,10 +107,12 @@ std::string take_in_basedir(BaseGame* base, const DataFolders& folders, bool lat
 
 // The console's `import <folder or disc image>`: sets `*ask`, which the window takes in and opens.
 // With `music`, its tracks read from the game playing's folder (`*basedir`); with `remap` true
-// (while Quake II is loaded), the mission pack in `*game` asks the digital release's numbers.
+// (while Quake II is loaded), the mission pack in `*game` asks the digital release's numbers; with
+// `files`, a track no folder has is taken out of the packs mounted.
 void add_take_in_commands(ge::console::Console& con, std::string* ask, const std::string* basedir,
                           ge::audio::MusicConsole* music = nullptr,
-                          const std::string* game = nullptr, const bool* remap = nullptr);
+                          const std::string* game = nullptr, const bool* remap = nullptr,
+                          const ge::classic::content::SearchPath* files = nullptr);
 
 // A level started: the track its world's `sounds` names (`entities`, the map's entity text) loops.
 void level_music(ge::audio::MusicConsole& music, std::string_view entities);

@@ -65,6 +65,10 @@ struct MovieHost {
   // Whether what this moment shows can be drawn now; while a recording's map is still loading (it
   // was named in `Moment::next`) the film waits where it is. Null: always.
   std::function<bool(const Moment&)> ready;
+  // What of this moment's picture is not final yet, in a player's words ("textures are being
+  // enhanced"); "" when it is as it will stay. A still, a sheet and a saved film wait for that, the
+  // film as it plays does not. Null: always final.
+  std::function<std::string(const Moment&)> unfinished;
   // The whole picture last shown, for a scene that dissolves or wipes in over it. Null: it cuts.
   std::function<bool(ui::Image&)> keep;
   std::function<void()> to_game;                  // the console and the menus closed
@@ -121,6 +125,7 @@ class MovieDeck {
   void has(const std::string& about) const;
   void begin(const console::Args& a, const std::string& film);
   void take_sheet();
+  bool waits_for_pictures();
   void trace(const console::Args& a);
   void take_trace();
   void map(const console::Args& a);
@@ -173,6 +178,7 @@ class MovieDeck {
   Look sheet_look_;
   Phase phase_ = Phase::off;
   console::Args still_asked_;  // waits for the film to be up
+  bool waits_told_ = false;
   bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, map_asked_ = false,
        has_asked_ = false, once_ = false;
   bool upright_ = false;  // the film named next is for a phone

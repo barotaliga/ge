@@ -342,6 +342,7 @@ file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/net/live_settings.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/server_asks.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/shared_masters.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/scale_games.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
 se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)
 se_drop_unbuilt(SHOOTERS_EDGE_CLASSIC_SOURCES)
@@ -516,6 +517,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?passin
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?tv_waiting_screen\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?page_look\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?still_scene\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?map_still_draw\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?world_draw_(glass|powers)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?(window_stream|stream_picture|main_stream|main_data)\\.cpp$")
@@ -588,7 +590,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/window/window_stream.cpp client/window/stream_picture.cpp
       client/world/hung_lamps.cpp
       client/world/passing_flames.cpp
-      client/tv/tv_waiting_screen.cpp
+      client/tv/still_scene.cpp client/tv/tv_waiting_screen.cpp
       client/window/page_look.cpp
       client/effects/world_fx.cpp client/effects/world_fx_flights.cpp client/effects/world_fx_effects.cpp
       client/effects/world_fx_fire.cpp
@@ -668,7 +670,7 @@ endif()
 # that draws it (cmake/SourceStamp.cmake), so a new renderer draws them again. `sehub` draws them
 # when this is built (SE_HUB_STILLS); without the GPU its cards show each map's hue.
 if(TARGET shooters_edge_client_gpu)
-  add_library(shooters_edge_hub_gpu STATIC hub/still.cpp)
+  add_library(shooters_edge_hub_gpu STATIC hub/setting_pictures.cpp hub/still.cpp)
   target_link_libraries(shooters_edge_hub_gpu PUBLIC shooters_edge_hub shooters_edge_client_gpu)
   ge_source_stamp(shooters_edge_hub_gpu still_code_stamp CONSTANT kStillCodeStamp SHADERS
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
@@ -686,9 +688,9 @@ endif()
 if(TARGET shooters_edge_client_gpu)
   set(se_web_sources "")
   se_module_sources(se_web_sources web)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp ${se_web_sources}
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
-  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp web/play.cpp web/own_level.cpp
+  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp web/play.cpp web/own_level.cpp
                             web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv bot_page bot_games
                     DEFINES SE_WEB_PLAY=1)
@@ -729,8 +731,9 @@ if(TARGET ge_gamecli)
   else()
     set(se_bots_train cli/bots_train_none.cpp)
   endif()
-  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/files.cpp cli/games.cpp cli/controls_ways.cpp
-                                            cli/side_settings.cpp
+  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/files.cpp cli/games.cpp cli/scale.cpp
+                                           cli/host_templates.cpp
+                                           cli/controls_ways.cpp cli/side_settings.cpp
                                            cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp cli/spec_demos.cpp
                                            ${se_bots_train} cli/bots_keys.cpp
@@ -742,6 +745,12 @@ if(TARGET ge_gamecli)
   # each under cli/skills/<topic>/, which nothing lists.
   ge_embed_topics(shooters_edge_gamecli shooters_edge_topics
                   ${CMAKE_CURRENT_SOURCE_DIR}/cli/skills/*/*.md)
+  # `host new`'s templates (cli/host_templates.hpp): each game built in keeps its own in
+  # games/<id>/templates/, which nothing lists.
+  list(TRANSFORM se_module_dirs PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/games/
+       OUTPUT_VARIABLE se_template_globs)
+  list(TRANSFORM se_template_globs APPEND /templates/*.template)
+  ge_embed_topics(shooters_edge_gamecli shooters_edge_templates ${se_template_globs})
   # `hotspots` draws its pictures over the live map's plate where that is built (cli/hotspots.hpp).
   if(TARGET shooters_edge_livemap)
     target_link_libraries(shooters_edge_gamecli PUBLIC shooters_edge_livemap ge_lab)

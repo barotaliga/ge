@@ -26,6 +26,7 @@
 #include "shooters_edge/classic/content/own_art.hpp"
 #include "shooters_edge/classic/content/own_packs.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
@@ -212,8 +213,8 @@ TEST(a_sky_is_told_by_its_six_sides) {
   CHECK(place(c, "sunset/sunset_rt.tga") == "env/sunset_rt.tga");
   sides.pop_back();  // five are no sky
   CHECK(q.check(zip(q.root / "five.zip", sides)).skies.empty());
-  write(q.root / "a.mp3", text("x"));
-  q.check(q.root / "a.mp3");
+  write(q.root / "a.opus", text("x"));
+  q.check(q.root / "a.opus");
   CHECK(!q.ok && q.why.find(".flac") != std::string::npos);
 }
 
@@ -266,9 +267,15 @@ TEST(a_pack_is_put_in_read_by_the_game_and_taken_out) {
   CHECK(ct::added_packs(q.keeps).empty() && fs::exists(q.keeps / "pak0.pak"));
 }
 
-// Sounds kept in other formats become the games' .wav, a disc's track goes where music is asked
-// for, and a file with no folder goes to the one place its name has in the game.
-TEST(sounds_and_tracks_are_made_what_the_games_play) {
+// One of the sound files the engine's own reader is held to (tests/golden/sound_files/).
+static Bytes sample(const char* name) {
+  std::ifstream in(fs::path(GE_SOURCE_DIR) / "tests/golden/sound_files" / name, std::ios::binary);
+  return Bytes(std::istreambuf_iterator<char>(in), {});
+}
+
+// Sounds and tracks are kept as they come, a track goes where music is asked for, and a file with
+// no folder goes to the one place its name has in the game.
+TEST(sounds_and_tracks_are_kept_as_they_come) {
   Quake q("ge_own_packs_sounds");
   const std::vector<int32_t> wave(size_t{2} * 400, 1000);
   const Bytes flac = ge::audio::flac_encode(wave, 2, 22050, 16);
@@ -276,20 +283,25 @@ TEST(sounds_and_tracks_are_made_what_the_games_play) {
                                                     {"b.wav", wav(9)},
                                                     {"sound/items/bad.wav", text("RIFF")},
                                                     {"music/Track02.flac", flac},
-                                                    {"music/track03.wav", wav(900)}});
+                                                    {"music/track03.mp3", sample("two_tones.mp3")},
+                                                    {"music/track04.ogg", text("OggS")}});
   const ct::PackCheck c = q.check(at);
   CHECK_MSG(q.ok, q.why);
-  CHECK(place(c, "a.flac") == "sound/items/a.wav");
+  CHECK(place(c, "a.flac") == "sound/items/a.flac");
   CHECK(place(c, "music/track02.flac") == "music/track02.flac");
-  CHECK(place(c, "music/track03.wav") == "music/track03.flac");
-  CHECK(c.take.size() == 3 && c.left.size() == 2);  // no place for b, and a sound that is none
+  CHECK(place(c, "music/track03.mp3") == "music/track03.mp3");
+  CHECK(c.take.size() == 3 && c.left.size() == 3);  // no place for b, and two that are no sound
   ct::AddedPack put;
   CHECK_MSG(ct::install_pack(c, q.keeps, "s", "s.zip", &put, &q.why), q.why);
   q.open();
   Bytes store;
-  CHECK(ct::find_file(q.files, "sound/items/a.wav", store).size() == 44 + 1600);
+  CHECK(ct::find_sound(q.files, "sound/items/a.wav", store).size() == flac.size());
   CHECK(fs::file_size(q.keeps / "music/track02.flac") == flac.size());
-  CHECK(fs::exists(q.keeps / "music/track03.flac"));
+  CHECK(fs::exists(q.keeps / "music/track03.mp3"));
+  // A track the folder has under another ending is never doubled.
+  ct::AddedPack again;
+  CHECK(!ct::install_pack(q.check(zip(q.root / "dl" / "t.zip", {{"music/track03.flac", flac}})),
+                          q.keeps, "t", "t.zip", &again, &q.why));
   std::vector<std::string> kept;
   CHECK(ct::remove_pack(q.keeps, "s", &kept, &q.why) && kept.empty());
   CHECK(!fs::exists(q.keeps / "music") && !fs::exists(q.keeps / "zz-s.pk3"));

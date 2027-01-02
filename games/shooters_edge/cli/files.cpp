@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 
+#include "audio/sound_file.hpp"
 #include "core/json_write.hpp"
 #include "core/read_file.hpp"
 #include "shooters_edge/classic/content/asset_kinds.hpp"
@@ -323,12 +324,20 @@ std::vector<std::string> names_like(const Opened& o, const std::string& word) {
 
 // Any other file than a picture: the mounted one that wins, then the ones it hides.
 int which_file(gc::Ctx& ctx, const Opened& o, const std::string& name) {
+  // A sound or a track under each ending it may have, the one mounted last first.
+  const std::vector<std::string> names = ge::audio::sound_names(name);
+  std::vector<std::pair<uint32_t, Holder>> held;
+  for (const std::string& n : names)
+    for (size_t below = o.files.vfs.sources.size();;) {
+      const auto ref = vfs::find_below(o.files.vfs, n, below);
+      if (!ref) break;
+      held.emplace_back(ref->source, mounted(o.files, n, *ref));
+      below = ref->source;
+    }
+  std::ranges::stable_sort(held, [](const auto& a, const auto& b) { return a.first > b.first; });
   std::vector<Holder> all;
-  size_t below = o.files.vfs.sources.size();
-  while (const auto ref = vfs::find_below(o.files.vfs, name, below)) {
-    all.push_back(mounted(o.files, name, *ref));
-    below = ref->source;
-  }
+  all.reserve(held.size());
+  for (auto& [source, h] : held) all.push_back(std::move(h));
   if (all.empty())
     return gc::refuse(ctx, 1, std::string(o.game->what) + " has no file " + name,
                       "secli files " + o.word);
@@ -342,6 +351,7 @@ int which_file(gc::Ctx& ctx, const Opened& o, const std::string& name) {
   const content::FileKind* kind = content::kind_of(*o.game, name);
   std::vector<std::string> painted;
   if (std::vector<uint8_t> bytes;
+      vfs::find(o.files.vfs, name) != nullptr &&
       vfs::read(o.files.vfs, *vfs::find(o.files.vfs, name), &bytes, nullptr))
     painted = content::pictures_of(o.files, name, bytes);
   if (!painted.empty()) text += "Painted with: " + joined(painted, 40) + "\n";
@@ -359,7 +369,7 @@ int which_file(gc::Ctx& ctx, const Opened& o, const std::string& name) {
                               {"files", json_arr(rows)},
                               {"put_yours_with", json_str(yours)}}),
                     text + "To put yours before it: " + yours + "\n",
-                    name + " comes from " + all.front().at, "");
+                    all.front().name + " comes from " + all.front().at, "");
 }
 
 int cmd_which(gc::Ctx& ctx) {
@@ -373,11 +383,12 @@ int cmd_which(gc::Ctx& ctx) {
   const std::string asked = content::own_key(ctx.words[0]);
   const size_t dot = asked.rfind('.');
   const std::string ending = dot == std::string::npos ? "" : asked.substr(dot);
-  if (stem_of(asked) == asked && vfs::find(o.files.vfs, asked) != nullptr)
-    return which_file(ctx, o, asked);
+  const auto held = [&](const std::string& n) {
+    return vfs::find_any(o.files.vfs, ge::audio::sound_names(n), nullptr) >= 0;
+  };
+  if (stem_of(asked) == asked && held(asked)) return which_file(ctx, o, asked);
   if (stem_of(asked) == asked && asked.starts_with("music/"))  // a track by its number
-    for (const char* e : {".flac", ".ogg", ".wav"})
-      if (vfs::find(o.files.vfs, asked + e) != nullptr) return which_file(ctx, o, asked + e);
+    if (held(asked + ".flac")) return which_file(ctx, o, asked + ".flac");
   // A model or a sound by its file's name alone: the one place the game has of that name.
   if (stem_of(asked) == asked && !ending.empty())
     if (const auto named = content::places_named(o.files, asked); named.size() == 1)
@@ -645,7 +656,10 @@ bool look(gc::Ctx& ctx, const char* usage, Looked* l, int* exit) {
     for (const content::PackEntry& e : l->check.take) {
       if (!e.to.starts_with("music/")) continue;
       if (all.empty()) all = content::music_of_maps(l->o.files, *l->o.game);
-      l->played[e.to] = all[e.to];
+      // The maps ask for the track by its name, whatever ending this one has.
+      for (const auto& [track, maps] : all)
+        if (track.substr(0, track.rfind('.')) == e.to.substr(0, e.to.rfind('.')))
+          l->played[e.to] = maps;
     }
     return true;
   }

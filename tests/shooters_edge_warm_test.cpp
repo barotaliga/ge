@@ -78,5 +78,20 @@ TEST(a_warmed_world_has_drawn_a_shot_and_shows_none_of_it) {
   };
   CHECK(frame(*plain) == frame(*warmed));
   CHECK(!drew(*warmed, "over"));
+
+  // A speck in the air stays there from frame to frame, and goes with its moment on a jump.
+  sc::FxFrame fx;
+  ge::render::Particle speck{};
+  speck.life = 100, speck.size = 0.1f, speck.opacity = 1;
+  fx.births.push_back(speck);
+  const auto in_the_air = [&] {
+    sc::draw_world(*device, *plain, view, fx, nullptr, 0.01, {}, out.view);
+    fx.births.clear();
+    return ge::render::live_particles(sc::world_particles(*device, *plain));
+  };
+  CHECK(in_the_air() == 1);
+  CHECK(in_the_air() == 1);
+  fx.jumps = 1;
+  CHECK(in_the_air() == 0);
   CHECK(device->errors.load() == 0);
 }

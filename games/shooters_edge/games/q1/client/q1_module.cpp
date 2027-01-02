@@ -94,6 +94,7 @@ bool demo_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
 
 }  // namespace
 
+void q1_still_player(DemoState& s);  // q1_still_player.cpp
 extern const ClientModule q1_client_module;
 const ClientModule q1_client_module{
     .id = "q1",
@@ -118,6 +119,7 @@ const ClientModule q1_client_module{
     .film_cast = &q1_film_cast,
     .sky_rows = &q1_sky_rows,
     .window_rows = &q1_window_rows,
+    .still_player = &q1_still_player,
     .add_cvars = &add_q1_cvars,
     .convert_stream = &q1_convert_stream,
     .convert_words =

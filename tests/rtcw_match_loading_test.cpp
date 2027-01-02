@@ -61,6 +61,22 @@ TEST(each_step_has_its_own_words) {
   CHECK(shown(at(Step::level, 9))[2].text.text == "Awaiting gamestate...");
 }
 
+TEST(a_servers_answer_to_a_join_it_refuses_is_read_below) {
+  cl::JoinShown join = at(Step::connection, 2);
+  join.answer = "Server is full.";
+  const auto out = shown(join);
+  CHECK(out.size() == 4);
+  CHECK(told_at(out[3]) == "306 Server is full.");
+  // Its own line breaks are kept, and a long line is broken between words inside the picture.
+  join.answer = "No.\n";
+  for (int i = 0; i < 50; ++i) join.answer += "word ";
+  const auto many = shown(join);
+  CHECK(many.size() == 6);
+  CHECK(told_at(many[3]) == "306 No.");
+  CHECK(many[4].text.y == 328 && many[4].text.x >= 20);
+  CHECK(shown(at(Step::connection, 2)).size() == 3);
+}
+
 TEST(a_file_coming_down_is_told_on_a_band) {
   cl::JoinShown join = at(Step::level, 0, "main/mine.pk3");
   join.size = int64_t{1000} * 1024;

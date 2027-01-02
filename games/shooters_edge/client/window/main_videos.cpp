@@ -140,6 +140,7 @@ void take_wish(MainRun& r) {
     ask->length_s = std::max(0.0, length - begins);
     if (p.autotrack == 0) ask->track = t.demo.track;
   }
+  ask->upright = wish.upright;
   r.save_settings();  // the video is made with the player's settings as they are now
   con.print(r.early.videos.save(std::move(*ask), place_now(r)));
 }
@@ -154,24 +155,31 @@ void wire_videos(MainEarly& early) {
       [&pictures = early.map_pictures](const std::string& map) { return pictures.apart(map); };
   early.console.add_command(
       "demo_video",
-      "demo_video [all|<from> <to>|stop]: Saves the moment of the demo you are watching as a video "
+      "demo_video [upright] [all|<from> <to>|stop]: Saves the moment of the demo you are watching "
+      "as a video "
       "with its sound, in the videos folder. all saves the whole demo, two times (1:20 1:45) save "
-      "that piece of it, stop stops every video being saved.",
+      "that piece of it, stop stops every video being saved. upright first makes it tall "
+      "(1080x1920) for Instagram, TikTok and YouTube Shorts, with the words where those leave "
+      "room.",
       [&videos, &p = early.playback](ge::console::Console& c, const ge::console::Args& a) {
         using Of = cl::VideoWish::Of;
-        if (a.size() < 2) {
-          p.video_wish = {.of = Of::moment};
-        } else if (a[1] == "all") {
-          p.video_wish = {.of = Of::all};
-        } else if (a[1] == "stop") {
+        const bool upright = a.size() > 1 && a[1] == "upright";
+        const size_t at = upright ? 2 : 1;  // the word that says which part
+        if (a.size() <= at) {
+          p.video_wish = {.of = Of::moment, .upright = upright};
+        } else if (a[at] == "all") {
+          p.video_wish = {.of = Of::all, .upright = upright};
+        } else if (a[at] == "stop") {
           c.print(videos.stop_all());
         } else {
-          const double from = ge::shooter::parse_clock(a[1]);
-          const double to = a.size() > 2 ? ge::shooter::parse_clock(a[2]) : -1;
+          const double from = ge::shooter::parse_clock(a[at]);
+          const double to = a.size() > at + 1 ? ge::shooter::parse_clock(a[at + 1]) : -1;
           if (from < 0 || to <= from)
-            c.print("Usage: demo_video [all|<from> <to>|stop], the times as 1:20 or in seconds.");
+            c.print(
+                "Usage: demo_video [upright] [all|<from> <to>|stop], the times as 1:20 or in "
+                "seconds.");
           else
-            p.video_wish = {.of = Of::piece, .from_s = from, .to_s = to};
+            p.video_wish = {.of = Of::piece, .from_s = from, .to_s = to, .upright = upright};
         }
       });
   early.console.set_command_related("demo_video",

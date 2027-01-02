@@ -9,12 +9,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/demos/demo_fx.hpp"
 #include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_own_things.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_shared_fx.hpp"
@@ -24,6 +26,10 @@
 #if SE_BUILT_Q2
 #include "shooters_edge/games/q2/defs/q2_hook.hpp"
 #endif
+
+namespace shooters_edge::client {
+extern const ClientModule rtcw_client_module;  // rtcw_module.cpp
+}
 
 namespace {
 
@@ -156,6 +162,19 @@ TEST(missiles_that_smoke_or_glow_fly_for_the_shared_trails_and_the_game_keeps_th
   CHECK(own.size() == 3);
   cl::rtcw_own_flights(scene.flights, nullptr, {.trails = true}, &own);
   CHECK(own.size() == 1 && own[0].entity == 72);
+}
+
+TEST(a_recordings_missiles_are_put_where_the_picture_between_two_frames_has_them) {
+  auto view = std::make_shared<cl::RtcwDemoView>();
+  view->scene.flights.resize(2);
+  view->scene.flights[1].entity = 70, view->scene.flights[1].origin[0] = 125;
+  cl::DemoState drawn;
+  drawn.module = &cl::rtcw_client_module, drawn.module_view = view;
+  std::vector<cl::Missile> missiles(2);
+  missiles[0].entity = 70, missiles[0].origin = {100, 0, 0};
+  missiles[1].entity = 71, missiles[1].origin = {7, 0, 0};
+  cl::rtcw_missiles_at(drawn, missiles);
+  CHECK(missiles[0].origin.x == 125 && missiles[1].origin.x == 7);
 }
 
 TEST(the_game_leaves_out_what_is_shared_in_the_modern_look_alone) {

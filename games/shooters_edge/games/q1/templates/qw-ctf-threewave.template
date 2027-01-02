@@ -1,0 +1,19 @@
+topic: qw-ctf-threewave
+title: Threewave capture the flag
+about: Two teams, each after the flag of the other, with the grappling hook and the runes.
+game: q1
+kind: qw
+mod: ctf
+get: Threewave's Capture the Flag: its qwprogs.dat and its maps (pak0.pak) together in ctf/ beside id1/. Each player needs the maps too.
+source: The mod's own readme
+---
+sv_hostname "Threewave capture the flag"  // the name in the server list
+sv_maxclients 16                          // who plays
+sv_maxspectators 4                        // who watches
+sv_map ctf1                               // the first map
+sv_maprotation "ctf2 ctf3 ctf4 ctf5 ctf6 ctf7 ctf8 ctf1"  // the maps after it, in turn
+teamplay 1                                // the mod's teams
+timelimit 20                              // minutes a map
+fraglimit 0                               // none: the clock ends it
+sv_antilag 2                              // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                                 // the most moves a second, as leagues play

@@ -269,6 +269,42 @@ TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {
 
 // Rules that tell the weapons by number (Quake II's), and a screen that asks for the bar alone
 // (Quake III Arena's), which keeps a graph of its own in the lower right.
+TEST(a_crosshair_picture_of_the_players_stands_in_the_marks_place) {
+  const auto look = [](auto& t) {
+    t.begin();
+    t.tick();
+    Window w;
+    Watch play(std::move(t.file));
+    play.next();
+    const cl::DemoState& s = play.demo.state;
+    w.crosshair.read_image = [](std::string_view name, ge::ui::Image* out) {
+      if (name != "ring") return false;
+      out->width = 64, out->height = 32;
+      out->rgba.assign(size_t{64} * 32 * 4, 255);
+      return true;
+    };
+    const auto mine = [&w] {
+      return std::ranges::find_if(
+          w.screen.ops, [](const Op& op) { return op.name.starts_with("players-crosshair/"); });
+    };
+    w.crosshair.image = "ring";
+    w.crosshair.size = 2;
+    CHECK(w.draw(s) && crosshairs(w.screen) == 1 && mine() != w.screen.ops.end());
+    if (mine() != w.screen.ops.end()) {
+      const Op& op = *mine();
+      CHECK(op.at.w == 48 && op.at.h == 24);
+    }
+    w.crosshair.image = "";
+    CHECK(w.draw(s) && crosshairs(w.screen) > 0 && mine() == w.screen.ops.end());
+  };
+  Tape<cn::RtcwSpRecords> campaign(49);
+  campaign.now.player.weapon = 3;
+  look(campaign);
+  Tape<cn::RtcwMpRecords> match(60);
+  match.now.player.weapon = 3;
+  look(match);
+}
+
 TEST(this_games_bar_is_drawn_over_another_games_player) {
   Window w;
   cl::RemixFiles remix;

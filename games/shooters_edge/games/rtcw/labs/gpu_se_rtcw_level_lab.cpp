@@ -145,6 +145,7 @@ struct Level {
   std::unique_ptr<cl::RtcwTagModels> tags;
   std::vector<cl::RtcwScene> scenes;  // the last `kept` server frames, oldest first
   size_t kept = kLeadIn, lead_in = kLeadIn;
+  int32_t called_ms = -1;    // when `calling` was first told
   gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
   shooters_edge::labs::RtcwLabWatched seen;
   bool in_scene = false;  // the last frame is seen through one
@@ -318,7 +319,9 @@ void keep_scene(Level& level) {
     if (s.number > 0 && s.number == staged.calling) {
       constexpr int32_t kCalls = 0x8;
       constexpr float kEyes = 40;
-      s.flags |= kCalls, s.effect_times[0] = game.level_time;
+      // It began as the frames kept do: what comes with a call has had their time to grow.
+      if (level.called_ms < 0) level.called_ms = game.level_time;
+      s.flags |= kCalls, s.effect_times[0] = level.called_ms;
       std::copy_n(game.clients[0].origin, 3, s.origin2);
       s.origin2[2] += kEyes;
     }

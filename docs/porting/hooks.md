@@ -95,7 +95,7 @@ The build finds a row by its file and its name (`se_module_table` in
 
 | Members | What for |
 | --- | --- |
-| `id`, `name`, `served_id`, `served_name`, `server_game`, `server_manual`, `release_defaults`, `rulesets`, `ladder`, `base_folder` | Its dedicated server and what it reports |
+| `id`, `name`, `served_id`, `served_name`, `server_game`, `scale` (its row for `sesv --scale`), `server_manual`, `release_defaults`, `rulesets`, `ladder`, `base_folder` | Its dedicated server and what it reports |
 | `port`, `rcon_unjoined`, `connect_second`, `login_by_message`, `stuffed_local`, `proxy_chain` | Joining: the port and the words |
 | `remote_new`, `remote_free`, `remote_start`, `remote_step`, `remote_stop`, `remote_end`, `remote_frame`, `remote_multiplayer`, `remote_fetching` | The client on a server, from the join to the goodbye |
 | `remote_command`, `remote_commands`, `remote_settings`, `remote_bindings`, `remote_user_info`, `weapon_command`, `remote_status`, `remote_foot`, `remote_spectator`, `remote_live_mic` | What the player types, sets and reads while joined |
@@ -150,6 +150,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `told_own`, `told_round` | Another game's shot drawn as its own, and its own shots' rounds | A borrowed weapon hits without its look |
 | `team_mates` | Whether two players are on one team, for whose voice is heard (M192) | The same `team` key while `teamplay` is on |
 | `held`, `status`, `sent_fov`, `joined_status`, `held_view_models` | The weapon in hand and the HUD's numbers under its rules | |
+| `still_player` | A player stood on a map for a hub's Settings page: its preview and its pictures (`client/tv/still_scene.hpp`, which also names the map) | The map with nobody there |
 | `demo_weapon`, `demo_lit`, `demo_frame`, `demo_fires`, `demo_reload` | The weapon in hand in a recording or on a server | |
 | `make_screen` | Its own 2D (`GameScreen`, below) | The classic HUD |
 | `obituaries` | Its death lines for the frag feed | The profile's `words` are read, and with none the feed stays empty |
@@ -194,6 +195,7 @@ and light for every game; the row says what this game's events mean to it.
 | --- | --- |
 | `draw_recorded`, `draw_listen`, `view_size`, `chat_font`, `chat_scale` | Its HUD in a recording or on a server, and in a match hosted here |
 | `says_watched` | True when the HUD just drawn tells whose eyes these are itself: the shared "watching anna, 3 frags" and team score lines stay empty |
+| `aim_at` | Set by the window: where on its screen the picture's middle lies, in pixels, for a HUD that draws its own crosshair (an upright video's small screen); unset: the middle |
 | `worn_over`, `draw_over`, `worn_art` | Its bar on another game's player, and another's on its own (`cr_items`) |
 | `draw_loading`, `draw_joining` | Its loading and connecting screens |
 | `layout_up`, `page`, `page_input`, `draw_page`, `view_box`, `help_key`, `scores_key` | Its pages over the game, its scoreboard |

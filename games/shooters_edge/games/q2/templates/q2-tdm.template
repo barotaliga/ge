@@ -1,0 +1,29 @@
+topic: q2-tdm
+title: Quake II, teams of four
+about: Two teams of four, twenty minutes, a minute more while it is tied: the league match of Quake II.
+game: q2
+kind: q2
+source: The Polish league SLQ2's rules (https://slq2.pl/rules.php?lang=en)
+source: OpenTDM's own settings (https://github.com/skullernet/opentdm)
+---
+sv_hostname "Quake II, teams of four"  // the name in the server list
+sv_maxclients 8                        // who plays
+sv_maxspectators 8                     // who watches
+sv_map q2dm8                           // the first map
+sv_maprotation "q2dm1 q2dm2 q2dm3 q2dm5 q2dm6 q2dm7 q2dm8"  // the maps after it, in turn
+dmflags 1104                           // 64 a skin is a team + 16 a powerup works at once + 1024 a dead player comes back by himself
+g_max_players_per_team 4               // the most in a team
+g_team_a_name "Red"                    // the teams' names
+g_team_b_name "Blue"
+timelimit 20                           // minutes
+fraglimit 0                            // none: the clock ends it
+sv_overtime 1                          // a tie plays on
+sv_overtime_minutes 1                  // for that long, again while it is still tied
+sv_lobby 1                             // the map warms up until everybody typed ready, then the match
+sv_countdown 15                        // the seconds counted down before it
+sv_pauses 1                            // how many timeouts a side may call in a map
+sv_pauses_length 300                   // and how many seconds each may last
+sv_lockjoin 1                          // nobody new joins a match that is played
+sv_antilag 1                           // bullets, pellets and slugs judged where the shooter saw the others
+sv_autorecord 1                        // each match recorded, into demos/
+// sv_ruleset competition              // only players who keep to the league's ruleset in their own game

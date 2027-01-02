@@ -43,6 +43,7 @@
 #include "shooters_edge/client/demos/net_refine.hpp"
 #include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/scale_games.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 
@@ -88,6 +89,16 @@ void root_from_window(const std::string& game, const std::string& placed,
   const std::string kept = window_games(placed, folders).dir(game);
   if (!kept.empty() && cl::check_game_folder(kept, &basedir, &why, *row))
     owned.push_back("--root=" + basedir);
+}
+
+// Whether this run only starts other servers as they are needed (`--scale`,
+// engine/server/scale.hpp): each of them is this program again and finds its own game's install, so
+// none is settled here.
+bool starts_others(int argc, char** argv) {
+  return std::any_of(argv + 1, argv + argc, [](const char* w) {
+    const std::string_view word(w);
+    return word == "--scale" || word.starts_with("--scale=");
+  });
 }
 
 // Which classic game the server serves (`fs_basegame`): a game module's (net_module.hpp) when this
@@ -147,7 +158,7 @@ bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std:
   const auto own = folders.games.find(game);
   shooters_edge::net::set_shared_data(
       cl::shared_data_of(folders, own != folders.games.end() ? own->second : std::string()));
-  if (rooted || served == nullptr) return true;
+  if (rooted || served == nullptr || starts_others(argc, argv)) return true;
   if (const std::string dir = plus_value(argc, argv, "fs_basedir_" + game); !dir.empty()) {
     owned.push_back("--root=" + from_self(dir, argv[0]));
     return true;
@@ -191,10 +202,21 @@ int main(int argc, char** argv) {
   bool help = false;
   std::vector<char*> args;
   std::vector<std::string> owned;
-  owned.reserve(static_cast<size_t>(argc) + 2);  // `args` points into it: never reallocated
+  owned.reserve(words.size() + 8 +
+                3 * (said.games.size() + 2));  // `args` points into it: never reallocated
   const shooters_edge::net::NetModule* module = nullptr;
   if (!pick_game(argc, argv, args, owned, help, module, said)) return 1;
-  keep_in_home(args, owned);
+  if (starts_others(argc, argv)) {
+    // The folders named on the command line were taken out of it; the servers read them too.
+    const auto hand_on = [&owned](const std::string& name, const std::string& value) {
+      if (!value.empty()) owned.insert(owned.end(), {"+set", name, value});
+    };
+    hand_on("fs_data", said.data);
+    for (const auto& [id, folder] : said.games) hand_on("fs_data_" + id, folder);
+    hand_on("fs_data_game", said.game);
+  } else {
+    keep_in_home(args, owned);
+  }
   for (std::string& w : owned) args.push_back(w.data());
   if (help && module == nullptr)
     std::puts(
@@ -213,7 +235,8 @@ int main(int argc, char** argv) {
   // A release build's server is found where the game's players look; a debug build's nowhere.
   if (served->release_defaults != nullptr) served->release_defaults();
 #endif
-  const ge::server::ServerGame& game = served->server_game();
+  const ge::server::ServerGame& game =
+      shooters_edge::net::scaled_server_game(served->server_game());
   // The reference manual (`--manual=PATH`): the server's games, this run's pass and its own flags.
   ge::console::ManualInfo manual;
   manual.program = {"sesv", "Dedicated server", {}, {}};

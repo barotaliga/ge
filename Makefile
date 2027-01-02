@@ -462,7 +462,7 @@ labs-smoke: build
 labs-digests: build
 	$(LABS) --all --smoke --quiet --write-digests=tests/digests
 
-# Discovery (AGENTS.md § Finding things). `index` writes docs/index.md (gitignored) from every file's ge:
+# Discovery (docs/tree.md § Finding things). `index` writes docs/index.md (gitignored) from every file's ge:
 # tags; `find` searches the files, the skills and their lessons: make find Q="noise heightfield".
 # `lessons` reads the skills' lessons: make lessons ARGS="port --scope=engine/core". `index` also
 # writes docs/lab-list.md (gitignored), the labs' table, from every LabSpec, and docs/roadmap.md

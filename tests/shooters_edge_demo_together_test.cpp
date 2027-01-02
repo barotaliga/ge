@@ -87,6 +87,26 @@ TEST(demos_of_one_match_lie_on_its_clock_and_only_those_running_have_a_view) {
   CHECK(cl::view_of(m, cl::player_at(m, 1, late), early) < 0);
 }
 
+TEST(a_demo_whose_clock_ran_unevenly_is_read_at_the_moment_of_the_match_it_shows) {
+  cl::Together m;
+  m.levels.push_back({"halls", 0, 300, 0});
+  cl::TogetherLevel& l = m.views.emplace_back().levels.emplace_back();
+  l.map = "halls";
+  l.level = 0;
+  l.end_ms = 290000;
+  l.corners = {{0, 0}};
+  l.sync.placed = true;
+  // Ten seconds lost between 100 and 200 s of its own; the line alone is seconds away from it.
+  l.sync.offset_ms = 5000;
+  l.sync.bends = {{100000, 0}, {200000, 10000}};
+  for (const auto& [line, match] : {std::pair{50.0, 50.0}, {150.0, 155.0}, {250.0, 260.0}}) {
+    CHECK_MSG(std::abs(cl::match_at(m, 0, line) - match) < 0.002,
+              std::to_string(cl::match_at(m, 0, line)) + " for " + std::to_string(match));
+    CHECK_MSG(std::abs(cl::line_at(m, 0, match) - line) < 0.002,
+              std::to_string(cl::line_at(m, 0, match)) + " for " + std::to_string(line));
+  }
+}
+
 TEST(a_view_taken_up_stands_at_the_same_moment_of_the_match) {
   std::vector<cl::TogetherFile> files = own_demos(cl::highlight_match());
   files.resize(2);

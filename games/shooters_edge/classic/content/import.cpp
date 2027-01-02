@@ -500,15 +500,12 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   if (!out->base && !out->packs.empty()) out->music_folder = std::string(out->packs[0]->folder);
   const std::string music_dir =
       out->music_folder.empty() ? out->game_dir : (dir / out->music_folder).string();
-  const auto keep_track = [&](int n, const Samples& s, MusicSource kind, const std::string& sha,
-                              const std::string& what) {
-    StoredTrack t;
-    std::string why;
-    if (!store_track(music_dir, game->id, n, s, kind, sha, &t, &why)) {
+  const auto kept_or_noted = [&](bool kept, const StoredTrack& t, const std::string& what,
+                                 const std::string& why) {
+    if (kept)
+      out->tracks.push_back(t);
+    else
       out->notes.push_back(what + ": " + why);
-      return;
-    }
-    out->tracks.push_back(t);
   };
   // Music files: in a music folder at the game's top or beside its base folder, and in its packs.
   struct Found {
@@ -577,7 +574,9 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       }
       Samples s;
       s.data.assign(pcm.begin(), pcm.end());
-      keep_track(t.number, s, MusicSource::disc, "", "disc track " + std::to_string(t.number));
+      StoredTrack kept;
+      const bool ok = store_disc_track(music_dir, game->id, t.number, s, &kept, &why);
+      kept_or_noted(ok, kept, "disc track " + std::to_string(t.number), why);
       track_taken();
     }
   }
@@ -589,14 +588,11 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     }
     say("taking track " + std::to_string(numbers[i]) + " from " + found[i].path);
     std::vector<uint8_t> bytes;
-    Samples s;
+    StoredTrack kept;
     std::string why;
-    if (!found[i].read(&bytes, &why) || !decode_music(bytes, found[i].kind, &s, &why)) {
-      out->notes.push_back(found[i].path + ": " + why);
-      track_taken();
-      continue;
-    }
-    keep_track(numbers[i], s, found[i].kind, assets::sha256_hex(bytes), found[i].path);
+    const bool ok = found[i].read(&bytes, &why) &&
+                    store_music_file(music_dir, game->id, numbers[i], bytes, &kept, &why);
+    kept_or_noted(ok, kept, found[i].path, why);
     track_taken();
   }
   std::stable_sort(out->tracks.begin(), out->tracks.end(),

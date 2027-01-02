@@ -106,8 +106,12 @@ glows (on black). Each is optional; bumps and shine left out are made from the p
 | A film | | `video/ntro.cin` | `video/intro.roq` |
 | How a surface is drawn | | | `scripts/*.shader` |
 
-- A **sound** is a `.wav` of 8, 16, 24 or 32 bits, any rate, one or two channels. One that goes round (a lift, a lamp, water) needs
-  a loop mark (a cue) in the file.
+- A **sound** is a `.wav`, `.flac`, `.ogg` or `.mp3`, any rate, one or two channels, named as the game names it but for the
+  ending. If a pack has the same sound under two endings, the one mounted last is heard. One that goes round (a lift, a
+  lamp, water) needs its loop marked: a cue in a `.wav`, the tags `LOOPSTART` and `LOOPLENGTH` (in samples) in the
+  others: `ffmpeg -i hum.wav -metadata LOOPSTART=0 -metadata LOOPLENGTH=22050 hum.ogg`.
+- **Music** goes round as a whole, or as the same two tags say. `track02.ogg` and `track02.mp3` do as well as `track02.flac`;
+  keep one file a track.
 - A **model** keeps the game's kind, frames and, in Quake III, tags. A skin inside a Quake `.mdl` is replaced by a picture:
   `progs/player.mdl_0`.
 - **Music** lies in files of its own, never in a pack: `add` does that. A disc or an old install's tracks all at once:

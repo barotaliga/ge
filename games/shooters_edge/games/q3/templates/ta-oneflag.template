@@ -1,0 +1,25 @@
+topic: ta-oneflag
+title: Team Arena, one flag
+about: One white flag in the middle, which each team carries to the other's base.
+game: q3
+kind: q3
+mod: missionpack
+get: Quake III: Team Arena, the game's own mission pack: its pk3 files in missionpack/ beside baseq3/. Each player needs it too.
+source: The mission pack's own modes and limits
+---
+sv_hostname "Team Arena, one flag"        // the name in the server list
+sv_maxclients 16                          // who plays and who watches
+sv_map mpteam6                            // the first map
+sv_maprotation "mpteam1 mpteam2 mpteam6"  // the maps after it, in turn
+g_gametype 5                              // 5: one flag
+timelimit 20                              // minutes
+capturelimit 8                            // the points that end it
+fraglimit 0                               // the frags do not
+g_friendlyfire 0                          // a shot at your own team does nothing
+g_forcerespawn 20                         // a dead player comes back after that many seconds at the latest
+g_dowarmup 1                              // a countdown before each match
+g_warmup 15                               // its seconds
+g_synchronousclients 0                    // every player's move the moment it comes
+pmove_fixed 1                             // and in steps of one length, so a jump is the same at any frame rate
+sv_antilag 1                              // bullets, pellets and slugs judged where the shooter saw the others
+sv_autorecord 1                           // each match recorded, into demos/

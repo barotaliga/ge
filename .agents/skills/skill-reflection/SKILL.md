@@ -146,14 +146,15 @@ task, or it bites before a session knows which skill to load.
 
 | The content is | It goes |
 | --- | --- |
-| A rule only one kind of task needs | that task's skill; AGENTS.md keeps a pointer row |
+| A rule only one kind of task needs | that task's skill; AGENTS.md keeps its line in § Skills |
 | A procedure with steps or commands | a skill |
 | A trap that bites before any skill is loaded | stays in AGENTS.md |
-| A pointer table (which doc, which skill, where code goes) | stays in AGENTS.md |
+| Which skill and which doc answers what | one short line in AGENTS.md (§ Skills, § Docs) |
+| What a directory is for | its row in `docs/tree.md` |
 | A long reference catalog | a `docs/` page (`docs/index.md` is generated from the code) |
 
-Move text into an existing skill wherever one fits. A new skill adds a router row and
-`tools/check-agents.sh` holds it to `AGENTS.md` and `.agents/skills/README.md`. A pointer left
+Move text into an existing skill wherever one fits. A new skill adds one line to
+`AGENTS.md` § Skills, and `tools/check-agents.sh` holds that and the file's size. A pointer left
 behind names the skill by name, and moved text is never kept in both places.
 
 ## Checklist

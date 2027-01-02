@@ -8,6 +8,14 @@ description: "Use before beginning any task in gameengine2, before edits. Confir
 Run this preflight before you start the task. You may read files to find your way
 first, but make no edits until the preflight passes.
 
+## 0. The machine
+
+In a cloud container run `tools/session-start.sh` first: it installs the tools and starts a first build in the background
+(the hook that does it fires only when the session starts in this checkout). `make build`, `make test` and precheck wait
+for it. Everything here runs on Linux with no GPU and no screen. A Mac is used only for what that cannot do (GPU timings,
+Metal, playing by hand): then say so, and open an issue labelled `needs-mac` with the exact commands, what to look at and
+what to paste back; never because a Mac would be faster.
+
 ## 1. The tree
 
 ```sh
