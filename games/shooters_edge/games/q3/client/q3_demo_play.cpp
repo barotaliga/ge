@@ -565,7 +565,7 @@ DemoRead next_q3(Demo& d, std::string& error) {
       take_command(d, *p, p->reader.stream.command(c));
     net::gen3_voice_read(news.tail, d.state.voice);
     if (!news.snapshot_valid || d.state.levels == 0) continue;
-    if (p->reader.stream.newest.flags & ge::gen3::kSnapNotActive) continue;
+    if (!d.before_entry && (p->reader.stream.newest.flags & ge::gen3::kSnapNotActive)) continue;
     read_snapshot(d, *p);
     wear_figures(d.state, *p);
     return DemoRead::frame;

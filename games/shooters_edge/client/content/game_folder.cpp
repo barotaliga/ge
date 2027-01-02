@@ -266,9 +266,6 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
     } else {
       if (!why.empty()) out::status("shooters_edge: the baseline mod runs (" + why + ")");
       loaded = baseline_progs(out.progs, error);
-      // A game whose rules are its module's own needs no program: in a build of that game alone
-      // (SE_GAMES), with no baseline to stand in, it starts on its own rules.
-      if (!loaded && game.module_rules) loaded = true, error.clear();
       if (!archive_paths(files).empty()) {
         out.item_names = profiles::item_name_lines(game.tables.names);
         out.arsenal = profiles::arsenal_lines(game.arsenal);
@@ -279,6 +276,9 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
       }
     }
   }
+  // A game whose rules are its module's own needs no program: in a build of that game alone
+  // (SE_GAMES), with no baseline to stand in, it starts on its own rules or a mod folder's.
+  if (!loaded && progs_path.empty() && game.module_rules) loaded = true, error.clear();
   if (!loaded) return false;
   // The campaign: the program given when it is a single-player one, else the packs' own.
   if (single_player(out.progs)) {

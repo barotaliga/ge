@@ -39,6 +39,8 @@
 //   between(was, is, t, out) its scene drawn between two snapshots' views
 // and may give, the base's doing nothing (or what is said there):
 //   kMoveGapMs               8: 125 moves a second at most
+//   kEntersLoaded            false: its reader gives a frame for a snapshot made before the player
+//                            entered (`Demo::before_entry`), so a window loads the level first
 //   weapon_key(r, q, key)    a weapon key pressed, before the clock moves
 //   snapshot(r, q)           a new snapshot is in `end.stream.newest`
 //   level(r, q)              a game state came: its own settings off the config strings
@@ -93,6 +95,7 @@ struct Gen3Remote : Gen3Fetching, Gen3Drawn {
   JoinedEnd shared;                    // what the shared remote reads of any module's end
   Gen3Talker voice;                    // voice chat with a server of ours (gen3_voice.hpp)
   int64_t frames = 0;                  // frames drawn from its stream
+  int32_t loading_from_ms = -1;        // entering (`enters_loaded`): since when it loads, -1 no
   int32_t snapshot_ms = 0;             // the join's clock when the newest snapshot came
   int32_t move_ms = 0;                 // and when the last move was made
   int32_t move_long_ms = 0;            // how long after the one before it
@@ -119,6 +122,7 @@ struct Gen3RemoteGame {
   using State = St;
   using Tell = std::function<void(const char* key, const std::string& value)>;
   static constexpr int kMoveGapMs = 8;  // 125 moves a second at most
+  static constexpr bool kEntersLoaded = false;
   static void weapon_key(Remote&, State&, int) {}
   static void snapshot(Remote&, State&) {}
   static void level(Remote&, State&) {}
@@ -136,7 +140,8 @@ struct Gen3RemoteGame {
 namespace gen3_remote_detail {
 
 inline constexpr int kMostMs = 250;  // a stalled window pays down a quarter second, no more
-inline constexpr int32_t kLoadingMoveMs = 50;  // while the level loads the server wants little
+inline constexpr int32_t kMostLoadingMs = 20000;  // the longest wait to enter a loaded level
+inline constexpr int32_t kLoadingMoveMs = 50;     // while the level loads the server wants little
 
 inline ClientStage shared_stage(ge::gen3::ClientStage s) {
   switch (s) {
@@ -277,6 +282,20 @@ void stand_with_menu(Remote& r, typename G::State& q) {
   r.standing = q.told_menu && G::people(end) <= 1;
 }
 
+// The player enters the level with his first move. A window enters once it has loaded the level
+// and drawn it (`Remote::enters_loaded`, `drawn_level`), as a mod's own program has made its
+// settings by then: a mod's server may put a player out, seconds after he enters, who did not
+// send them. Never longer than `kMostLoadingMs` of its clock.
+template <class G>
+bool still_loading(Remote& r, typename G::State& q, int32_t now_ms) {
+  if (!r.demo.before_entry || q.join->end.stage != ge::gen3::ClientStage::primed) {
+    q.loading_from_ms = -1;
+    return false;
+  }
+  if (q.loading_from_ms < 0) q.loading_from_ms = now_ms;
+  return r.drawn_level != r.demo.state.levels && now_ms - q.loading_from_ms < kMostLoadingMs;
+}
+
 // The hands' move, when one is due.
 template <class G>
 void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
@@ -296,7 +315,8 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   const bool level_told = std::any_of(end.events.begin(), end.events.end(), [](const auto& e) {
     return e.kind == ge::gen3::ClientEvent::Kind::game_state;
   });
-  if (end.stage >= Stage::primed && !r.standing && !fetching && !level_told &&
+  const bool loading = !fetching && !level_told && still_loading<G>(r, q, now_ms);
+  if (end.stage >= Stage::primed && !r.standing && !fetching && !level_told && !loading &&
       now_ms - q.move_ms >= gap) {
     q.move_long_ms = now_ms - q.move_ms;
     q.move_ms = now_ms;
@@ -304,7 +324,7 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
     q.move_time = move.server_time;
     ge::gen3::client_move(end, move, now_ms);
     r.taps = 0;
-  } else if (r.standing || fetching) {
+  } else if (r.standing || fetching || loading) {
     ge::gen3::client_idle(end, now_ms);
   }
 }
@@ -359,6 +379,18 @@ void level_told(Remote& r, typename G::State& q) {
   q.in_level = false;
 }
 
+// A server's words for putting a player out or keeping him waiting, as one plain line: no colour
+// marks, the line breaks as blanks, and not the colon a game module starts them with (it follows
+// the player's name in the server's own line to everyone).
+inline std::string reason_words(std::string_view text) {
+  std::string line(text);
+  std::replace(line.begin(), line.end(), '\n', ' ');
+  line = ge::gen3::clean_text(line);
+  const size_t first = line.find_first_not_of(" :");
+  if (first == std::string::npos) return {};
+  return line.substr(first, line.find_last_not_of(' ') - first + 1);
+}
+
 // The end's events of this step, read and let go.
 template <class G>
 void take_events(Remote& r, typename G::State& q, Gen3Over& over, std::vector<std::string>& said) {
@@ -367,11 +399,12 @@ void take_events(Remote& r, typename G::State& q, Gen3Over& over, std::vector<st
   const std::string& system = end.stream.game.strings[size_t(ge::gen3::kCsSystemInfo)];
   for (ge::gen3::ClientEvent& e : end.events) {
     if (e.kind == Kind::refused) {
-      over.refused = e.text;
+      over.refused = reason_words(e.text);
     } else if (e.kind == Kind::printed) {
       say_lines(e.text, said);
     } else if (e.kind == Kind::dropped) {
-      over.dropped = e.text + gen3_unproved_words(G::kPacks, r, system, q.loading, e.text);
+      over.dropped =
+          reason_words(e.text) + gen3_unproved_words(G::kPacks, r, system, q.loading, e.text);
       over.gone = true;
       over.banner = e.broken;
     } else if (e.kind == Kind::game_state) {
@@ -395,11 +428,9 @@ template <class EG>
 void tell_waiting(const Remote& r, Gen3Join<EG>& join, const std::string& refused,
                   std::vector<std::string>& said) {
   constexpr int kSilentAsks = 4;
-  std::string words = refused;
-  while (!words.empty() && (words.back() == '\n' || words.back() == ' ')) words.pop_back();
-  if (!words.empty() && words != join.answered) {
-    join.answered = words;
-    said.push_back(r.server_name + " answers: " + words);
+  if (!refused.empty() && refused != join.answered) {
+    join.answered = refused;
+    said.push_back(r.server_name + " answers: " + refused);
     said.push_back("Still asking to join. To stop, type disconnect.");
   }
   if (join.silence_told || join.dialling || join.end.stage != ge::gen3::ClientStage::asking ||
@@ -575,6 +606,7 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
   r.now_us = 0;
   r.owed_s = 0;
   r.levels = 0;
+  r.drawn_level = 0;
   r.said = ClientStage::challenge;
   r.why.clear();
   r.map_nowhere.clear();
@@ -685,6 +717,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
     end.recording.state_at = -1;
     return RemoteStep::waiting;
   }
+  r.demo.before_entry = G::kEntersLoaded && r.enters_loaded;
   const bool fresh = d::read_kept<G>(r, q, said);
   for (const std::string& line : std::exchange(r.demo.stuffed, {})) G::stuffed(r, q, line);
   std::erase_if(st.voice, [](const client::DemoVoice& v) { return v.own; });
@@ -693,7 +726,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   remote_fair_step(r, st.prints, now_s);    // f_ruleset answered (remote_rulesets.hpp)
   if (fresh) {
     q.frames++;
-    gen3_keep_snapshot(r, q, st, now_s);
+    gen3_keep_snapshot(r, q, st, now_s, end.stage == Stage::primed);
   }
   if (q.view_new) st.module_view = q.view_new;  // as read, until it is drawn between below
   // The drawn view: the hands' angles and the turn the server holds for the player.

@@ -237,6 +237,7 @@ void follow_physics(Q3Remote& q, const std::string& system) {
 // WHAT THE GAME HANDS THE SHARED JOIN (net/gen3_remote.hpp).
 struct Q3RemoteGame : Gen3RemoteGame<Q3EndGame, Q3Remote> {
   static constexpr const ge::gen3::PackGame& kPacks = kQ3PackGame;
+  static constexpr bool kEntersLoaded = true;
 
   static Q3Remote& state(Remote& r) { return q3_remote(r); }
 

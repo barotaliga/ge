@@ -351,3 +351,19 @@ TEST(a_script_source_hands_out_its_tokens_through_the_preprocessor) {
   CHECK(sv::q3vm::read_source_token(m, h, 1024) == 0);
   CHECK(sv::q3vm::load_source(m, "ui/main.menu") == 1);  // the freed handle taken again
 }
+
+// A mod's server may ask for a setting its own client program keeps (OSP's osp_client): the one
+// the program marks for servers is told to them, one it does not is not.
+TEST(a_setting_the_mod_marks_for_servers_is_part_of_the_players_info) {
+  ge::console::Cvars cvars(false);
+  ge::gen3::ModuleCore core;
+  core.host.cvars = &cvars;
+  ge::gen3::hosted::register_setting(core, 0, "mod_client", "1008",
+                                     ge::gen3::hosted::kModuleUserInfo);
+  ge::gen3::hosted::register_setting(core, 0, "mod_own", "5", 1);
+  const ge::console::Cvar* told = cvars.find("mod_client");
+  const ge::console::Cvar* kept = cvars.find("mod_own");
+  CHECK(told != nullptr && told->value == "1008");
+  CHECK(told != nullptr && (told->flags & ge::console::kUserInfo) != 0);
+  CHECK(kept != nullptr && (kept->flags & ge::console::kUserInfo) == 0);
+}
