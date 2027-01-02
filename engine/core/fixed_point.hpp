@@ -30,7 +30,7 @@
 // needs its sines exact hands in its own.
 //
 // ge:summary Whole-number arithmetic: 16.16 fixed-point numbers and angles that wrap at 2^32
-// ge:keywords fixed fixed-point 16.16 integer whole-number arithmetic overflow saturate wrap hold
+// ge:keywords fixed fixed-point integer whole-number arithmetic overflow saturate wrap hold
 // ge:keywords mul div quotient product fixed_of fixed_near floor_of read_fixed divide-by-zero
 // ge:keywords turn binary-angle bam angle degrees radians turn_from turn_of_degrees turn_of_radians
 // ge:skill determinism

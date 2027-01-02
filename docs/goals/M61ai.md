@@ -2,7 +2,6 @@ Status: done
 Milestone: **Whole-number arithmetic**: fixed-point numbers and whole-number angles that give the same bits everywhere
 Exit: `engine/core` holds both with tests at every edge (largest, smallest, wrap, division by zero) and a golden table, equal on every platform CI runs
 Labs: none
-Priority: 25
 Phase: 1.5
 
 **Done**: `engine/core/fixed_point.hpp` (`Fixed`, `Turn`), held by `tests/core_fixed_point_test.cpp` and
