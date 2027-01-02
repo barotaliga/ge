@@ -17,6 +17,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <span>
 #include <thread>
 #include <utility>
 
@@ -39,7 +40,9 @@ struct MusicPlayer::Track {
   // Set before the reader has it, or by the reader before `ready`.
   std::string name;
   core::FileBytes bytes;
-  bool given = false;  // the bytes came with the ask
+  bool given = false;                  // the bytes came with the ask
+  std::shared_ptr<const FmBank> bank;  // for a song
+  FmCard card;
   std::unique_ptr<SoundStream> file;
   std::string error;
   std::atomic<bool> ready{false};
@@ -66,12 +69,23 @@ struct MusicPlayer::Track {
               "or take the game in again";
       return;
     }
-    file = open_sound({bytes.data(), bytes.size()}, name, &error);
+    const std::span<const uint8_t> all{bytes.data(), bytes.size()};
+    file = song_format(all) == SongFormat::none ? open_sound(all, name, &error) : open_song(all);
     if (!file) return;
     const SoundInfo& info = file->info();
     step = (static_cast<uint64_t>(info.rate) << 32) / static_cast<uint64_t>(kRate);
     raw.resize(static_cast<size_t>(kPiece) * static_cast<size_t>(info.channels));
     piece.resize(size_t{kPiece} * 2);
+  }
+
+  std::unique_ptr<SoundStream> open_song(std::span<const uint8_t> all) {
+    Song song;
+    if (!read_song(all, name, &song, &error)) return nullptr;
+    if (bank) return open_fm_song(std::move(song), bank, card);
+    error = name +
+            ": a song needs instruments to play it and none were given; next: call "
+            "MusicPlayer::instruments with the game's bank (read_fm_bank) before it is played";
+    return nullptr;
   }
 
   // The file's next frame, going round where it loops.
@@ -216,6 +230,8 @@ void MusicPlayer::ask(const std::string& name, core::FileBytes bytes, bool given
   now_->bytes = std::move(bytes);
   now_->given = given;
   now_->loop = loop;
+  now_->bank = bank_;
+  now_->card = card_;
   reader_->want(now_);
 }
 
@@ -223,6 +239,11 @@ void MusicPlayer::play(const std::string& path, bool loop) { ask(path, {}, false
 
 void MusicPlayer::play(const std::string& name, core::FileBytes bytes, bool loop) {
   ask(name, std::move(bytes), true, loop);
+}
+
+void MusicPlayer::instruments(std::shared_ptr<const FmBank> bank, const FmCard& card) {
+  bank_ = std::move(bank);
+  card_ = card;
 }
 
 void MusicPlayer::stop() {

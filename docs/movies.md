@@ -189,7 +189,8 @@ held to the view at both ends, so no sensitivity is asked. Fire held down is a s
 Nothing is simulated, so no game is needed for it and it is close, not the same bits.
 
 **In the film** its steps on the ground are set on what ground there is, and a jump goes from one to the
-other; legs walk, run, stand or are in the air by how fast it goes. It does not know how to crouch, and what is held is the film's own.
+other. Legs walk, run or stand by how fast it goes, and go on doing so through a jump at no more than their own
+running pace; a figure with a jump animation of its own does that one in the air instead. It does not know how to crouch, and what is held is the film's own.
 
 ## Faces and limbs
 

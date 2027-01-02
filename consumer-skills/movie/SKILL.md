@@ -303,6 +303,7 @@ scene "The same run, three times"
 
 - Any figure of any game does it, on any map. What was ground is set on the ground that is there; a jump keeps
   its height and length, so give it room. `movie_map` shows where it goes, and a way through a wall is said.
+- The legs run on through the air in a running jump, unless the figure has a jump animation of its own.
 - On another map than it was made on, say where with `at`.
 - The next line waits until it is done. What they hold is the film's: a `holds` line before it.
 - `run.motion` is text, a line a moment: seconds, the place, the way they look and how far up, then `air`,
