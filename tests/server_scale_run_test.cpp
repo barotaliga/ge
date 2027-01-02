@@ -1,10 +1,10 @@
 // server/scale_run.hpp, as the program it is: the sample game's server started with --scale writes
-// scaling.cfg, answers on the game's one port with no server running, starts one for the first
-// player and a second for the next when that one is full, tells the third there is no room, and
-// takes every server with it when it ends.
+// scaling.cfg, shows the first port of its range with no server running, starts one there for the
+// first player and shows the next port, starts a second for whoever joins that, tells the third
+// there is no room, and takes every server with it when it ends.
 //
-// ge:summary Test: --scale run as a process: the cfg written, a second server, one port, the end
-// ge:keywords test server scaling scale_main gesample child-process one-port-per-game state-file
+// ge:summary Test: --scale run as a process: asleep, a server a port, one empty port shown, the end
+// ge:keywords test server scaling scale_main gesample child-process port-range state-file
 // ge:skill net testing
 #include "server/scale_run.hpp"
 
@@ -80,7 +80,7 @@ struct Player {
 
 }  // namespace
 
-TEST(scale_run_one_port_a_second_server_and_the_end) {
+TEST(scale_run_a_range_of_ports_from_sleep_to_the_end) {
   const fs::path dir = fs::path(gs::self_dir(nullptr)).parent_path();
   const std::string program = gs::program_path(dir.string(), "gesample");
   if (!fs::exists(program)) {
@@ -93,8 +93,8 @@ TEST(scale_run_one_port_a_second_server_and_the_end) {
   fs::create_directories(home);
   const fs::path cfg = home / "scaling.cfg", state = home / "scaling-state.json",
                  typed = home / "typed.txt";
-  std::ofstream(cfg) << "scale_max_players 2\nscope base {\n  scale_port " << kPort
-                     << "\n  scale_args \"+set sv_maxclients 1\"\n}\n";
+  std::ofstream(cfg) << "scale_max_players 2\nscope base {\n  scale_port \"" << kPort << "-"
+                     << kPort + 2 << "\"\n  scale_args \"+set sv_maxclients 1\"\n}\n";
   std::ofstream(typed) << "";
   const std::string log = (home / "log.txt").string();
   long pid = 0;
@@ -120,8 +120,9 @@ TEST(scale_run_one_port_a_second_server_and_the_end) {
             read(log));
   CHECK_MSG(until([&] { return read(log).find("base#1 has ended") != std::string::npos; }, false),
             read(log));
-  // A browser's question gets the engine's own record, as from a server that runs.
-  {
+  // A browser's question gets the engine's own record, as from a server that runs; `name` is the
+  // server's, "" when the port says nothing for a second.
+  const auto shown = [&](uint16_t port) {
     gn::Transport hub;
     gn::Address any;
     gn::parse_address("127.0.0.1:0", any);
@@ -129,47 +130,47 @@ TEST(scale_run_one_port_a_second_server_and_the_end) {
     uint64_t cookie = 0;
     gn::Status told;
     bool have = false;
+    const int64_t end = clock_us() + 1'000'000;
     int64_t asked = 0;
-    CHECK_MSG(until(
-                  [&] {
-                    uint8_t b[gn::kMaxDatagram];
-                    gn::Address from;
-                    for (int n;
-                         (n = gn::transport_receive(hub, b, sizeof b, from, clock_us())) >= 0;)
-                      have = gn::status_read_reply(b, static_cast<size_t>(n), 9, cookie, told) ==
-                                 gn::StatusReply::status ||
-                             have;
-                    if (clock_us() - asked > 200'000) {
-                      asked = clock_us();
-                      const size_t n = gn::status_ask(gs::sample_game().protocol, 9, cookie, b);
-                      gn::transport_send(hub, gn::loopback_v4(kPort), b, n, asked);
-                    }
-                    return have;
-                  },
-                  false),
-              read(log));
+    until(
+        [&] {
+          uint8_t b[gn::kMaxDatagram];
+          gn::Address from;
+          for (int n; (n = gn::transport_receive(hub, b, sizeof b, from, clock_us())) >= 0;)
+            have = gn::status_read_reply(b, static_cast<size_t>(n), 9, cookie, told) ==
+                       gn::StatusReply::status ||
+                   have;
+          if (clock_us() - asked > 200'000) {
+            asked = clock_us();
+            const size_t n = gn::status_ask(gs::sample_game().protocol, 9, cookie, b);
+            gn::transport_send(hub, gn::loopback_v4(port), b, n, asked);
+          }
+          return have || clock_us() > end;
+        },
+        true);
     gn::close_transport(hub);
-  }
-  // The first player's join starts one, the next one's a second, the third finds both full.
+    return have ? told.name : std::string();
+  };
+  const std::string name = shown(kPort);
+  CHECK_MSG(!name.empty(), read(log));
+  CHECK(shown(kPort + 1).empty());
+  // The first player's join starts the first one, and the next port is shown, by its own name.
   one.join(kPort);
   CHECK_MSG(until([&] { return one.seated(); }, false), read(log));
   CHECK_MSG(until([&] { return read(state).find("\"people\":1") != std::string::npos; }, false),
             read(state));
-  CHECK(read(log).find("base#2") == std::string::npos);
-  two.join(kPort);
+  CHECK(shown(kPort) == name);
+  const std::string next = shown(kPort + 1);
+  CHECK_MSG(next == name + " #2", next);
+  CHECK(shown(kPort + 2).empty());
+  CHECK(read(log).find("base#2 starts") == std::string::npos);
+  // A second player there starts the second; the third has his address and finds no place left.
+  two.join(kPort + 1);
   CHECK_MSG(until([&] { return two.seated(); }, true), read(log));
-  CHECK_MSG(until(
-                [&] {
-                  const std::string s = read(state);
-                  const size_t at = s.find("\"people\":1");
-                  return at != std::string::npos &&
-                         s.find("\"people\":1", at + 1) != std::string::npos;
-                },
-                true),
-            read(state));
-  three.join(kPort);
+  CHECK(read(log).find("base#2 starts") != std::string::npos);
+  three.join(kPort + 2);
   CHECK_MSG(until([&] { return three.refused != gn::Reason::none; }, true), read(log));
-  CHECK_MSG(three.refused == gn::Reason::denied_full, gn::reason_name(three.refused));
+  CHECK_MSG(three.refused == gn::Reason::denied_no_room, gn::reason_name(three.refused));
   CHECK(one.seated());
   std::ofstream(typed, std::ios::app) << "quit\n";
   CHECK_MSG(until([&] { return !gs::process_alive(pid); }, true), read(log));

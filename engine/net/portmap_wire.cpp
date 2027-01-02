@@ -130,7 +130,7 @@ size_t natpmp_external_request(uint8_t out[2]) {
 
 size_t natpmp_map_request(uint8_t out[12], const NatpmpMap& m) {
   out[0] = kNatpmpVersion;
-  out[1] = kOpMapUdp;
+  out[1] = m.tcp ? kOpMapTcp : kOpMapUdp;
   put16(out + 2, 0);
   put16(out + 4, m.internal_port);
   put16(out + 6, m.external_port);
@@ -142,7 +142,9 @@ bool natpmp_read_request(const uint8_t* data, size_t size, uint8_t& op, NatpmpMa
   if (size < 2 || data[0] != kNatpmpVersion) return false;
   op = data[1];
   if (op == kOpExternal) return size == 2;
-  if (op != kOpMapUdp || size != 12) return op != kOpMapUdp;  // another opcode: refused later
+  if (op != kOpMapUdp && op != kOpMapTcp) return true;  // another opcode: refused later
+  if (size != 12) return false;
+  m.tcp = op == kOpMapTcp;
   m.internal_port = get16(data + 4);
   m.external_port = get16(data + 6);
   m.lifetime_s = get32(data + 8);
@@ -159,7 +161,7 @@ size_t natpmp_answer(uint8_t out[16], const NatpmpAnswer& a) {
     if (a.result == kNatpmpOk) std::memcpy(out + 8, a.ip, 4);
     return 12;
   }
-  if (a.op != kOpMapUdp) return 8;  // an opcode it does not know: the header alone
+  if (a.op != kOpMapUdp && a.op != kOpMapTcp) return 8;  // an opcode it does not know: the header alone
   if (a.result == kNatpmpOk) {
     put16(out + 8, a.map.internal_port);
     put16(out + 10, a.map.external_port);
@@ -180,7 +182,8 @@ bool natpmp_read_answer(const uint8_t* data, size_t size, NatpmpAnswer& a) {
     std::memcpy(a.ip, data + 8, 4);
     return true;
   }
-  if (a.op != kOpMapUdp || size < 16) return false;
+  if ((a.op != kOpMapUdp && a.op != kOpMapTcp) || size < 16) return false;
+  a.map.tcp = a.op == kOpMapTcp;
   a.map.internal_port = get16(data + 8);
   a.map.external_port = get16(data + 10);
   a.map.lifetime_s = get32(data + 12);
@@ -385,7 +388,8 @@ std::string soap_add(const Address& host, std::string_view path, std::string_vie
                      const UpnpAdd& a) {
   const std::string args =
       arg("NewRemoteHost", "") + arg("NewExternalPort", std::to_string(a.external_port)) +
-      arg("NewProtocol", "UDP") + arg("NewInternalPort", std::to_string(a.internal_port)) +
+      arg("NewProtocol", a.tcp ? "TCP" : "UDP") +
+      arg("NewInternalPort", std::to_string(a.internal_port)) +
       arg("NewInternalClient", ipv4_text(a.internal_ip)) + arg("NewEnabled", "1") +
       arg("NewPortMappingDescription", a.description) +
       arg("NewLeaseDuration", std::to_string(a.lease_s));
@@ -393,10 +397,10 @@ std::string soap_add(const Address& host, std::string_view path, std::string_vie
 }
 
 std::string soap_delete(const Address& host, std::string_view path, std::string_view service,
-                        uint16_t external_port) {
+                        uint16_t external_port, bool tcp) {
   const std::string args = arg("NewRemoteHost", "") +
                            arg("NewExternalPort", std::to_string(external_port)) +
-                           arg("NewProtocol", "UDP");
+                           arg("NewProtocol", tcp ? "TCP" : "UDP");
   return soap_post(host, path, service, "DeletePortMapping", args);
 }
 

@@ -129,8 +129,9 @@ constexpr ServerFlag kServerFlags[] = {
      "servers/<port>.cfg after server.cfg; typed lines go to one (@PORT picks it)",
      2},
     {"--scale", "[=FILE]", nullptr,
-     "serve every game of scaling.cfg, one port a game, starting a server as the last one gets "
-     "players and ending it when they have gone (default FILE: scaling.cfg in the servers folder)",
+     "serve every game of scaling.cfg on its range of ports, starting a server when somebody "
+     "joins one and ending it when they have gone (default FILE: scaling.cfg in the servers "
+     "folder)",
      2},
     {"--manual", "PATH", nullptr,
      "write every setting, command and flag for the reference manual, then quit", 2},

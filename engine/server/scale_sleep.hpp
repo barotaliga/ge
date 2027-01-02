@@ -94,7 +94,7 @@ struct Sleeper {
     int64_t sent_us = 0;
   };
   std::vector<Beat> beats;     // what the server told each master, unasked
-  std::vector<Beat> farewell;  // its last words to them, sent when everything ends
+  std::vector<Beat> farewell;  // its last words to them, sent when the port goes
 
   std::vector<Joiner> waiting;
   // Joins handed over a moment ago: one said again still carries our number, not the server's.
@@ -121,8 +121,7 @@ struct Sleeper {
 net::Address sleep_probe_address();
 
 // What the sleeper answers: everything while no server is up; only joins and what leads to one
-// while the servers up are full, which still answer for themselves; only a join that carries a
-// number of ours while one has room.
+// while the port is not on show; only a join that carries a number of ours while a server is up.
 enum class SleepTakes : uint8_t { all, joins, ours };
 
 // A stranger's datagram. True when it was the sleeper's to take (answered, held or dropped for
@@ -131,6 +130,8 @@ bool sleep_hear(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
                 const net::Address& from, int64_t now_us, std::vector<SleepOut>& out);
 // Whether a datagram is a join, the game's or the engine's own.
 bool sleep_join(const Sleeper& s, const uint8_t* data, size_t size);
+// Whether a datagram is a question a browser or a master asks, the game's or the engine's own.
+bool sleep_asks(const Sleeper& s, const uint8_t* data, size_t size);
 // Whether a join waits for a server.
 bool sleep_wanted(const Sleeper& s);
 
@@ -142,6 +143,9 @@ bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out);
 void sleep_learn(Sleeper& s, const uint8_t* data, size_t size);
 // Everything forgotten, to be learned again (the settings changed).
 void sleep_forget(Sleeper& s);
+// What `from`'s server answers taken for this port's own until a server of its own has run: two of
+// one game differ in the number that ends their name (" #2"; the first has none).
+void sleep_borrow(Sleeper& s, int slot, const Sleeper& from, int from_slot);
 // What the server said unasked to a master: kept to say again. `last`: a server that ends says it,
 // so it is kept for when the whole port goes (true when `to` is a master it has told before).
 bool sleep_beat(Sleeper& s, const net::Address& to, const uint8_t* data, size_t size,

@@ -64,26 +64,44 @@ void udp_close(UdpSocket& s) {
   s.local = Address{};
 }
 
-bool udp_wait(std::span<const UdpSocket* const> sockets, int wait_ms) {
-  constexpr size_t kMost = 64;
-  pollfd fds[kMost];
-  size_t n = 0;
+bool udp_route(const Address& to, Address& own) {
+  sockaddr_storage sa;
+  SockLen len = 0;
+  Address at = to;
+  if (at.port == 0) at.port = 9;
+  if (!startup() || !to_sockaddr(at, sa, len)) return false;
+  const Handle h = ::socket(sa.ss_family, SOCK_DGRAM, IPPROTO_UDP);
+  if (!valid(h)) return false;
+  const bool ok = ::connect(h, reinterpret_cast<const sockaddr*>(&sa), len) == 0;
+  if (ok) own = local_of(h);
+  own.port = 0;
+  close_handle(static_cast<intptr_t>(h));
+  return ok;
+}
+
+bool udp_wait(std::span<const UdpSocket* const> sockets, int wait_ms, std::vector<uint8_t>* ready) {
+  std::vector<pollfd> fds;
+  fds.reserve(sockets.size());
   for (const UdpSocket* s : sockets) {
-    if (s->handle == -1 || n == kMost) continue;
-    fds[n].fd = handle_of(s->handle);
-    fds[n].events = POLLIN;
-    fds[n].revents = 0;
-    n++;
+    if (s->handle == -1) continue;
+    pollfd p{};
+    p.fd = handle_of(s->handle);
+    p.events = POLLIN;
+    fds.push_back(p);
   }
 #if defined(_WIN32)
-  if (n == 0) {
-    Sleep(static_cast<DWORD>(wait_ms));
-    return false;
-  }
-  return WSAPoll(fds, static_cast<ULONG>(n), wait_ms) > 0;
+  if (fds.empty()) Sleep(static_cast<DWORD>(wait_ms));
+  const bool any = !fds.empty() && WSAPoll(fds.data(), static_cast<ULONG>(fds.size()), wait_ms) > 0;
 #else
-  return ::poll(fds, static_cast<nfds_t>(n), wait_ms) > 0;
+  const bool any = ::poll(fds.data(), static_cast<nfds_t>(fds.size()), wait_ms) > 0;
 #endif
+  if (ready != nullptr) {
+    ready->assign(sockets.size(), 0);
+    size_t n = 0;
+    for (size_t i = 0; i < sockets.size(); i++)
+      if (sockets[i]->handle != -1) (*ready)[i] = any && fds[n++].revents != 0 ? 1 : 0;
+  }
+  return any;
 }
 
 namespace {

@@ -1,10 +1,10 @@
-// server/scale_front.hpp and net/front_link.hpp over the simulated network: players reach a
-// server through the game's one port with their own address, strangers go to the open server, a
-// seated player is never moved, one who was turned away is, a new port behind the same router finds
-// its server, and only the open server's unasked words leave by the port.
+// server/scale_front.hpp and net/front_link.hpp over the simulated network: players reach the
+// server through its public port with their own address, its unasked words are kept and leave only
+// while the port is on show, a server of another port or key is not believed, and its TV comes by a
+// door of its own.
 //
-// ge:summary Test: one public port in front of several servers, who gets each datagram
-// ge:keywords test server scaling front front-link flow seated open-server nat-rebinding masters
+// ge:summary Test: one public port and the server behind it, carried both ways, shown or not
+// ge:keywords test server scaling front front-link port-range shown masters door
 // ge:skill net testing
 #include "server/scale_front.hpp"
 
@@ -24,31 +24,25 @@ namespace gn = ge::net;
 namespace {
 
 constexpr int64_t kMs = 1000;
-const gn::Address kPort = gn::sim_address(1, 27500);
+const gn::Address kPort = gn::sim_address(1, 27501);
 const gn::Address kBack = gn::sim_address(1, 40000);
 const std::string kAsk = "\xff\xff\xff\xffstatus", kPlay = "\x01\x02\x03\x04play";
 
 struct World {
   gn::SimNetwork net = gn::make_sim_network(1, {});
   std::unique_ptr<Front> front = std::make_unique<Front>();
-  std::unique_ptr<gn::FrontLink> servers[3];
-  gn::Transport game[3];  // what each server's game sees as its socket
+  gn::FrontLink server;
+  gn::Transport game;  // what the server's game sees as its socket
   int64_t now = 0;
 
   World() {
     gn::open_sim_transport(front->port, net, kPort);
     gn::open_sim_transport(front->back, net, kBack);
-    front_begin(*front, 77, 5);
-    front->servers.resize(8);
-    for (int i = 0; i < 3; i++) {
-      servers[i] = std::make_unique<gn::FrontLink>();
-      servers[i]->place = {kBack, 77, static_cast<uint16_t>(i + 1)};
-      gn::open_sim_transport(servers[i]->link, net,
-                             gn::sim_address(1, static_cast<uint16_t>(41000 + i)));
-      gn::open_pipe_transport(game[i], gn::front_link_pipe(*servers[i]));
-    }
+    front_begin(*front, 2, 77, 5);
+    server.place = {kBack, 77, 2};
+    gn::open_sim_transport(server.link, net, gn::sim_address(1, 41000));
+    gn::open_pipe_transport(game, gn::front_link_pipe(server));
     step();
-    front_open(*front, 1);
   }
   // A moment passes: everything on its way arrives and is carried on.
   void step(int64_t us = 10 * kMs) {
@@ -56,24 +50,22 @@ struct World {
     for (int k = 0; k < 3; k++) {
       gn::sim_advance(net, now);
       front_step(*front, now);
-      for (auto& s : servers) gn::front_link_update(*s, {}, now);
+      gn::front_link_update(server, {}, now);
     }
   }
-  // The server that got `text` from `who` (1 to 3; 0: none did), every server's box emptied.
-  int got(const std::string& text, const gn::Address& who) {
-    int at = 0;
-    for (int i = 0; i < 3; i++) {
-      uint8_t b[gn::kMaxDatagram];
-      gn::Address from;
-      for (int n; (n = gn::transport_receive(game[i], b, sizeof b, from, now)) >= 0;)
-        if (from == who && text == std::string(reinterpret_cast<char*>(b), static_cast<size_t>(n)))
-          at = i + 1;
-    }
-    return at;
+  // Whether the server got `text` from `who`; its box is emptied.
+  bool got(const std::string& text, const gn::Address& who) {
+    bool have = false;
+    uint8_t b[gn::kMaxDatagram];
+    gn::Address from;
+    for (int n; (n = gn::transport_receive(game, b, sizeof b, from, now)) >= 0;)
+      have = have || (from == who &&
+                      text == std::string(reinterpret_cast<char*>(b), static_cast<size_t>(n)));
+    return have;
   }
-  void say(int server, const gn::Address& to, const std::string& text) {
-    gn::transport_send(game[server - 1], to, reinterpret_cast<const uint8_t*>(text.data()),
-                       text.size(), now);
+  void say(const gn::Address& to, const std::string& text) {
+    gn::transport_send(game, to, reinterpret_cast<const uint8_t*>(text.data()), text.size(), now);
+    step();
   }
 };
 
@@ -95,16 +87,6 @@ struct Player {
     for (int n; (n = gn::transport_receive(t, b, sizeof b, from, w.now)) >= 0;)
       if (from == kPort) last.assign(reinterpret_cast<char*>(b), static_cast<size_t>(n));
     return last;
-  }
-  // Seated on `server`: two of a game's own packets answered.
-  void sit(World& w, int server) {
-    for (int i = 0; i < 2; i++) {
-      send(w, kPlay);
-      w.say(server, at, kPlay);
-      w.step();
-    }
-    w.got(kPlay, at);
-    heard(w);
   }
 };
 
@@ -137,185 +119,103 @@ TEST(front_link_frames_read_back_and_refuse_what_is_cut_short) {
 
 TEST(front_carries_both_ways_with_the_players_own_address) {
   World w;
-  Player a(w, 10, 5000);
-  a.send(w, kAsk);
-  CHECK(w.got(kAsk, a.at) == 1);
-  w.say(1, a.at, "answer");
-  w.step();
-  CHECK(a.heard(w) == "answer");
-}
-
-TEST(front_a_seated_player_stays_and_one_turned_away_moves) {
-  World w;
+  CHECK(front_up(*w.front));
   Player a(w, 10, 5000), b(w, 11, 5000);
-  a.sit(w, 1);
-  b.send(w, kAsk);
-  CHECK(w.got(kAsk, b.at) == 1);
-  front_open(*w.front, 2);
-  b.send(w, kAsk);  // at once: still in the middle of asking, so the same server
-  CHECK(w.got(kAsk, b.at) == 1);
-  w.step(kFlowMoveUs);
-  a.send(w, kPlay);
-  CHECK(w.got(kPlay, a.at) == 1);
-  a.send(w, kAsk);  // a query of a player's own stays with his server too
-  CHECK(w.got(kAsk, a.at) == 1);
-  b.send(w, kAsk);
-  CHECK(w.got(kAsk, b.at) == 2);
-  // Quiet for long: no longer anybody's.
-  w.step(kFlowQuietUs + 1);
-  a.send(w, kAsk);
-  CHECK(w.got(kAsk, a.at) == 2);
-}
-
-TEST(front_a_challenge_is_answered_to_the_server_that_made_it) {
-  World w;
-  Player a(w, 10, 5000);
-  const std::string ask = "\xff\xff\xff\xffgetchallenge", answer =
-                                                              "\xff\xff\xff\xff"
-                                                              "connect 7";
-  a.send(w, ask);
-  CHECK(w.got(ask, a.at) == 1);
-  front_open(*w.front, 2);
-  w.step(kFlowMoveUs);
-  a.send(w, answer);
-  CHECK(w.got(answer, a.at) == 1);
-  a.send(w, ask);  // starting over is what moves him
-  CHECK(w.got(ask, a.at) == 2);
-  // The oldest games' control packets, refused again and again, seat nobody.
-  Player b(w, 11, 5000);
-  const std::string control("\x80\x00\x00\x0c\x01QUAKE\x00\x03", 12);
-  for (int i = 0; i < 4; i++) {
-    b.send(w, control);
-    CHECK(w.got(control, b.at) == 2);
-    w.say(2, b.at, control);
-    w.step();
+  for (const std::string& text : {kAsk, kPlay}) {
+    a.send(w, text);
+    CHECK(w.got(text, a.at));
+    b.send(w, text);
+    CHECK(w.got(text, b.at));
+    w.say(a.at, text + " answer");
+    CHECK(a.heard(w) == text + " answer" && b.heard(w).empty());
   }
-  front_open(*w.front, 3);
-  w.step(kFlowMoveUs);
-  b.send(w, control);
-  CHECK(w.got(control, b.at) == 3);
-}
-
-TEST(front_a_player_whose_router_moved_his_port_finds_his_server) {
-  World w;
-  Player a(w, 10, 5000);
-  a.sit(w, 1);
-  front_open(*w.front, 2);
-  Player moved(w, 10, 6000), stranger(w, 12, 6000);
-  moved.send(w, kPlay);
-  CHECK(w.got(kPlay, moved.at) == 1);
-  w.step(10 * kMs);
-  stranger.send(w, kPlay);
-  CHECK(w.got(kPlay, stranger.at) == 2);
-}
-
-TEST(front_only_the_open_server_speaks_unasked) {
-  World w;
-  Player master(w, 20, 27000);
-  w.say(2, master.at, "beat two");
-  w.step();
-  CHECK(master.heard(w).empty());
-  w.say(1, master.at, "beat one");
-  w.step();
-  CHECK(master.heard(w) == "beat one");
-  master.send(w, kAsk);
-  CHECK(w.got(kAsk, master.at) == 1);
-  // The open server changes: its own beats go, the first one's no longer do once the master has
-  // not asked it for a while.
-  front_open(*w.front, 2);
-  w.step(kFlowQuietUs + 1);
-  w.say(1, master.at, "beat one");
-  w.step();
-  CHECK(master.heard(w).empty());
-  w.say(2, master.at, "beat two");
-  w.step();
-  CHECK(master.heard(w) == "beat two");
-  master.send(w, kAsk);
-  CHECK(w.got(kAsk, master.at) == 2);
-}
-
-TEST(front_a_server_that_ends_leaves_its_players_to_the_open_one) {
-  World w;
-  Player a(w, 10, 5000);
-  a.sit(w, 1);
-  front_drop(*w.front, 1);
-  front_open(*w.front, 2);
-  a.send(w, kAsk);
-  CHECK(w.got(kAsk, a.at) == 2);
-  front_drop(*w.front, 2);
+  front_drop(*w.front);
   a.send(w, kAsk);  // nobody: dropped, never a crash
-  CHECK(w.got(kAsk, a.at) == 0);
+  CHECK(!front_up(*w.front) || w.got(kAsk, a.at));
 }
 
-TEST(front_believes_only_a_server_with_its_key) {
+TEST(front_keeps_unasked_words_in_while_it_is_not_on_show) {
   World w;
-  gn::FrontLink liar;
-  liar.place = {kBack, 78, 1};
-  gn::open_sim_transport(liar.link, w.net, gn::sim_address(1, 45000));
-  gn::front_link_update(liar, {}, w.now);
-  w.step();
-  CHECK(w.front->servers[0].at == gn::sim_address(1, 41000));
+  Player master(w, 20, 27000), asks(w, 21, 27000);
+  w.say(master.at,
+        "\xff\xff\xff\xff"
+        "beat");
+  CHECK(master.heard(w) ==
+            "\xff\xff\xff\xff"
+            "beat" &&
+        w.front->listed);
+  CHECK(w.front->sleep.beats.size() == 1);
+  asks.send(w, kAsk);
+  w.say(asks.at, kAsk);  // an answer is nothing unasked
+  CHECK(w.front->sleep.beats.size() == 1);
+  front_show(*w.front, false, w.now);
+  w.say(master.at,
+        "\xff\xff\xff\xff"
+        "beat");
+  CHECK(master.heard(w).empty());
+  asks.heard(w);
+  w.say(asks.at, kAsk);  // who asked a moment ago is still answered
+  CHECK(asks.heard(w) == kAsk);
+  // After a while he is a stranger again.
+  w.step(kHeardUs + 1);
+  w.step(kHeardUs + 1);
+  w.say(asks.at, kAsk);
+  CHECK(asks.heard(w).empty());
+}
+
+TEST(front_believes_only_the_server_with_its_key_and_number) {
+  World w;
+  for (const gn::FrontPlace& place : {gn::FrontPlace{kBack, 78, 2}, gn::FrontPlace{kBack, 77, 1}}) {
+    gn::FrontLink liar;
+    liar.place = place;
+    gn::open_sim_transport(liar.link, w.net, gn::sim_address(1, 45000));
+    gn::front_link_update(liar, {}, w.now);
+    w.step();
+    CHECK(w.front->at == gn::sim_address(1, 41000));
+    gn::close_transport(liar.link);
+  }
   // And a server takes frames from its front alone.
   Player a(w, 10, 5000);
   uint8_t frame[gn::kFrontFrame];
   const size_t n = gn::front_wrap(frame, a.at, reinterpret_cast<const uint8_t*>("x"), 1);
   gn::transport_send(a.t, gn::sim_address(1, 41000), frame, n, w.now);
   w.step();
-  CHECK(w.got("x", a.at) == 0);
-}
-
-TEST(front_a_flood_of_forged_addresses_never_unseats_a_player) {
-  World w;
-  Player a(w, 10, 5000);
-  a.sit(w, 1);
-  front_open(*w.front, 2);
-  for (uint32_t i = 0; i < 20000; i++) {
-    const gn::Address forged = gn::sim_address(1000 + i, 1);
-    gn::sim_send(w.net, forged, kPort, reinterpret_cast<const uint8_t*>(kAsk.data()), kAsk.size());
-    if (i % 500 == 0) {
-      w.step(kMs);
-      w.got("", a.at);
-    }
-  }
-  w.step();
-  w.got("", a.at);
-  a.send(w, kPlay);
-  CHECK(w.got(kPlay, a.at) == 1);
+  CHECK(!w.got("x", a.at));
 }
 
 TEST(front_link_says_when_the_front_is_gone_and_hands_on_its_lines) {
   World w;
-  CHECK(front_line(*w.front, 1, "say hello", w.now));
-  CHECK(!front_line(*w.front, 7, "say hello", w.now));
+  CHECK(front_line(*w.front, "say hello", w.now));
   w.step();
   w.got("", {});
-  CHECK(w.servers[0]->lines.size() == 1 && w.servers[0]->lines[0] == "say hello");
-  CHECK(gn::front_link_update(*w.servers[0], {}, w.now + gn::kFrontGoneUs - kMs * 100));
-  CHECK(!gn::front_link_update(*w.servers[0], {}, w.now + gn::kFrontGoneUs + kMs));
+  CHECK(w.server.lines.size() == 1 && w.server.lines[0] == "say hello");
+  CHECK(gn::front_link_update(w.server, {}, w.now + gn::kFrontGoneUs - kMs * 100));
+  CHECK(!gn::front_link_update(w.server, {}, w.now + gn::kFrontGoneUs + kMs));
+  front_drop(*w.front);
+  CHECK(!front_line(*w.front, "say hello", w.now));
 }
 
-// A door is one server's whoever is open: its TV gets through it, counts apart, and goes with it.
-TEST(front_a_servers_own_door_leads_to_it_alone) {
+// Its TV gets through the door, counts apart, and the door goes with the server.
+TEST(front_a_door_leads_to_the_server_and_back_out) {
   World w;
   gn::Address near;
   gn::parse_address("127.0.0.1:0", near);
-  const gn::Address door = front_door(*w.front, 2, near);
+  const gn::Address door = front_door(*w.front, near);
   CHECK(door.family == gn::Family::ipv4 && door.port != 0);
-  CHECK(front_door(*w.front, 2, near) == door);  // the same one
-  CHECK(w.front->open == 1);
+  CHECK(front_door(*w.front, near) == door);  // the same one
   gn::Transport tv;
   CHECK(gn::open_udp_transport(tv, near, nullptr));
   const auto ask = [&](const std::string& text) {
     gn::transport_send(tv, door, reinterpret_cast<const uint8_t*>(text.data()), text.size(), w.now);
-    for (int i = 0; i < 200 && w.got(text, tv.local) == 0; i++) {
+    for (int i = 0; i < 200 && !w.got(text, tv.local); i++) {
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
       w.step();
     }
   };
   for (int i = 0; i < 2; i++) {
+    CHECK(front_door_seated(*w.front, w.now) == 0);
     ask(kPlay);
-    w.say(2, tv.local, kPlay);
-    w.step();
+    w.say(tv.local, kPlay);
   }
   uint8_t b[gn::kMaxDatagram];
   gn::Address from;
@@ -324,11 +224,10 @@ TEST(front_a_servers_own_door_leads_to_it_alone) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     n = gn::transport_receive(tv, b, sizeof b, from, w.now);
   }
-  CHECK(n == static_cast<int>(std::string(kPlay).size()));
+  CHECK(n == static_cast<int>(kPlay.size()));
   CHECK(from == door);  // the answer leaves by the door, never by the public port
-  CHECK(front_door_seated(*w.front, 2, w.now) == 1);
-  CHECK(front_door_seated(*w.front, 1, w.now) == 0);
-  front_drop(*w.front, 2);
-  CHECK(front_door_seated(*w.front, 2, w.now) == 0);
+  CHECK(front_door_seated(*w.front, w.now) == 1);
+  front_drop(*w.front);
+  CHECK(front_door_seated(*w.front, w.now) == 0);
   gn::close_transport(tv);
 }

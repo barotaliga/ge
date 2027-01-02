@@ -35,7 +35,7 @@ constexpr size_t kMaxMessage = 1100;  // PCP's ceiling; NAT-PMP's are smaller
 // ---- NAT-PMP --------------------------------------------------------------------------------
 
 constexpr uint8_t kNatpmpVersion = 0;
-constexpr uint8_t kOpExternal = 0, kOpMapUdp = 1;
+constexpr uint8_t kOpExternal = 0, kOpMapUdp = 1, kOpMapTcp = 2;
 enum NatpmpResult : uint8_t {  // carried in 16 bits
   kNatpmpOk = 0,
   kNatpmpUnsupportedVersion = 1,
@@ -46,6 +46,7 @@ enum NatpmpResult : uint8_t {  // carried in 16 bits
 };
 
 struct NatpmpMap {
+  bool tcp = false;
   uint16_t internal_port = 0, external_port = 0;
   uint32_t lifetime_s = 0;
 };
@@ -69,7 +70,7 @@ bool natpmp_read_answer(const uint8_t* data, size_t size, NatpmpAnswer& a);
 
 constexpr uint8_t kPcpVersion = 2;
 constexpr uint8_t kPcpMap = 1;
-constexpr uint8_t kProtoUdp = 17;
+constexpr uint8_t kProtoUdp = 17, kProtoTcp = 6;
 constexpr size_t kPcpMapSize = 60;  // the header's 24 and MAP's 36, request and answer alike
 enum PcpResult : uint8_t {
   kPcpOk = 0,
@@ -138,6 +139,7 @@ bool igd_control(std::string_view description, std::string& service, std::string
 
 // The SOAP calls a client makes and the answers a router gives.
 struct UpnpAdd {
+  bool tcp = false;
   uint16_t external_port = 0, internal_port = 0;
   uint8_t internal_ip[4] = {};
   uint32_t lease_s = 0;  // 0: permanent
@@ -146,7 +148,7 @@ struct UpnpAdd {
 std::string soap_add(const Address& host, std::string_view path, std::string_view service,
                      const UpnpAdd& a);
 std::string soap_delete(const Address& host, std::string_view path, std::string_view service,
-                        uint16_t external_port);
+                        uint16_t external_port, bool tcp);
 std::string soap_external_ip(const Address& host, std::string_view path, std::string_view service);
 // The action a SOAP request names ("AddPortMapping", ...), from its SOAPAction header.
 std::string_view soap_action(std::string_view request);

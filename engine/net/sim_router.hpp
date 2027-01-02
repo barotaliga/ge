@@ -8,7 +8,9 @@
 // What it speaks is configured, as routers differ: any mix of the three; a NAT-PMP-only router
 // answers PCP with its own version and UNSUPP_VERSION, as RFC 6887 asks; `permanent_only` refuses
 // every UPnP lease but 0, as many do (error 725); a public port another inside address holds is
-// given elsewhere by PCP and NAT-PMP and refused by UPnP (718). It answers only its own LAN.
+// given elsewhere by PCP and NAT-PMP and refused by UPnP (718). It answers only its own LAN. A TCP
+// port is granted and kept like a UDP one, but nothing is carried through it: the simulated NAT
+// forwards datagrams.
 //
 //   sim_router_init(r, net, config)     every frame, after sim_advance: sim_router_update(r, now)
 //
@@ -19,6 +21,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "net/portmap.hpp"
 #include "net/sim_network.hpp"
@@ -44,6 +47,7 @@ struct SimRouter {
   SimNetwork* net = nullptr;
   Transport control, ssdp, http;  // ports 5351, 1900 and http_port on the gateway
   int64_t started_us = 0;
+  std::vector<SimNat::Forward> tcp;  // the TCP ports it has granted
   SimRouterStats stats;
 };
 
@@ -52,5 +56,7 @@ bool sim_router_init(SimRouter& r, SimNetwork& net, const SimRouterConfig& confi
 void sim_router_update(SimRouter& r, int64_t now_us);
 // The forwards its NAT holds now (each a mapping it granted and has not seen expire).
 int sim_router_forwards(const SimRouter& r, int64_t now_us);
+// The TCP ones.
+int sim_router_tcp_forwards(const SimRouter& r, int64_t now_us);
 
 }  // namespace ge::net

@@ -288,8 +288,8 @@ same result as the lock).
 
 ### Servers that start as they are needed
 
-`--scale` holds one fixed port for each game, answers on all of them, and runs only the servers
-somebody needs: none until somebody joins (`engine/server/scale_run.hpp`; rows M227, M229). One process holds the ports and starts the servers
+`--scale` holds a range of ports for each game and runs only the servers somebody needs: none until
+somebody joins (`engine/server/scale_run.hpp`; rows M227, M229, M247). One process holds the ports and starts the servers
 behind them, each a process of its own of the same program, so every game's dedicated binary has
 it and a server that crashes takes only its own players with it.
 
@@ -298,30 +298,36 @@ sesv --scale                     # every game in servers/scaling.cfg; other flag
 sesv --scale=/srv/se/scaling.cfg # the file somewhere else
 ```
 
-- **One port a game** (`engine/server/scale_front.hpp`). A player always uses the game's port. The
-  front hands each datagram on with the sender's own address, so bans, limits and logs see who he
-  is. A seated player stays with his server to the end (also when his router gives him a new port);
-  everybody else gets the OPEN server: the fullest one with room and no match under way, so people
-  end up together. Lists and masters see one server a game, the open one.
+- **A range of ports a game** (`scale_port "27500-27507"`). Each port is always the same server, so
+  friends meet again at the same address, and a file of its own (`servers/27501.cfg`) is that
+  server's alone.
+- **The servers in use, and one empty one** are on show (`engine/server/scale_policy.hpp`): in the
+  lists, to the masters and on the hub. Whoever wants his friends picks theirs; whoever wants a new
+  game picks the empty one, and as he comes in the next one is shown. Running ones with nobody left
+  on them come before sleeping ones, and the lowest port first. The other ports answer no browser and tell
+  no master, and say goodbye to one they had told; a join by address still gets in. At a limit
+  the empty one is shown all the same, and a join there is told why it cannot start.
+- **Every datagram is carried** (`engine/server/scale_front.hpp`) with the sender's own address, so
+  bans, limits and logs see who he is. A server that is up answers for itself, also that it is full.
 - **Nothing runs until somebody joins** (`engine/server/scale_sleep.hpp`). With no server up the
-  front answers server browsers and hubs, and reports to the masters, in the words of the game's own
-  server: each game's server is run once for a few seconds at the start, and again when
+  port answers server browsers and hubs, and reports to the masters, in the words of the game's own
+  server: one of each game is run for a few seconds at the start, and again when
   `scaling.cfg` changes, and asked what strangers ask. So the lists show the right name, map and
-  seats. A join is held while a server starts and then handed to it; the player's game only takes a
+  seats. The game's other ports answer the same with their own number (` #2`); one with a file of its
+  own is asked itself. A join is held while a server starts and then handed to it; the player's game only takes a
   little longer to connect. Only a join that brings back a number given to its address starts
   anything, so a forged address starts nothing, and it is never sent more than the game's server
   would send it: eight answers a second to one host and 200 to all.
-- **When one starts** (`engine/server/scale_policy.hpp`). When somebody waits to join and no server
-  has room. A server left empty by another game gives its place up for him. If none may be
+- **When one starts.** When somebody waits to join a port with no server. A server left empty gives
+  its place up for him when a limit is reached. If none may be
   started he is turned away with the reason, in his game's own way: "This server can't be started
-  right now: the machine has no room for another one. Try again in a while." While the game has full servers
-  up, they answer him themselves, so he can still watch.
+  right now: the machine has no room for another one. Try again in a while."
 - **When one ends.** After `scale_close_after` seconds with nobody on it. Never one with a player, a
   TV viewer or a recording.
-- **`scale_keep_warm 1`** keeps one server of each game up, so nobody waits for one. When people have
-  been on for ten seconds, or the open one is full or in a match, one empty spare starts beside it;
-  starts come ten seconds apart, two for a game with no room left. A game that says nothing of how
+- **`scale_keep_warm 1`** keeps the empty server on show running, so nobody waits for it. Starts of
+  empty ones come ten seconds apart. A game that says nothing of how
   its port answers (`ScaleEntry::sleep`) is always run this way.
+- **Ports opened on the router** (`scale_open_ports 1`): § below.
 - **The hub runs with them** (`scale_hub`, docs/hub.md): a web page on `scale_hub_port` with every
   game here to join, the matches to watch and the recordings to play, with no server running too.
   A join from it wakes a server like any other. Its own settings are in `hub.cfg` beside
@@ -356,21 +362,24 @@ by a change, and a file that does not read changes nothing and says its line.
 | `scale_max_cpu` | most processor, % of the whole machine | all but one core |
 | `scale_max_memory` | most memory, MB | half of what was free at the start |
 | `scale_close_after` | seconds a server stays with nobody on it | 60 |
-| `scale_keep_warm` | 1: one server of each game always runs; outside a scope every game's | 0 |
+| `scale_keep_warm` | 1: the empty server each game shows runs too; outside a scope every game's | 0 |
+| `scale_open_ports` | 1: the home router is asked to forward every port of this file, and to stop at the end | 0 |
+| `scale_gateway` | the router's own address, when it is not found by itself | found |
 | `scale_hub`, `scale_hub_port`, `scale_hub_args` | the hub beside them: 1 runs it, its web port, more words for it | 1, 28080, none |
 | `scale_demo_tv_port`, `scale_demo_tv_web_port`, `scale_demo_tv_args` | a TV of the hub's recordings: its port, its port for browsers, more words for it | 0 (none), 0, none |
 | `scale_ip` | the address to listen on | every one |
-| `scale_port`, in a game's scope | the game's one port | the game's usual port |
-| `scale_max_servers`, in a game's scope | most servers of that game | no limit of its own |
+| `scale_port`, in a game's scope | the game's ports, the first and the last: `"27500-27507"` | eight from the game's usual one |
+| `scale_max_servers`, in a game's scope | most servers of that game at once | one on each port |
 | `scale_max_players`, in a game's scope | most places of that game's servers together | no limit of its own |
 | `scale_args` | flags for the servers' command line (a map, a folder); outside a scope every game's | none |
 | `scale_tv_ports`, in a game's scope | a TV for each of its servers, the first on the first port: `"27950-27953"`; a server past the last has none | none |
 | `scale_tv_web_ports`, in a game's scope | the same for the TVs' web pages | none |
 | `scale_tv_args`, in a game's scope | more words for its TVs, such as the file with the passwords | none |
+| `scale_stream`, in a game's scope | 1: TV relays elsewhere (a QTV) can show its matches: each server answers them over TCP on the port number its players join. A sleeping server has nothing to show, and the relay asks again by itself | 0 |
 | `scale_forward_port`, `scale_proxy_port`, in a game's scope | a forwarder and a proxy's far end on that port | none |
 
 One game's settings stand in its scope (`docs/console.md` § Scopes in a file). A game may be served
-as several KINDS, each on its own port: `<game>_<kind>` is that game with
+as several KINDS, each on its own ports: `<game>_<kind>` is that game with
 `<base folder>/servers/<kind>.cfg` read over its `server.cfg`, and a server of it does not start
 when that file is missing.
 
@@ -380,12 +389,30 @@ scale_max_servers 12            // all together
 scale_max_players 64            // places for players, all together
 scope qw { scale_max_servers 4 }
 scope qw_duel {                 // plays by servers/duel.cfg
-  scale_port 27501
+  scale_port "27510-27515"
 }
 ```
 
-**The servers' own settings** are the usual layers: `server.cfg`, and the game's port file
-(`servers/27500.cfg`) for all of its servers. The second server's name ends in ` #2`; its TV and
+#### Ports opened on the router
+
+`scale_open_ports 1` (`engine/server/router_ports.hpp`, row M248) asks the home router to let players in
+from the internet, so nothing is set up in it by hand: UDP for the games' ports, the forwarders and the
+proxies and the TVs, TCP for the hub, the TVs' pages and the games' ports with `scale_stream 1`. All of
+the file's ports are open from the start, also those of sleeping servers, and the numbers never
+change, so an address given to a friend stays good. They are asked one after the other (a second
+or two in all), renewed at half their lease, and taken down when `--scale` ends; one that is killed
+leaves them to run out within an hour, or, on a router that gives no leases, until the next start takes
+them over.
+
+It needs UPnP, NAT-PMP or PCP switched on in the router. The log, `status` and the state file
+(`router_open`, `router_not_open`) say which ports are open and at which public address, and which are not
+and what to do: no router answered, another machine has the port, or the public address is none the
+internet reaches (a router behind another one, or a provider that shares one address among homes, where no
+program can open a port). Only the router is asked; a firewall on the machine itself is its
+owner's to open. A server's own `sv_open_port` is off behind `--scale`.
+
+**The servers' own settings** are the usual layers: `server.cfg`, and each port's own file
+(`servers/27501.cfg`). The second server's name ends in ` #2`; its TV and
 HTTPS ports are the first one's plus one; its log is `servers/logs/<game>-2.log`. Logins stay on
 only for the first server unless `sv_accountmaster` names a master they all ask.
 
@@ -404,14 +431,13 @@ names a `scope` in its `server.cfg` may call it by, beside its folder's and its 
 `joined_bots` says how many of them are bots that came over the network, which fill seats but neither
 start nor hold a server.
 
-Not there yet: IPv6 on the shared port, and asking for one server by name (a friend's game on the
-third one is joined when it is the open one, or by watching the first). `--ports` is the other way
+Not there yet: IPv6. `--ports` is the other way
 to run many servers, each with its own port and all the time; the two are refused together.
 
-Considered and not taken: a port per server (players and lists would have to follow them); handing
-the socket itself to the child (one socket cannot be read by several processes without each getting
-the others' players); putting the last empty server to sleep (measured: an idle server costs 0.2 to
-0.45% of a core, so a sleeping one saves nothing a player's wait would be worth).
+Considered and not taken: one port a game with the strangers shared out among its servers (two friends
+cannot choose the same server, and a list shows one of them only); every port of the range on show (a list
+full of empty servers); handing the socket itself to the child (one socket cannot be read by several
+processes without each getting the others' players).
 
 ### The server's own cvars
 
@@ -1173,7 +1199,7 @@ asked for again. When the server stops, the router is asked to take the forward 
 The console says once what came of it: "The router forwards UDP 27500 to this server (pcp):
 players reach it at 203.0.113.7:27500.", or, when no router answered, the reason and what to do
 (open the port in the router's settings by hand, or set `sv_gateway`). The HTTPS file port
-(`sv_http_port`) is TCP, which these protocols' UDP forward does not cover: forward it by hand.
+(`sv_http_port`) is TCP, which this setting does not ask for: forward it by hand.
 `tests/server_router_test.cpp` runs it against the simulated router (`engine/net/sim_router.hpp`).
 
 A window that hosts (a listen server) asks by the same two names. Its match comes and goes (a new

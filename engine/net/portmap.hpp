@@ -54,6 +54,7 @@ struct PortmapConfig {
   Address ssdp;     // where UPnP's search goes (none: SSDP's group, or the simulated broadcast)
   uint16_t internal_port = 0;  // the game's socket
   uint16_t external_port = 0;  // the public port asked for (0: the internal one)
+  bool tcp = false;            // a TCP port (a web page's) instead of a UDP one
   uint32_t lifetime_s = 3600;  // the lease asked for; the router may give less
   uint8_t protocols = kPortmapAll;
   int64_t first_wait_us = 250000;  // an unanswered ask is sent again after this, then doubled
@@ -87,6 +88,7 @@ struct Portmap {
   int64_t next_ask_us = 0, wait_us = 0;
   uint8_t nonce[12] = {};
   bool have_ip = false, have_port = false;  // NAT-PMP's two answers
+  bool like = false;  // the router is known from another mapping (portmap_start_like)
   // UPnP: the description's and the control's place, and the HTTP exchange in flight.
   Address http_host;
   std::string description_path, control_path, service;
@@ -100,6 +102,12 @@ struct Portmap {
 void portmap_init(Portmap& pm, const PortmapConfig& config, Transport& transport);
 // Ask the router; `mapped` or `failed` follows in portmap_update.
 void portmap_start(Portmap& pm, int64_t now_us);
+// The same for one more port of the router that `known` is mapped on: asked at once in the way that
+// worked there, with no search. Several of one transport take turns: only one may be asking,
+// renewing or closing at a time, and only that one is updated.
+void portmap_start_like(Portmap& pm, const Portmap& known, int64_t now_us);
+// Whether it has something to ask now: a step in flight or a lease half over.
+bool portmap_due(const Portmap& pm, int64_t now_us);
 // Read the answers, send what is due, renew the lease at half its life.
 void portmap_update(Portmap& pm, int64_t now_us);
 // Ask the router to take the mapping down (a lease of 0); `closed` once it says so or the asks

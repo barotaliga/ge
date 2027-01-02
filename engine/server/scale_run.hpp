@@ -1,5 +1,5 @@
 // SERVERS THAT START AS THEY ARE NEEDED (`--scale`, docs/servers.md): one process that holds each
-// game's public port (scale_front.hpp), starts the servers behind it as processes of their own
+// game's range of ports (scale_front.hpp), starts the servers behind it as processes of their own
 // (this same program, told where its front is by the environment), measures what they use
 // (scale_measure.hpp), and starts and ends them by the rules (scale_policy.hpp) within the limits
 // of scaling.cfg (scale_config.hpp).
@@ -17,11 +17,12 @@
 //
 // THE STATE, for other programs (a player's CLI, a status page): `scaling-state.json` beside
 // scaling.cfg, written again every few seconds: the limits and what is used, and for each game its
-// port, why no more are started, and each server's people, seats, map, processor and memory.
+// ports, the empty one on show, why no more are started, and each server's people, seats, map,
+// processor and memory.
 //
 // ge:summary --scale: one process that holds every game's port and runs the servers behind it
 // ge:keywords server scaling scale_main supervisor on-demand dynamic-hosting child-process status
-// ge:keywords drain scaling-state one-port-per-game sesv
+// ge:keywords drain scaling-state port-range sesv
 // ge:skill net
 // ge:test tests/server_scale_run_test.cpp
 #pragma once
