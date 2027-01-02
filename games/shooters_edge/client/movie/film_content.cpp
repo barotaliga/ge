@@ -1,7 +1,7 @@
 // What a film is drawn from, named (film_content.hpp).
 //
 // ge:summary A film's recordings, level, figures and sounds turned into its game's content paths
-// ge:keywords film_needs film content figures shots effects recordings level hub-film
+// ge:keywords film_needs film content guests figures shots effects recordings level hub-film
 // ge:skill movie net shooter
 // ge:test tests/shooters_edge_film_content_test.cpp
 #include "shooters_edge/client/movie/film_content.hpp"
@@ -15,12 +15,14 @@
 #include <system_error>
 
 #include "movie/script.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_content.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
 #include "shooters_edge/client/hud/page_files.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/movie/film_guests.hpp"
 #include "shooters_edge/client/movie/movie_set.hpp"
 
 namespace shooters_edge::client {
@@ -68,34 +70,120 @@ class Names {
   std::set<std::string> names_;
 };
 
-// The film's figures, each as its game has it, with everything they may hold, fire and show: a few
-// small files the script may come to in any line.
-void cast_files(const gm::Script& script, const ReadCast& cast, const GameAdapter& game,
-                const SearchPath& files, Names& out) {
+// The film's figures of the game `home` ("": its own), each as that game has it, with everything
+// they may hold, fire and show: a few small files the script may come to in any line.
+void cast_files(const gm::Script& script, const FilmCast& cast, std::string_view home,
+                const GameAdapter& game, const SearchPath& files, Names& out) {
   for (const gm::ActorLine& who : script.actors) {
-    const FilmFigure* f = cast.cast.figure(who.figure);
-    if (f == nullptr) continue;
+    const FilmFigure* f = cast.figure(who.figure);
+    if (f == nullptr || f->home != home) continue;
     out.model(f->model);
     out.sound(f->torn);
-    // What he may hold, where his game keeps it beside his body ("#w_...").
+    // What he may hold, where his game keeps it beside his body ("#w_..."), or what that is made
+    // from in a pack that has none ("g_...").
     const std::string beside = f->model.substr(0, f->model.rfind('/') + 1);
-    for (const FilmShot& shot : cast.cast.shots) {
-      if (!f->player || !shot.carried.starts_with('#')) continue;
+    // Another of his game's bodies, worn as a skin ("female/athena").
+    if (const size_t cut = who.skin.find('/'); f->player && cut != std::string::npos)
+      out.model(beside.substr(0, beside.rfind('/', beside.size() - 2) + 1) +
+                who.skin.substr(0, cut) + f->model.substr(beside.size() - 1));
+    for (const FilmShot& shot : cast.shots) {
+      if (!f->player || shot.home != home || !shot.carried.starts_with('#')) continue;
       const std::string file = beside + shot.carried.substr(1);
-      if (ge::vfs::find(files.vfs, file) != nullptr) out.model(file);
+      if (ge::vfs::find(files.vfs, file) != nullptr)
+        out.model(file);
+      else if (shot.carried.starts_with("#w_"))
+        out.model(beside + "g_" + shot.carried.substr(3));
     }
-    if (cast.cast.pieces == nullptr) continue;
     for (uint32_t seed = 0; seed < kTornWays; seed++)
-      for (const FilmPiece& piece : cast.cast.pieces(*f, seed)) out.model(piece.model);
+      for (const FilmPiece& piece : cast.blown(*f, seed)) out.model(piece.model);
   }
-  for (const FilmShot& s : cast.cast.shots) {
+  for (const FilmShot& s : cast.shots) {
+    if (s.home != home) continue;
     out.model(s.carried), out.model(s.missile);
     out.sound(s.sound), out.sound(s.lands_sound);
   }
-  for (const FilmEffect& e : cast.cast.effects) out.model(e.missile), out.sound(e.sound);
+  for (const FilmEffect& e : cast.effects)
+    if (e.home == home) out.model(e.missile), out.sound(e.sound);
   // A player's own voice and steps are named by nobody's list.
-  if (game.page_files != nullptr)
+  if (home.empty() && game.page_files != nullptr)
     for (const std::string_view folder : game.page_files->heard) out.file(folder);
+}
+
+// What a film calls by name of a game's cast.
+struct Called {
+  std::vector<std::string> figures, shots, effects;
+
+  explicit Called(const gm::Script& script) {
+    for (const gm::ActorLine& who : script.actors) {
+      if (!who.figure.empty()) figures.push_back(who.figure);
+      if (!who.holds.empty()) shots.push_back(who.holds);
+    }
+    for (const gm::SceneLines& s : script.scenes) add(s.directions);
+  }
+  // The homes of what `cast` has of it. False when it lacks something.
+  bool homes(const FilmCast& cast, std::set<std::string>& out) const {
+    bool all = true;
+    const auto take = [&](const auto* one) {
+      if (one == nullptr)
+        all = false;
+      else if (!one->home.empty())
+        out.insert(one->home);
+    };
+    for (const std::string& n : figures) take(cast.figure(n));
+    for (const std::string& n : effects) take(cast.effect(n));
+    for (const std::string& n : shots)
+      if (n != "nothing") take(cast.shot(n, ""));
+    return all;
+  }
+
+ private:
+  void add(const std::vector<gm::Direction>& lines) {
+    for (const gm::Direction& d : lines) {
+      if (d.verb == gm::Verb::effect) effects.push_back(d.text);
+      if (d.verb == gm::Verb::hold && !d.text.empty()) shots.push_back(d.text);
+      add(d.inside);
+    }
+  }
+};
+
+// The other games' part of the film: of each game a name leads to, its files. `cast`: the film's
+// own game's. `files`: what the film names and its own game has not.
+void guest_files(const gm::Script& script, const ClientModule& own, ReadCast& cast,
+                 const std::vector<std::string>& files,
+                 const std::function<const FilmSource*(std::string_view game)>& source,
+                 std::vector<FilmNeeds::Guest>& out) {
+  const Called called(script);
+  std::set<std::string> homes;
+  if (called.homes(cast.cast, homes) && files.empty()) return;
+  struct Game {
+    const ClientModule* module;
+    const SearchPath* files;
+  };
+  std::vector<Game> games;  // in the order a film's reel has them (movie_reel.cpp)
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
+    const ClientModule* const m = client_module(p.id);
+    if (m == nullptr || std::string_view(m->id) == own.id || !lends_cast(m)) continue;
+    const FilmSource* const from = source(p.id);
+    if (from == nullptr || from->files == nullptr) continue;
+    add_guest_cast(*m, *from->files, cast);
+    games.push_back({m, from->files});
+  }
+  called.homes(cast.cast, homes);
+  std::set<std::string> found;
+  for (const Game& g : games) {
+    const GameAdapter& game = g.module->adapter();
+    Names names(game);
+    bool used = homes.contains(std::string(g.module->id));
+    for (const std::string& file : files)
+      if (!found.contains(file) && ge::vfs::find(g.files->vfs, file) != nullptr)
+        names.model(file), found.insert(file), used = true;
+    if (!used) continue;
+    std::vector<std::string> some;
+    game_basics(game, some);
+    names.all(some);
+    cast_files(script, cast.cast, g.module->id, game, *g.files, names);
+    out.push_back({std::string(g.module->id), names.sorted()});
+  }
 }
 
 // `map` set up empty and its recording read back.
@@ -192,8 +280,12 @@ bool film_needs(const gm::FilmFiles& film,
       }
     if (first_map.empty()) first_map = d.state.map;
   }
-  for (const std::string& file : gm::files_of(script))
-    if (!film.has(file)) names.model(file);
+  std::vector<std::string> elsewhere;  // named and not its game's: another's, or nobody's
+  for (const std::string& file : gm::files_of(script)) {
+    if (film.has(file)) continue;
+    names.model(file);
+    if (ge::vfs::find(from->files->vfs, file) == nullptr) elsewhere.push_back(file);
+  }
 
   // Scenes of the film's own, on its map; and pages somebody stands on, in the game as it is on
   // any map (MovieReel::page takes the same one).
@@ -218,7 +310,8 @@ bool film_needs(const gm::FilmFiles& film,
     }
     ReadCast cast;
     read_cast(module, game, *from->files, cast);
-    cast_files(script, cast, game, *from->files, names);
+    cast_files(script, cast.cast, "", game, *from->files, names);
+    guest_files(script, *module, cast, elsewhere, source, out.guests);
   }
   out.names = names.sorted();
   return true;

@@ -27,6 +27,7 @@
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/client/movie/film_player.hpp"
+#include "shooters_edge/client/movie/guest_files.hpp"
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/quality.hpp"
@@ -37,6 +38,7 @@
 #include "ui/play_bar.hpp"
 #include "web/browser.hpp"
 #include "web/page_audio.hpp"
+#include "web/viewer_args.hpp"
 
 namespace shooters_edge::web {
 namespace {
@@ -216,6 +218,10 @@ int film_in_page(const ge::web::ViewerArgs& args, const client::SearchPath& file
   own_level_files(files);
   level = own_level;
 #endif
+  cl::SearchPath mixed;  // the film's guests with their own games' files
+  std::vector<cl::KnownGame> guests;
+  if (!cl::mix_guests(files, args.game, ge::web::guest_prefix, mixed, guests, error))
+    return fail("The film's files are damaged. Load the page again.", error);
   const cl::GameAdapter& adapter = cl::adapter_of(args.game);
   const cl::FilmGame game = {.reel = {.files = &files,
                                       .basedir = kFolder,
@@ -225,7 +231,9 @@ int film_in_page(const ge::web::ViewerArgs& args, const client::SearchPath& file
                                       .adapter = &adapter,
                                       .picture = &look.picture,
                                       .hand = &look.hand,
-                                      .record_set = level},
+                                      .record_set = level,
+                                      .installed = [&] { return guests; },
+                                      .mixed = &mixed},
                              .device = device.get()};
   ge::audio::Synth synth;
   cl::FilmPlayer player({.game = [&] { return &game; }});

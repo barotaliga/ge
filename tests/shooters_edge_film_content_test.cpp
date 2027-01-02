@@ -1,7 +1,8 @@
 // games/shooters_edge/client/movie/film_content.hpp: the game a film is made in told from its
 // `game` line by either of its names, and refused when nothing tells it or its files are not here;
 // the sounds it names; a page nobody stands on sets no level up; a map that is not here is asked
-// for by name.
+// for by name; another game's figure is asked of that game, and no game is asked for one nobody
+// names.
 //
 // ge:summary Test: the files a .ges film needs of its game, and the level made for it
 // ge:keywords test film_needs film content hub-film gesz set_file game-of-film record_set
@@ -15,10 +16,13 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
+#include "morph/write.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
+#include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -100,6 +104,45 @@ TEST(a_films_own_scene_sends_its_level_made_and_what_it_draws_from) {
   // A map that is not here is named all the same: the hub may fetch it, and asks again then.
   CHECK_MSG(a.ask(text), a.error);
   CHECK(a.has("maps/halls.bsp") && a.needs.made.empty() && sets == 0);
+}
+
+TEST(another_games_figure_is_that_games_files) {
+  const cl::ClientModule* const lender = cl::client_module("q1");
+  const cl::ClientModule* own = nullptr;
+  for (const cl::ClientModule* m : cl::client_modules())
+    if (m != lender) own = m;
+  if (lender == nullptr || own == nullptr) return;  // built with one game
+  std::string error;
+  cl::SearchPath theirs, none;
+  std::vector<uint8_t> pack;
+  CHECK_MSG(
+      ge::vfs::write_pak({{"progs/ogre.mdl", ge::morph::write_model(ge::morph::sample_model())}},
+                         &pack, &error),
+      error);
+  CHECK_MSG(cl::add_archive(theirs, "pak0.pak", std::move(pack), error), error);
+  const cl::FilmSource with{.files = &theirs}, without{.files = &none};
+  int asked = 0;
+  const auto source = [&](std::string_view id) {
+    asked += id != own->id;
+    return id == "q1" ? &with : &without;
+  };
+  const auto needs_of = [&](const std::string& actor, cl::FilmNeeds& needs) {
+    ge::movie::FilmFiles film;
+    CHECK(film_of("game " + std::string(own->id) + "\n" + actor +
+                      "page \"Hello\"\n  title \"Hello\" at 0.5 0.5 for 3\n",
+                  film));
+    CHECK_MSG(cl::film_needs(film, source, needs, error, no_set), error);
+  };
+  cl::FilmNeeds needs;
+  needs_of("", needs);
+  CHECK(needs.guests.empty() && asked == 0);
+  for (const char* const name : {"quake:ogre", "ogre"}) {
+    needs_of(std::string("actor big figure ") + name + "\n", needs);
+    CHECK(needs.game == own->id && needs.guests.size() == 1 && needs.guests[0].game == "q1");
+    const std::vector<std::string>& files = needs.guests[0].names;
+    CHECK(std::ranges::find(files, "progs/ogre.mdl") != files.end());
+    CHECK(std::ranges::find(needs.names, "progs/ogre.mdl") == needs.names.end());
+  }
 }
 
 }  // namespace
