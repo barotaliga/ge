@@ -116,6 +116,8 @@ Q3HostTrialReport run_q3_host_trial(const Q3HostTrialOptions& options) {
     gn::sim_advance(net, now_us);
 
     // THE SERVER.
+    if (options.forget_numbers)
+      for (auto& challenge : host.end.challenges) challenge = {};
     q3_host_frame(host, now_us);
     for (const Q3ServerEvent& e : host.end.events) {
       const size_t s = size_t(e.slot);

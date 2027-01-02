@@ -268,6 +268,9 @@ struct ServerEnd {
   // Words to add after a challenge's number for the client at `from`, which asked with `asked`
   // after its request's own word ("" for a client that asks plainly). Unset: none.
   std::function<std::string(const ge::net::Address& from, std::string_view asked)> offer;
+  // Is this address known to be its sender's own, so a first connect is taken with a challenge the
+  // server did not give (one in front of it did)? Unset: never.
+  std::function<bool(const ge::net::Address& from)> vouched;
   // A player on this machine finds every open seat a bot's: the bot in `slot` (the last seat) let
   // go so the player takes it; true when it went. Unset: the player is turned away.
   std::function<bool(int slot)> make_room;

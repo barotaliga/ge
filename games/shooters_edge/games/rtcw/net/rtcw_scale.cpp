@@ -29,7 +29,7 @@ ge::server::ScaleEntry rtcw_scale() {
       {.words = SE_OOB "getinfo"},
       {.words = SE_OOB "getinfo ", .echo = true},
   };
-  static const std::string ours = native_ask_words("getchallenge");
+  static const std::string ours = gen3_ask_words();
   static const std::vector<gs::SleepAsk> numbers{{.words = SE_OOB "getchallenge"},
                                                  {.words = ours},
                                                  {.words = SE_OOB "getchallenge ", .any = true}};

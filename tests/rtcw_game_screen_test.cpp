@@ -25,6 +25,7 @@
 #include "shooters_edge/client/remix/remix.hpp"
 #include "shooters_edge/client/sound/directed_music.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_game_screen.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_hud_draw.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_lent.hpp"
 #include "ui/draw.hpp"
 #include "vfs/zip.hpp"
@@ -217,6 +218,52 @@ TEST(a_match_says_itself_whom_you_watch_and_that_you_only_watch) {
   CHECK(!told(1, 0));  // a player's own eyes
   CHECK(told(1, ge::classic::kRtcwFlagFollow));
   CHECK(told(3, 0));  // SPECTATOR
+}
+
+// On an upright video's small screen the game's own line names the watched player, the bars are
+// larger than the field's width makes them, and nothing leaves the screen.
+TEST(an_upright_videos_hud_is_large_and_whole) {
+  constexpr int kAcross = 324, kDown = 390;
+  constexpr float kPlain = float(kAcross) / 640;
+  Tape<cn::RtcwMpRecords> t(60);
+  t.now.player.persistant[3] = 1;
+  t.begin();
+  t.tick();
+  Window w;
+  Watch play(std::move(t.file));
+  play.next();
+  w.screen.aim_at = ge::ui::Vec2{float(kAcross) / 2, 300};
+  w.list.begin(kAcross, kDown);
+  CHECK(
+      w.screen.draw_recorded(w.list, play.demo.state, nullptr, 0, 1, kAcross, kDown, {}, nullptr));
+  CHECK(w.screen.says_watched() && says(w.screen, "following"));
+  w.screen.set_aside();
+
+  using Kind = Op::Kind;
+  std::vector<Op> ops;
+  ops.reserve(4);
+  const auto add = [&ops](Kind kind, Op::Side side, shooters_edge::hud::RtcwRect at) {
+    Op& op = ops.emplace_back();
+    op.kind = kind, op.side = side, op.at = at;
+  };
+  add(Kind::fill, Op::Side::left, {10, 440, 20, 30});
+  add(Kind::fill, Op::Side::right, {610, 440, 20, 30});
+  add(Kind::fill, Op::Side::middle, {40, 100, 560, 10});  // a long line: no larger than fits
+  add(Kind::fill, Op::Side::middle, {0, 0, 640, 480});    // the whole screen
+  w.list.begin(kAcross, kDown);
+  cl::draw_rtcw_hud(w.list, w.screen.art, ops, kAcross, kDown, {.grow = 2, .top = 100});
+  std::vector<ge::ui::Box> boxes;
+  boxes.reserve(w.list.size());
+  for (const ge::ui::Cmd& drawn : w.list.cmds()) boxes.push_back(drawn.box);
+  CHECK(boxes.size() == 4);
+  if (boxes.size() != 4) return;
+  const auto near = [](float a, float b) { return std::abs(a - b) < 0.01f; };
+  CHECK(near(boxes[0].rect.w, 20 * kPlain * 2) && near(boxes[0].rect.x, 10 * kPlain * 2));
+  CHECK(near(boxes[0].rect.y + boxes[0].rect.h, kDown - 10 * kPlain * 2));
+  CHECK(near(boxes[1].rect.x + boxes[1].rect.w, kAcross - 10 * kPlain * 2));
+  CHECK(boxes[2].rect.x >= 0 && boxes[2].rect.x + boxes[2].rect.w <= kAcross + 0.01f);
+  CHECK(boxes[2].rect.y > 100);
+  CHECK(near(boxes[3].rect.w, kAcross) && near(boxes[3].rect.h, kDown));
 }
 
 TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {
