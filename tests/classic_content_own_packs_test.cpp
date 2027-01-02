@@ -146,6 +146,33 @@ TEST(a_games_own_pictures_say_where_a_loose_one_belongs) {
   CHECK(ct::place_of(known, q.game, "dm3/#lava1.png") == "textures/dm3/#lava1.png");
 }
 
+TEST(a_picture_of_either_program_of_a_game_is_the_games) {
+  const fs::path root = fs::temp_directory_path() / "ge_own_packs_two_programs";
+  ge::test::clear_dir(root);
+  zip(root / "main/pak0.pk3",
+      {{"gfx/2d/bigchars.tga", picture(4, 4)}, {"gfx/2d/cross.tga", picture(4, 4, 1)}});
+  zip(root / "main/sp_pak1.pk3", {{"textures/fort/wall.tga", picture(4, 4, 1)}});
+  zip(root / "main/mp_pak0.pk3", {{"textures/beach/sand.tga", picture(4, 4)},
+                                  {"textures/fort/wall.tga", picture(4, 4, 2)},
+                                  {"gfx/2d/cross.tga", picture(4, 4, 2)},
+                                  {"maps/mp_shore.bsp", text("map")}});
+  const ct::Profile& game = *ct::find_profile("rtcw");
+  ct::SearchPath played, whole;
+  std::string error;
+  CHECK_MSG(ct::open_game_dir(root.string(), "main", played, error, game), error);
+  CHECK(!ct::known_pictures(played, game).contains("textures/beach/sand"));
+  CHECK_MSG(ct::open_whole_game(root.string(), "main", whole, error, game), error);
+  const ct::KnownPictures known = ct::known_pictures(whole, game);
+  CHECK(known.contains("textures/beach/sand") && known.contains("gfx/2d/bigchars"));
+  // A picture both programs have is the single player one's.
+  CHECK(whole.other_program == 1 && played.other_program == 0);
+  for (const char* both : {"textures/fort/wall.tga", "gfx/2d/cross.tga"}) {
+    std::vector<uint8_t> store;
+    const auto at = ct::find_file(whole, both, store);
+    CHECK(Bytes(at.begin(), at.end()) == picture(4, 4, 1));
+  }
+}
+
 TEST(a_pack_is_looked_through_and_only_the_games_kinds_are_taken) {
   Quake q("ge_own_packs_check");
   const fs::path at = zip(q.root / "dl" / "hud.zip", {{"My HUD/new/num_0.tga", picture(96, 96)},

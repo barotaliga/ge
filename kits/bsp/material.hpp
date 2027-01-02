@@ -383,6 +383,8 @@ inline float material_seconds(const Material& m, float seconds) {
   return m.clamp_time != 0 && paced >= m.clamp_time ? m.clamp_time : paced;
 }
 
+constexpr uint32_t kSkyFlag = 0x4;  // the surface flag a sky's faces carry (`surfaceparm sky`)
+
 class MaterialBook {
  public:
   // The material a name finds: null when no script defines it (`plain_material` is next), a
@@ -397,6 +399,12 @@ class MaterialBook {
   // Every definition of `under` whose name this book has none of, taken over with its notes: a
   // second game's scripts under the first's, each game's read alone.
   void fill_in(MaterialBook under);
+
+  // Another sky over every map of the book: the far box of each sky material, and of each that is
+  // only marked as sky (a plain black one), is the six pictures of base name `box` (`sky_side`),
+  // with no clouds, no near box and no sun to be seen on it. What its script says of the map's
+  // light stays.
+  void stand_sky(std::string_view box);
 
   const std::vector<Material>& materials() const { return materials_; }
   int files = 0;        // scripts read

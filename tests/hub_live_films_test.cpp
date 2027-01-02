@@ -146,8 +146,11 @@ TEST(a_film_is_packed_sent_and_drawn_with_every_game_s_files) {
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   CHECK(content.game == std::string("one"));
   CHECK(content.pack.files == size_t{3});
-  std::ifstream list(fs::path(content_dir(site)) / content_list_path(content.pack.sha));
-  const std::string names((std::istreambuf_iterator<char>(list)), {});
+  std::string names;
+  {
+    std::ifstream list(fs::path(content_dir(site)) / content_list_path(content.pack.sha));
+    names.assign(std::istreambuf_iterator<char>(list), {});
+  }
   CHECK(has(names, "film-sets/yard.ged") && has(names, "maps/yard.bsp") &&
         has(names, "guests/two/models/imp.mdl"));
   // The index stands before the job is off the queue: the page may wait once more.
@@ -184,7 +187,8 @@ TEST(a_film_is_packed_sent_and_drawn_with_every_game_s_files) {
   // A pack put in the folder beside the script, written later, is the film.
   fs::copy_file(m.list[0].live.file, root / "movies/night.gesz");
   CHECK(movies_scan(m, now_s() + 60));
-  CHECK(m.list.size() == 1 && m.list[0].live.source == "night.gesz" &&
-        m.list[0].live.file == m.dir + "/night.gesz");
+  CHECK(m.list.size() == 1);
+  CHECK(m.list[0].live.source == std::string("night.gesz"));
+  CHECK(fs::path(m.list[0].live.file) == root / "movies/night.gesz");
   ge::test::clear_dir(root);
 }
