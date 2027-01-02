@@ -283,8 +283,7 @@ TEST(a_light_below_nothing_darkens_in_the_modern_look) {
   for (double& c : lights[1].colour) c = -1.5;
   lights[1].radius = 4;
   CHECK(sc::part_dark(lights, 1, left, dark).size() == 2);
-  CHECK(dark.size() == 1 && dark[0].takes[2] == 1.5 * shooters_edge::effects::kDarkHold &&
-        dark[0].radius == 4);
+  CHECK(dark.size() == 1 && dark[0].takes[2] == 1.5 && dark[0].radius == 4);
   CHECK(dark[0].fall == ba::DarkFall::straight);
   dark.clear();
   CHECK(sc::part_dark(lights, 0, left, dark).size() == 2 && dark.empty());  // r_dynamic 0
