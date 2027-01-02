@@ -338,3 +338,28 @@ Starting missing count, 2027-01-02, against main `7807752a`: 242 (59 at rank 1, 
 | feature.servers_services_and_files.servers_found_over_every_gam | Servers found over every game and joined from the CLI (M220) | `Spec::browser_game`: the filters, words, `has_map` and `needs` its window gives its page; the password in `join_words` and `spectate_words` | classic | M61u | missing | rank 2 |
 | feature.servers_services_and_files.a_player_s_config_looked_at | A player's config looked at, traced, tried and changed from the CLI (M212) | its word for `--game` (`Spec::game_words`), and its server's rules made with no map (`GameModule::manual` or `make_rules`) for their real defaults; a mode that holds a setting does it by `Cvars::lock`, which the trace then names. Now: every game | classic | M61u | missing | rank 2 |
 | feature.servers_services_and_files.the_standalone_bots_play_it | The standalone bots play it | its module `bot/<id>/` and its [`BotModule`](../../docs/porting/hooks.md) | classic | M61w | missing | rank 3 |
+
+## The campaign bot (`bot.campaign.*`)
+
+Asked for by the owner on 2027-01-02, to test the campaigns. The bot itself is there: `kits/shooterbots/solo_*.hpp`, run by
+`engine/play/level_run.hpp` in the lab `campaign-play`. These are what Doom hands in, and what the bot lacks.
+
+| id | thing | what it is / does | home | row | status | ours / note |
+|---|---|---|---|---|---|---|
+| bot.campaign.level | a Doom level as the bot is shown it | himself, things, doors, lifts, switches, harming floors and exits as the shared bot's rows (`SoloView`) | module | M61am | missing | rank 2 |
+| bot.campaign.way | where he can stand and go | his box tried against the map's own lines by Doom's own move, as the answers of `WayLevel` | module | M61am | missing | rank 2 |
+| bot.campaign.nojump | a body that cannot jump | climbs 24, drops any height, runs over gaps; the way search of every game takes it | classic | M61am | missing | rank 2; `kits/shooterbots` |
+| bot.campaign.links | what opens what | lines used, crossed or shot, their tags and rooms, lifts that wait and go back, teleports | module | M61am | missing | rank 2; read from M61k's machine |
+| bot.campaign.keys | keys | three colours, as card or skull, and the lines that ask for them | module | M61am | missing | rank 2 |
+| bot.campaign.guns | his guns | each with its reach, spread, splash and ammunition; auto-aim does the height | module | M61am | missing | rank 2 |
+| bot.campaign.foes | his foes | monsters by danger and reach, those that shoot first, barrels beside him | module | M61am | missing | rank 2 |
+| bot.campaign.commands | his keys as Doom's commands | 35 a second, turns in Doom's own steps, run held | module | M61am | missing | rank 2 |
+| bot.campaign.keep | a level kept and set back | in memory, chance and timers too; the same commands then give the same level | module | M61am | missing | rank 2; needs no save file |
+| bot.campaign.carry | level after level | health, guns and ammunition carried on, or a pistol start when asked | module | M61am | missing | rank 2 |
+| bot.campaign.report | what it tells | ended or stuck for each level, time, deaths, the place, and the door or key that shut off the rest | module | M61am | missing | rank 2 |
+| bot.campaign.freedoom | the automatic test | Freedoom's E1M1 to E1M5 and E1M9 in CI, held to a trail | module | M61am | missing | rank 2 |
+| bot.campaign.episode1 | episode 1 ended | E1M1 to E1M9; E1M8 ends on its harming floor | module | M61am | missing | rank 2 |
+| bot.campaign.ultimate | the other three episodes ended | bosses whose death ends a level, four secret levels in all | module | M61am | missing | rank 2; needs M61q |
+| bot.campaign.doom2.ends | new ends of a level | deaths that open MAP07, the target behind the wall of MAP30 | module | M61an | missing | rank 3 |
+| bot.campaign.doom2 | Doom II ended | 32 levels, both secret ones too | module | M61an | missing | rank 3 |
+| bot.campaign.final | Final Doom ended | TNT's and Plutonia's 64 levels | module | M61ao | missing | rank 3; with `sv_mapfix` on |

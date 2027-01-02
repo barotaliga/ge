@@ -18,10 +18,10 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| engine.mask | a picture of palette numbers with holes | a mask beside the numbers, so a picture needs no colour given up for see-through | engine | M61ag | missing | rank 1 |
-| engine.palette | surfaces and sprites coloured through a light table | a picture of palette numbers drawn by a table row for each pixel; the game gives the row by light and distance | engine | M61ag | missing | rank 1 |
-| engine.runs | runs of pictures in a game's own ticks | frames, each held a number of ticks, looping, stopping or going on to another run; for walls, floors, sprites and the hand | engine | M61ah | missing | rank 1 |
-| engine.turns | angles as whole numbers | a full turn is 32 bits and wraps; to and from radians | engine | M61ai | missing | rank 1 |
+| engine.mask | a picture of palette numbers with holes | a mask beside the numbers, so a picture needs no colour given up for see-through | engine | M61ag | done | rank 1; `render/palette_frame.hpp`, `render/palette_light.hpp` |
+| engine.palette | surfaces and sprites coloured through a light table | a picture of palette numbers drawn by a table row for each pixel; the game gives the row by light and distance | engine | M61ag | done | rank 1; `render/palette_frame.hpp`, `render/palette_light.hpp` |
+| engine.runs | runs of pictures in a game's own ticks | frames, each held a number of ticks, looping, stopping or going on to another run; for walls, floors, sprites and the hand | engine | M61ah | done | rank 1; `render/low_stage.hpp`, `loop/picture_run.hpp`, `ui/melt.hpp` |
+| engine.turns | angles as whole numbers | a full turn is 32 bits and wraps; to and from radians | engine | M61ai | done | rank 1; `core/fixed_point.hpp` |
 | engine.typed | typed words | a word typed during play is told to the game, with the characters after it when it asks for some | engine | M61aj | missing | rank 2; the cheats (`cheat.*`) use it |
 | snd.numbers | its numbers for the engine's sound rules | full and silent distances, the floor on map 8, sides, voices, pitch ranges and which sound gives way | module | M61p | missing | rank 1 |
 | pic.numbers | its numbers for the engine's low stage | 320 by 200, its shape, and when columns are doubled | module | M61i | missing | rank 1 |
@@ -31,14 +31,14 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| file.iwad | the game archive | a header that says game archive or patch archive, a count and the place of a directory; each entry is a place, a size and a name of 8 letters, upper case, padded with zeros | engine | M61d | missing | rank 1 |
-| file.pwad | a patch archive added with `-file` | its entries are added after the game's; a name is looked up from the end, so the last one wins | engine | M61d | missing | rank 1 |
-| file.order | the order of entries matters | a map's ten lumps follow its name marker; sprites and flats lie between start and end markers; a marker holds no bytes; names may repeat | engine | M61d | missing | rank 1 |
-| file.damage | a damaged archive | a directory past the end, a size past the end or a wrong header is refused with what is wrong and where (the original stops with a short line) | engine | M61d | missing | rank 1 |
-| file.single | one loose lump given as a file | a file that is no archive is taken as one lump named after the file | engine | M61d | missing | rank 1; rank 3 in use, small enough to come with the reader |
+| file.iwad | the game archive | a header that says game archive or patch archive, a count and the place of a directory; each entry is a place, a size and a name of 8 letters, upper case, padded with zeros | engine | M61d | done | rank 1; `vfs/lumps.hpp`, `vfs/palette.hpp` |
+| file.pwad | a patch archive added with `-file` | its entries are added after the game's; a name is looked up from the end, so the last one wins | engine | M61d | done | rank 1; `vfs/lumps.hpp`, `vfs/palette.hpp` |
+| file.order | the order of entries matters | a map's ten lumps follow its name marker; sprites and flats lie between start and end markers; a marker holds no bytes; names may repeat | engine | M61d | done | rank 1; `vfs/lumps.hpp`, `vfs/palette.hpp` |
+| file.damage | a damaged archive | a directory past the end, a size past the end or a wrong header is refused with what is wrong and where (the original stops with a short line) | engine | M61d | done | rank 1; `vfs/lumps.hpp`, `vfs/palette.hpp` |
+| file.single | one loose lump given as a file | a file that is no archive is taken as one lump named after the file | module | M61r | missing | rank 1; rank 3 in use, small enough to come with the reader; the engine reads archives only (M61d) |
 | file.reload | a file marked for reading again at each map | a level builder's help: the archive is read again at each level start | none | none | not-taken | our design: the map is opened anew when it changes |
-| file.playpal | 14 palettes of 256 colours | 0 normal, 1 to 8 red when hurt, 9 to 12 gold at a pickup, 13 green in the radiation suit | engine | M61d | missing | rank 1 |
-| file.colormap | 34 tables of 256 colours | 0 to 31 from full light to dark, 32 the grey inverse of invulnerability, 33 all black | engine | M61d | missing | rank 1 |
+| file.playpal | 14 palettes of 256 colours | 0 normal, 1 to 8 red when hurt, 9 to 12 gold at a pickup, 13 green in the radiation suit | engine | M61d | done | rank 1; `vfs/lumps.hpp`, `vfs/palette.hpp` |
+| file.colormap | 34 tables of 256 colours | 0 to 31 from full light to dark, 32 the grey inverse of invulnerability, 33 all black | engine | M61d | done | rank 1; `vfs/lumps.hpp`, `vfs/palette.hpp` |
 | file.patch | a picture in columns | width, height, two offsets, then a place for each column; a column is runs of pixels, each with its top row, so gaps are see-through | gen1 | M61g | done | rank 1; `gen1/picture.hpp` |
 | file.flat | a floor or ceiling picture | 64 by 64 colours with no header, found by its place between the flat markers | gen1 | M61g | done | rank 1; `gen1/picture.hpp` |
 | file.pnames | the list of wall patches | names that wall textures point into by number | gen1 | M61g | done | rank 1; `gen1/texture.hpp` |
@@ -47,8 +47,8 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | file.sprite | sprites by name | four letters, a frame letter and a side digit 0 to 8; a second frame and side on the same lump means drawn mirrored | gen1 | M61i | missing | rank 1; only the lump names read; the set of frames and sides is the engine's (M61af) |
 | file.sprite.check | sprite sets checked | a frame with some sides missing, or both one side and eight, stops the original with a line | gen1 | M61i | missing | rank 1; only the lump names read; the set of frames and sides is the engine's (M61af) |
 | file.sound | a sound effect lump | `DS` and its name: a small header, a rate (11025), a count and 8-bit samples; `DP` lumps are the speaker's | gen1 | M61g | done | rank 1; `gen1/sound.hpp` |
-| file.music | a song lump | `D_` and its name, in the short form of MIDI the game ships | engine | M61e | missing | rank 1 |
-| file.genmidi | the FM instruments | `GENMIDI` holds 175 instruments for the sound card's FM voices | engine | M61e | missing | rank 1 |
+| file.music | a song lump | `D_` and its name, in the short form of MIDI the game ships | engine | M61e | done | rank 1; `engine/audio`, lab `music-fm` |
+| file.genmidi | the FM instruments | `GENMIDI` holds 175 instruments for the sound card's FM voices | engine | M61e | done | rank 1; `engine/audio`, lab `music-fm` |
 | file.demo | a recording lump | `DEMO1` to `DEMO4` | module | M61t | missing | rank 2 |
 | file.endoom | the closing text screen | `ENDOOM`, 80 by 25 coloured letters shown by the DOS game as it quits (not by this source) | module | M61t | missing | rank 2 |
 | file.maps | a map's ten lumps | things, lines, sides, corners, wall pieces, rooms' pieces, the tree, rooms, the sight table, the grid | gen1 | M61g | done | rank 1; `gen1/read_map.hpp` |
@@ -66,7 +66,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
 | map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | done | rank 1; `sectors/form.hpp`, `gen1/map.hpp` |
-| map.names | map names | `E1M1` to `E4M9`, `MAP01` to `MAP32` | module | M61g | missing | rank 1 |
+| map.names | map names | `E1M1` to `E4M9`, `MAP01` to `MAP32` | module | M61f | missing | rank 1 |
 | map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | done | rank 1; `gen1/wall.hpp`, `sectors/form.hpp` |
 | map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | done | rank 1; `sectors/form.hpp` |
 | map.thingflags | thing flags | easy, medium, hard, waits without hearing, only in net games | gen1 | M61g | done | rank 1; `gen1/map.hpp` |
@@ -90,29 +90,29 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| pic.size | 320 by 200 shown four to three | the picture is drawn at 320 by 200 and shown as a monitor showed it, 200 lines as tall as 240 | engine | M61ah | missing | rank 1; the game hands in its numbers |
+| pic.size | 320 by 200 shown four to three | the picture is drawn at 320 by 200 and shown as a monitor showed it, 200 lines as tall as 240 | engine | M61ah | done | rank 1; the game hands in its numbers; `render/low_stage.hpp`, `loop/picture_run.hpp`, `ui/melt.hpp` |
 | pic.fov | a 90 degree view | the view's width is 90 degrees whatever its size on screen | gen1 | M61i | missing | rank 1 |
 | pic.viewsize | the view's size | 3 to 11: a window 32 pixels wider a step with a border round it, 10 the whole width over the bar, 11 the whole screen | classic | M61i | missing | rank 1; `viewsize` is in `classic/app/look.hpp`; its steps and border picture handed in |
 | pic.border | the border round a small view | tiled with a floor picture (another in Doom II) with eight frame pieces | classic | M61i | missing | rank 1; `viewsize` is in `classic/app/look.hpp`; its steps and border picture handed in |
-| pic.detail | low detail | each column drawn twice as wide | engine | M61ah | missing | rank 1; the game hands in its numbers |
+| pic.detail | low detail | each column drawn twice as wide | engine | M61ah | done | rank 1; the game hands in its numbers; `render/low_stage.hpp`, `loop/picture_run.hpp`, `ui/melt.hpp` |
 | pic.walls | walls by columns | upper, lower and middle texture with its pegging, repeated by the picture's height up to 128; a picture whose height is not 128 repeats with a seam, as the original does | gen1 | M61i | missing | rank 1 |
 | pic.masks | see-through middle walls | drawn after the solid world and among the sprites by distance | gen1 | M61i | missing | rank 1 |
 | pic.width | a wall picture's width | repeats at the largest power of two that fits its width | gen1 | M61i | missing | rank 1 |
 | pic.flats | floors and ceilings | 64 by 64 to the map's own grid, never turned | gen1 | M61i | missing | rank 1 |
 | pic.light | 16 light bands | a room's level by steps of 16, plus the gun's flash, minus the distance, picks one of 32 tables | gen1 | M61i | missing | rank 1 |
 | pic.light.axis | walls shaded by direction | a wall along one axis one band darker, along the other one band lighter | gen1 | M61i | missing | rank 1 |
-| pic.fixedmap | one table for the whole view | the grey inverse of invulnerability and the full light of the visor | engine | M61ag | missing | rank 1; the game says which table or palette, and when |
+| pic.fixedmap | one table for the whole view | the grey inverse of invulnerability and the full light of the visor | engine | M61ag | done | rank 1; the game says which table or palette, and when; `render/palette_frame.hpp`, `render/palette_light.hpp` |
 | pic.sky | the sky | a picture 256 wide four times round, always at full light, its row 100 on the horizon; it does not move with height | gen1 | M61i | missing | rank 1 |
 | pic.sky.which | which sky | by episode, and by map number in Doom II | module | M61i | missing | rank 1 |
-| pic.sprites | sprites | stand upright and turn to the eye round the up axis; one picture or eight sides picked by where the eye stands | engine | M61af | missing | rank 1; the game hands in its frames, sides, places and colours |
+| pic.sprites | sprites | stand upright and turn to the eye round the up axis; one picture or eight sides picked by where the eye stands | engine | M61af | done | rank 1; the game hands in its frames, sides, places and colours; `render/sprites.hpp`, `render/sprite_set.hpp` |
 | pic.sprites.light | a sprite's light | its room's band at its distance; a frame marked bright has full light | gen1 | M61i | missing | rank 1 |
 | pic.sprites.clip | sprites cut by walls | nearest wall pieces cut a sprite column by column; feet can sink in a floor step exactly as the original shows | gen1 | M61i | missing | rank 1; the engine cuts by depth; this is the original's exact rule at quality 0 |
-| pic.sprites.sort | far ones first | by distance, none nearer than four units | engine | M61af | missing | rank 1; the game hands in its frames, sides, places and colours |
-| pic.fuzz | the shadow look | a body with partial invisibility draws as the picture behind it, shifted up or down a row by a list of 50 and darkened | engine | M61af | missing | rank 1; the game hands in its frames, sides, places and colours |
-| pic.translate | four players' colours | the green range of the figure turned to grey, brown or red | engine | M61af | missing | rank 1; the game hands in its frames, sides, places and colours |
-| pic.hand | the weapon in the hand | a flat picture low in the view, drawn last, lit by the room or full light for its flash | engine | M61af | missing | rank 1; the game hands in its frames, sides, places and colours |
-| pic.hand.fuzz | the weapon while invisible | the same shadow look, blinking back as it runs out | engine | M61af | missing | rank 1; the game hands in its frames, sides, places and colours |
-| pic.tint | the palette's tints | hurt, pickup and suit change the whole screen's palette | engine | M61ag | missing | rank 1; the game says which table or palette, and when |
+| pic.sprites.sort | far ones first | by distance, none nearer than four units | engine | M61af | done | rank 1; the game hands in its frames, sides, places and colours; `render/sprites.hpp`, `render/sprite_set.hpp` |
+| pic.fuzz | the shadow look | a body with partial invisibility draws as the picture behind it, shifted up or down a row by a list of 50 and darkened | engine | M61af | done | rank 1; the game hands in its frames, sides, places and colours; `render/sprites.hpp`, `render/sprite_set.hpp` |
+| pic.translate | four players' colours | the green range of the figure turned to grey, brown or red | engine | M61af | done | rank 1; the game hands in its frames, sides, places and colours; `render/sprites.hpp`, `render/sprite_set.hpp` |
+| pic.hand | the weapon in the hand | a flat picture low in the view, drawn last, lit by the room or full light for its flash | engine | M61af | done | rank 1; the game hands in its frames, sides, places and colours; `render/sprites.hpp`, `render/sprite_set.hpp` |
+| pic.hand.fuzz | the weapon while invisible | the same shadow look, blinking back as it runs out | engine | M61af | done | rank 1; the game hands in its frames, sides, places and colours; `render/sprites.hpp`, `render/sprite_set.hpp` |
+| pic.tint | the palette's tints | hurt, pickup and suit change the whole screen's palette | engine | M61ag | done | rank 1; the game says which table or palette, and when; `render/palette_frame.hpp`, `render/palette_light.hpp` |
 | pic.gamma | five brightness steps | F11 walks 0 to 4 with a message for each | classic | M61r | missing | rank 2; the shared brightness setting; its five steps and words handed in |
 | pic.anim.flats | floors that move | 9 runs of pictures (nukage, water, lava, blood, rocks, slime), 8 tics a picture | module | M61i | missing | rank 1 |
 | pic.anim.walls | walls that move | 13 runs (blood, fire, falls, fountains, the brain's wall), 8 tics a picture | module | M61i | missing | rank 1 |
@@ -127,17 +127,17 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
 | snd.table | the sound list | 108 effects, each with a file name, a priority and whether its pitch wanders; the chaingun uses the pistol's | module | M61p | missing | rank 1 |
-| snd.channels | three sounds at a time | `snd_channels` 3 by default; a new sound takes an idle voice, else the least important one, else is not heard | engine | M61ak | missing | rank 1; `r_look` decides: the original's three, or the engine's count; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`) |
-| snd.origin | one sound from one thing | a thing's new sound ends its last one | engine | M61ak | missing | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`) |
-| snd.distance | loudness by distance | full to 160 units, silent at 1200; on map 8 of an episode never below a floor | engine | M61ak | missing | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`) |
-| snd.stereo | left and right | by the angle to the sound, never wholly on one side; the player's own sounds are in the middle | engine | M61ak | missing | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`) |
-| snd.pitch | pitch wanders | a little for most sounds, less for the saw, none for the item and chat sounds | engine | M61ak | missing | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`) |
+| snd.channels | three sounds at a time | `snd_channels` 3 by default; a new sound takes an idle voice, else the least important one, else is not heard | engine | M61ak | done | rank 1; `r_look` decides: the original's three, or the engine's count; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
+| snd.origin | one sound from one thing | a thing's new sound ends its last one | engine | M61ak | done | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
+| snd.distance | loudness by distance | full to 160 units, silent at 1200; on map 8 of an episode never below a floor | engine | M61ak | done | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
+| snd.stereo | left and right | by the angle to the sound, never wholly on one side; the player's own sounds are in the middle | engine | M61ak | done | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
+| snd.pitch | pitch wanders | a little for most sounds, less for the saw, none for the item and chat sounds | engine | M61ak | done | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
 | snd.volume | 16 steps of loudness | one for effects, one for music; both told to the card | classic | M61p | missing | rank 1 |
 | snd.pausing | pause stops the music | and it goes on where it was | classic | M61p | missing | rank 1 |
 | snd.ambient | sounds from rooms | doors, lifts and switches sound from the middle of their room | sectors | M61p | missing | rank 1; on the neutral form (M61al) |
-| snd.music.mus | songs in the game's short form | events for 15 voices and the drums at 140 ticks a second | engine | M61e | missing | rank 1 |
-| snd.music.midi | songs as standard MIDI | Freedoom and many free levels ship these | engine | M61e | missing | rank 1 |
-| snd.music.fm | the FM voice | two pairs of operators played from the archive's own instruments, as a Sound Blaster did | engine | M61e | missing | rank 1 |
+| snd.music.mus | songs in the game's short form | events for 15 voices and the drums at 140 ticks a second | engine | M61e | done | rank 1; `engine/audio`, lab `music-fm` |
+| snd.music.midi | songs as standard MIDI | Freedoom and many free levels ship these | engine | M61e | done | rank 1; `engine/audio`, lab `music-fm` |
+| snd.music.fm | the FM voice | two pairs of operators played from the archive's own instruments, as a Sound Blaster did | engine | M61e | done | rank 1; `engine/audio`, lab `music-fm` |
 | snd.music.level | a song for each level | a table by episode and map; the fourth episode borrows from the first three | module | M61p | missing | rank 1 |
 | snd.music.other | songs beside the levels | title, menu, intermission, story, bunny, victory, and Doom II's own | module | M61p | missing | rank 1 |
 | snd.music.cheat | the music cheat | picks a level's song by its number | module | M61r | missing | rank 2 |
@@ -214,9 +214,9 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | frame.stop | the world stops in a menu | in a single player game, with a menu open or paused | classic | M61r | missing | rank 2 |
 | frame.order | the order of a tic | players think, then every thing in the order it was made, then lines and lights, then monsters and items due back | gen1 | M61l | missing | rank 1 |
 | frame.random | two random counters | one table of 256 numbers walked by two counters: the game's, and the one for looks and sounds | gen1 | M61l | missing | rank 1 |
-| frame.fixed | whole-number arithmetic | places and speeds in 16.16 steps, angles in 32 bits, sines from a table | engine | M61ai | missing | rank 1; the numbers it is used on are the game's |
+| frame.fixed | whole-number arithmetic | places and speeds in 16.16 steps, angles in 32 bits, sines from a table | engine | M61ai | done | rank 1; the numbers it is used on are the game's; `core/fixed_point.hpp` |
 | frame.table | the sine and angle tables | 8192 steps a turn; made by our own code, held to the original's values by a check | gen1 | M61l | missing | rank 1 |
-| frame.wipe | the melt | 160 strips slide down at a changing start, when the kind of screen changes | engine | M61ah | missing | rank 1; the game hands in its numbers |
+| frame.wipe | the melt | 160 strips slide down at a changing start, when the kind of screen changes | engine | M61ah | done | rank 1; the game hands in its numbers; `render/low_stage.hpp`, `loop/picture_run.hpp`, `ui/melt.hpp` |
 | frame.wipe.fade | a colour fade | written and never used | none | none | not-taken | the original never shows it |
 | frame.disk | the disk picture | a small disk while the DOS game reads | none | none | not-taken | nothing waits on a disk |
 
