@@ -55,7 +55,8 @@ class ControlsRecorder {
   // `read_ns`. `place` where the player is before this input, or null.
   void frame(uint64_t now_ns, const Queue& q, const WindowMoment& window,
              const ControlsPlace* place);
-  void end();
+  // `last`: where the player came to, or null.
+  void end(const ControlsPlace* last = nullptr);
   // The text written since it was last taken, to append to the file.
   std::string take();
   double seconds() const { return static_cast<double>(last_ns_) * 1e-9; }

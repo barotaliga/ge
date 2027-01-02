@@ -417,6 +417,13 @@ struct Reader {
     } else if (w.take2("jumps", "to")) {
       d.verb = Verb::jump;
       d.places = {w.place("a mark")};
+    } else if (w.take("acts")) {
+      d.verb = Verb::act;
+      d.text = w.word("a movement's file, as run.motion");
+      if (w.take("here"))
+        d.given = true;
+      else if (w.take("at"))
+        d.places = {w.place("a mark")};
     } else if (w.take("stands")) {
       d.verb = Verb::stand;
     } else if (w.take("appears")) {
@@ -442,7 +449,8 @@ struct Reader {
     } else {
       w.refuse(
           w.found() +
-          " where walks to, runs to, moves to, stands, appears, shown at, leaves, looks at, looks "
+          " where walks to, runs to, moves to, acts, stands, appears, shown at, leaves, looks at, "
+          "looks "
           "ahead, looks up, turns to, says, plays, holds, fires, dies, a word for the face "
           "(smiles, "
           "grins, smirks, frowns, looks angry, squints, blinks, winks, stares, raises, lowers, "

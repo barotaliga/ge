@@ -210,6 +210,7 @@ struct Figured {
     const auto goal = [&](const Gaze& g, double at) {
       if (g.to == Gaze::To::aim) return toward(g.aim, at);
       if (g.to == Gaze::To::yaw) return g.yaw;
+      if (g.to == Gaze::To::acted) return acted(g, at).yaw;
       if (a.player) {
         Taken k;
         if (!recorded(plan, a, at, k)) return 0.0;
@@ -220,6 +221,11 @@ struct Figured {
       return heading_along(m, core::clamp(plan.since(m.from_s, at), 0, m.seconds));
     };
     return turned(plan, a.body, t, kTurnRate, goal, std::max(0, begun(a.body, t)), scene_of(t));
+  }
+  // A recorded movement, as it is at `t` or was last.
+  Step acted(const Gaze& g, double t) const {
+    const Move& m = a.moves[size_t(g.move)];
+    return step_at(m.steps, plan.since(m.from_s, t));
   }
   // The move that says which way somebody goes at `t`, or last went.
   const Move& on_the_way(double t) const {
@@ -286,6 +292,7 @@ struct Figured {
     }
     const auto nod = [&](const Gaze& to) {
       if (to.to == Gaze::To::angles) return to.pitch;  // as far as it was told to
+      if (to.to == Gaze::To::acted) return acted(to, t).pitch;
       double p = 0;
       if (to.to == Gaze::To::aim) toward(to.aim, t, &p);
       return core::clamp(p, -kNod, kNod);
@@ -300,25 +307,36 @@ struct Figured {
     return into - c.seconds * std::floor(into / c.seconds);
   }
 
+  // Whether the feet carry them.
+  bool strides(const Move& m, double t) const {
+    if (t >= m.to_s || m.length <= 1) return false;
+    if (m.on != Move::On::acted) return m.feet();
+    const Step::Legs legs = step_at(m.steps, plan.since(m.from_s, t)).legs;
+    return legs == Step::Legs::walk || legs == Step::Legs::run;
+  }
   // The legs' own clip: the walk by the ground covered, or standing.
   void gait(double t, int& clip, double& at) const {
     const Figure& f = *a.figure;
     const Move& m = move_at(a, t);
     const double into = plan.since(m.from_s, t);
-    if (t < m.to_s && m.feet() && m.length > 1) {
-      const Gait& g = m.on == Move::On::feet_run ? f.run : f.walk;
+    const bool acts = m.on == Move::On::acted && t < m.to_s;
+    const Step step = acts ? step_at(m.steps, into) : Step{};
+    if (strides(m, t)) {
+      const bool runs = acts ? step.legs == Step::Legs::run : m.on == Move::On::feet_run;
+      const Gait& g = runs ? f.run : f.walk;
       if (const int c = f.clip(g.clip); c >= 0) {
         const Clip& k = f.clips[size_t(c)];
-        const double s = travelled(m.length, m.seconds, into, m.ease);
+        const double s =
+            acts ? step.rounds * g.stride : travelled(m.length, m.seconds, into, m.ease);
         clip = c;
         at = clip_time(k, true, g.stride > 0 ? s / g.stride * k.seconds : into);
         return;
       }
     }
-    if (t < m.to_s && m.on == Move::On::air) {
+    if (t < m.to_s && (m.on == Move::On::air || step.legs == Step::Legs::air)) {
       if (const int c = f.clip(f.air); c >= 0) {
         clip = c;
-        at = clip_time(f.clips[size_t(c)], f.clips[size_t(c)].loops, into);
+        at = clip_time(f.clips[size_t(c)], f.clips[size_t(c)].loops, into - step.since);
         return;
       }
     }
@@ -338,7 +356,7 @@ struct Figured {
   void doing(double t, bool upper, int& clip, double& at) const {
     clip = -1, at = 0;
     const Move& m = move_at(a, t);
-    const bool walks = a.figure->upper_free && m.feet() && t < m.to_s;
+    const bool walks = a.figure->upper_free && strides(m, t);
     if ((upper || !walks) && told(t, clip, at)) return;
     gait(t, clip, at);
   }
@@ -352,6 +370,8 @@ struct Figured {
     };
     for (const ClipCue& c : a.clips) edge(c.from_s), edge(c.stays ? -1 : c.to_s);
     for (const Move& m : a.moves) edge(m.from_s), edge(m.to_s);
+    if (const Move& m = move_at(a, t); m.on == Move::On::acted)
+      edge(plan.after(m.from_s, step_at(m.steps, plan.since(m.from_s, t)).since));
     if (changed < 0) return p;
     int before = -1;
     double at = 0;
@@ -363,24 +383,6 @@ struct Figured {
     p.last_s = k.loops ? clip_time(k, true, at + ago) : at;
     p.last_share = 1 - share(0, kChange, ago);
     return p;
-  }
-
-  double mouth(double t, bool& speaking) const {
-    const int i = begun(a.speech, t);
-    speaking = i >= 0 && t < a.speech[size_t(i)].to_s;
-    if (!speaking) return 0;
-    const Speech& s = a.speech[size_t(i)];
-    const double into = t - s.from_s;
-    if (!s.loudness.levels.empty()) {
-      const double k = into * s.loudness.per_second;
-      const size_t n = s.loudness.levels.size(), at = size_t(std::max(0.0, k));
-      if (at >= n) return 0;
-      const double a0 = double(s.loudness.levels[at]);
-      return core::lerp(a0, double(s.loudness.levels[std::min(at + 1, n - 1)]), k - double(at));
-    }
-    // No voice: about five syllables a second, no two alike.
-    const double beat = std::fabs(libm::sin(into * 15.7));
-    return beat * (0.65 + 0.35 * libm::sin(into * 5.3 + 1)) * share(0, 0.08, s.to_s - t);
   }
 };
 
@@ -875,13 +877,7 @@ Moment moment_at(const Plan& plan, double t) {
     x.pos = place(plan, a, t);
     const Move& mv = move_at(a, t);
     x.moving = t < mv.to_s && (mv.at.back() > 0 || mv.arc > 0);
-    if (x.moving) {
-      constexpr double kD = 1.0 / 120;
-      // Of this move alone: the next may begin somewhere else.
-      const double into = plan.since(mv.from_s, t);
-      const double t0 = std::max(0.0, into - kD), t1 = std::min(mv.seconds, into + kD);
-      if (t1 > t0) x.vel = add({0, 0, 0}, add(moved(mv, t1), moved(mv, t0), -1), 1 / (t1 - t0));
-    }
+    if (x.moving) x.vel = speed_of(mv, plan.since(mv.from_s, t));
     x.yaw = f.body(t);
     f.head(t, x.yaw, x.look_yaw, x.look_pitch);
     if (!posed) x.dead = a.dead(t);
@@ -898,7 +894,7 @@ Moment moment_at(const Plan& plan, double t) {
       x.yaw = x.look_yaw = core::kPi - posed->turned - posed->turning * (t - posed->from_s);
       x.look_pitch = 0;
     }
-    x.mouth = core::clamp(f.mouth(t, x.speaking), 0, 1);
+    x.mouth = core::clamp(mouth_at(a, t, x.speaking), 0, 1);
     const AsideAt aside = [&](const Aim& on) {
       Aside s;
       const double yaw = f.toward(on, t, &s.up);

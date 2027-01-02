@@ -220,7 +220,12 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
       s.lowest = d.frame, s.still = 0;
     } else {
       const int on = d.frame - s.frame;
-      if (on > frames)
+      // Who backs away runs the clip backwards.
+      const double ahead = step.x * core::libm::sin(d.yaw) + step.z * core::libm::cos(d.yaw);
+      const bool backs = !d.carried && ahead < -0.25 * core::hypot(step.x, step.z);
+      if (backs)
+        s.lowest = d.frame;
+      else if (on > frames)
         fault("skips", d.name, m.t, on, 0, d.animation);
       else if (on < 0 && d.frame > s.lowest + frames)
         fault("backwards", d.name, m.t, -on, 0, d.animation);

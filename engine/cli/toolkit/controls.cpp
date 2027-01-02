@@ -189,6 +189,12 @@ Outcome run_tidy(const Call& call) {
 constexpr Flag kTidyFlags[] = {{"from", "<s>", "leave out what came before this time"},
                                {"to", "<s>", "leave out what came after it"}};
 
+constexpr Flag kFilmFlags[] = {
+    {"from", "<s>", "begin here in the recording"},
+    {"to", "<s>", "and end here"},
+    {"again", "<s>", "a shot this often while fire is held (0.8)"},
+    {"game", "<name>", "the film's game, when the recording names none"}};
+
 constexpr Row kRows[] = {
     {"controls show",
      "<file>",
@@ -206,6 +212,11 @@ constexpr Row kRows[] = {
      "the same recording without the binds it never presses and the console it was stopped from; "
      "--from and --to keep one stretch",
      kTidyFlags, "controls tidy run.controls short.controls --from=2 --to=5", "debug", run_tidy},
+    {"controls film", "<file> <out>", 2, 2, "build",
+     "a recording as a movement an actor in a film performs (`rook acts run.motion`): the way, "
+     "the jumps, where they looked and when they fired. Out ends in .motion, or in .ges for a "
+     "first film that plays it with the movement beside it",
+     kFilmFlags, "controls film run.controls run.ges", "movie", run_controls_film},
 };
 
 }  // namespace

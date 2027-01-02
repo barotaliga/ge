@@ -97,7 +97,15 @@ void ControlsRecorder::frame(uint64_t now_ns, const Queue& q, const WindowMoment
   text_ += writer_.frame(f);
 }
 
-void ControlsRecorder::end() { text_ += writer_.end(); }
+void ControlsRecorder::end(const ControlsPlace* last) {
+  if (last != nullptr && !first_) {
+    ControlsFrame f;  // a place is where the picture before left the player
+    f.t_ns = last_ns_ + 1'000'000;
+    f.place = *last;
+    text_ += writer_.frame(f);
+  }
+  text_ += writer_.end();
+}
 
 std::string ControlsRecorder::take() { return std::exchange(text_, {}); }
 

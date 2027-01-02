@@ -106,6 +106,9 @@ struct Stage {
   // `loudness` when it is given.
   std::function<double(std::string_view file, Loudness* loudness)> sound_length;
 
+  // A text file of the film's or the game's (a movement); false when there is none.
+  std::function<bool(const std::string& file, std::string& text)> text;
+
   // A recording read through: its map, its length and its players (footage.hpp). False with the
   // reason. A film with no `demo` needs none.
   std::function<bool(const std::string& file, Footage& footage, std::string& error)> footage;
