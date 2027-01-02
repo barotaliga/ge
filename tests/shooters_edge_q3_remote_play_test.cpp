@@ -647,6 +647,30 @@ TEST(the_user_info_settings_a_player_makes_are_listed_for_the_join) {
   CHECK(made.size() == 1 && made[0].first == "cg_mymod" && made[0].second == "7");
 }
 
+TEST(a_join_asked_while_the_games_files_are_copied_in_waits_for_them) {
+  ge::console::Console con{false};
+  Remote r;
+  add_remote_commands(con, r);
+  r.files_coming = true;
+  con.execute("connect 127.0.0.1:27977");
+  con.execute("connect 127.0.0.1");  // the last one asked for is joined
+  remote_queue_frame(r, con);
+  CHECK(!r.active && r.ask_again == "connect 127.0.0.1");
+  remote_leave_game(r, false);  // the game opens, its files in place: the join is kept
+  r.game = [] { return net_module("q3"); };
+  r.files_coming = false;
+  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == net_module("q3") && r.ask_again.empty());
+  CHECK_MSG(r.server_name == "127.0.0.1:27960", r.server_name);
+  con.execute("disconnect");
+  r.files_coming = true;
+  con.execute("observe 127.0.0.1");
+  con.execute("disconnect");  // thought better of while it waits
+  r.files_coming = false;
+  remote_queue_frame(r, con);
+  CHECK(!r.active);
+}
+
 #if SE_BUILT_Q1  // joins Quake
 TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   ge::console::Console con{false};

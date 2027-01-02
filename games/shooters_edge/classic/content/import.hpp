@@ -21,7 +21,8 @@
 // **Release archives** and **mission packs**: below, at `open_tree` and `find_packs`.
 //
 // **What is copied**: only what the game and its official mission packs need: the numbered packs
-// (`pak0.pak` ..., `pak0.pk3` ..., and those by a game's other stems, `Profile::more_stems`) at
+// (`pak0.pak` ..., `pak0.pk3` ..., those by a game's other stems,
+// `Profile::more_stems`, and those its releases name without a number, profile.hpp `game_pack`) at
 // the top of the base, multiplayer and pack folders, and the folders a release ships loose
 // (`video`, `players`, `skins`), and the loose files the game's row names
 // (`Profile::loose_files`); never a client's or a mod's folder,
@@ -40,7 +41,8 @@
 // as above. A taken file written before mission packs were known
 // (its first line other than `taken 3`) never counts: that source is taken in again, its packs
 // with it. Neither does one whose list of a game's other stems (its `stems` line) or
-// of its loose files (its `loose` line) is not today's.
+// of its loose files (its `loose` line) or of its packs without a number (its `named` line) is not
+// today's.
 //
 // **The music** (`import_game`'s `music`): the disc image's audio tracks (disc track N is track N);
 // music files found anywhere in the tree (any folder named `music`, `cdtracks` or `soundtrack`, or
@@ -192,15 +194,16 @@ struct ImportOptions {
 bool import_game(const std::string& from, const std::string& data_root, ImportReport* out,
                  std::string* error, const ImportOptions& opts = {});
 
-// THE LOOSE FILES OF A GAME TAKEN IN BEFORE its row named them: a game plays from its copy, so its
+// THE FILES OF A GAME TAKEN IN BEFORE its row named them (its loose files, its packs without a
+// number): a game plays from its copy, so its
 // source is not pointed at again. When the taken file of the copy at `game_dir`
-// (`<data>/<profile id>`) lists other loose files than today's and the folder it was taken from is
+// (`<data>/<profile id>`) lists others than today's and the folder it was taken from is
 // still there, those files alone are copied out of it, and the taken file says so: the next call
 // reads only that file. The files copied, relative to `game_dir`; none when there is nothing to do,
 // the source is gone (asked again next time) or was not a folder.
 // `game`: whose copy it is; null: the game the folder is named after (`<data>/<profile id>`).
-std::vector<std::string> take_loose_files(const std::string& game_dir,
-                                          const classic::content::Profile* game = nullptr);
+std::vector<std::string> take_missed_files(const std::string& game_dir,
+                                           const classic::content::Profile* game = nullptr);
 
 // The folders on this machine a game may be taken in from: the stores' libraries and the mounted
 // volumes (those that exist).

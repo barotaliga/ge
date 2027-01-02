@@ -487,7 +487,8 @@ FrameEnd main_frame(MainRun& r) {
     if (!remote.active && bench_map && !back_to_listen()) return exit_with(1);
   }
   own_program();
-  remote.recording_shown = bench.active && !attract;       // the title's own demo is no watching
+  remote.recording_shown = bench.active && !attract;  // the title's own demo is no watching
+  remote.files_coming = !r.folder_ask.empty() || copy_in.running();  // a join waits for the game
   sn::remote_queue_frame(remote, console);                 // `ranked`: the game found is joined
   cl::session_joined(console, game_cvars.session, remote,  // cl_paused ...
                      game_menu.open() || cl::page_stands(game_cvars.screens));

@@ -721,10 +721,11 @@ TEST(import_takes_every_pack_of_a_game_whose_programs_each_have_their_own) {
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
   CHECK(r.game == content::find_profile("rtcw") && r.base);
   const fs::path main = data / "rtcw/main";
-  for (const char* name : {"pak0.pk3", "sp_pak1.pk3", "sp_pak2.pk3", "mp_pak0.pk3", "mp_pak5.pk3"})
+  for (const char* name : {"pak0.pk3", "sp_pak1.pk3", "sp_pak2.pk3", "mp_pak0.pk3", "mp_pak5.pk3",
+                           "mp_bin.pk3"})  // the last by its release's name: it has no number
     CHECK_MSG(fs::exists(main / name), name);
-  // Another program's library, and archives that are nobody's numbered pack, stay behind.
-  for (const char* name : {"mp_bin.pk3", "sp_pak.pk3", "sp_pak1b.pk3", "my_pak1.pk3"})
+  // Archives that are no pack of the game's stay behind.
+  for (const char* name : {"sp_pak.pk3", "sp_pak1b.pk3", "my_pak1.pk3"})
     CHECK_MSG(!fs::exists(main / name), name);
   CHECK(content::import_game(src.string(), data.string(), &r, &error) && r.unchanged);
   // Taken in by a program that knew only the first pack: the same source is taken in again.
@@ -758,7 +759,7 @@ TEST(import_takes_the_loose_files_a_games_row_names) {
   CHECK(!fs::exists(game / "main/scripts/mine.shader") && !fs::exists(game / "other"));
   CHECK(!fs::exists(game / "main/wolfconfig.cfg"));
   CHECK(content::import_game(src.string(), data.string(), &r, &error) && r.unchanged);
-  CHECK(content::take_loose_files(game.string()).empty());
+  CHECK(content::take_missed_files(game.string()).empty());
 
   // Taken in by a program that left it behind: no `loose` line, no file.
   const auto as_before = [&] {
@@ -777,16 +778,48 @@ TEST(import_takes_the_loose_files_a_games_row_names) {
   CHECK(r.copied.size() == 1 && r.same.size() == 1 && fs::exists(kept));
   // The copy opened picks the file up from where it was taken, once.
   as_before();
-  const std::vector<std::string> got = content::take_loose_files(game.string());
+  const std::vector<std::string> got = content::take_missed_files(game.string());
   CHECK(got.size() == 1 && got[0] == "main/scripts/translation.cfg" && fs::exists(kept));
-  CHECK(content::take_loose_files(game.string()).empty());
+  CHECK(content::take_missed_files(game.string()).empty());
   CHECK(content::import_game(src.string(), data.string(), &r, &error) && r.unchanged);
   // With the source gone the copy is left as it is, to be asked again.
   as_before();
   fs::rename(src, src.string() + "_away");
-  CHECK(content::take_loose_files(game.string()).empty() && !fs::exists(kept));
+  CHECK(content::take_missed_files(game.string()).empty() && !fs::exists(kept));
   fs::rename(src.string() + "_away", src);
-  CHECK(content::take_loose_files(game.string()).size() == 1);
+  CHECK(content::take_missed_files(game.string()).size() == 1);
+}
+
+TEST(import_brings_a_pack_without_a_number_into_a_copy_made_before_it_was_known) {
+  const fs::path src = fresh("named"), data = fresh("named_data");
+  const std::vector<uint8_t> zip = vfs::write_stored_zip({{"maps/a.bsp", {1, 2, 3}}});
+  save(src / "Wolf/Main/pak0.pk3", zip);
+  save(src / "Wolf/Main/MP_BIN.pk3", zip);
+  save(src / "Wolf/Main/zz_mine.pk3", zip);     // the player's own
+  save(src / "Wolf/other/mp_bin.pk3", {1, 2});  // a mod's
+  content::ImportReport r;
+  std::string error;
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
+  const fs::path game = data / "rtcw", bin = game / "main/mp_bin.pk3";
+  CHECK(fs::exists(bin) && content::take_missed_files(game.string()).empty());
+  const auto as_before = [&] {  // taken in by a program that left it behind
+    std::ifstream in(game / "taken.txt");
+    std::string text;
+    for (std::string line; std::getline(in, line);)
+      if (line.find("mp_bin") == std::string::npos) text += line + "\n";
+    in.close();
+    std::ofstream(game / "taken.txt") << text;
+    fs::remove(bin);
+  };
+  as_before();
+  const std::vector<std::string> got = content::take_missed_files(game.string());
+  CHECK(got.size() == 1 && got[0] == "main/mp_bin.pk3" && fs::file_size(bin) == zip.size());
+  CHECK(content::take_missed_files(game.string()).empty());
+  CHECK(content::import_game(src.string(), data.string(), &r, &error) && r.unchanged);
+  as_before();  // the source pointed at again
+  CHECK(content::import_game(src.string(), data.string(), &r, &error) && !r.unchanged);
+  CHECK(r.copied.size() == 1 && r.copied[0] == "main/mp_bin.pk3");
+  CHECK(!fs::exists(game / "main/zz_mine.pk3"));
 }
 
 TEST(import_takes_quake_iiis_team_arena_in_beside_it) {

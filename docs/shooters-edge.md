@@ -193,7 +193,8 @@ copied into it first (`<data folder>/q1`, `<data folder>/q2`) and the copy is wh
 holding no game is refused with what it lacks. The copy runs on its own thread with the console
 held down and a bar on its foot, as a map downloading is shown: "Copying Quake" by the share of
 the files' bytes, then "Taking Quake's music" by its tracks. A folder taken in before and unchanged
-since opens at once.
+since opens at once. A server joined meanwhile (`connect`, `+connect`, `observe`, `watch`) is joined once
+the game is open: a join that ran before its packs were there would fail the server's file check.
 
 **Data folders of the player's choosing** (`client/content/data_folders.hpp`, `client/content/data_move.hpp`,
 `client/content/data_switch.hpp`). `fs_data` is Shooter's Edge's data folder, with a folder for each game in
