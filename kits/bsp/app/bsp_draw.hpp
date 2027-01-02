@@ -558,7 +558,8 @@ struct DynamicLight {
 // the games' own do. With none in reach of the eye a pixel pays one comparison.
 enum class DarkFall : uint8_t {
   straight,  // whole at its middle, in a straight line to nothing at its reach
-  pool,      // whole out to half its reach, then by the square of the distance
+  pool,      // the 46 maps' blob, looked down on: whole to a quarter of its reach across, gone at
+             // half of it; whole to half its reach up and down, gone at it
 };
 struct DarkLight {
   double pos[3] = {0, 0, 0};  // engine metres

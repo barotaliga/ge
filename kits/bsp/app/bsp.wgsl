@@ -216,7 +216,7 @@ struct Bsp {
   figure_per_m: vec4f,
   // x 1 when a pass after the world's reads the faces' motion (Options::motion_read); y how many
   // lights in `dark` take light away (bsp_draw.hpp's DarkLight), two rows each: the place and reach;
-  // what it takes of each colour at its middle, w 1 when it is whole out to half its reach.
+  // what it takes of each colour at its middle, w 1 when it is a pool (`dark_left`).
   after: vec4f,
   dark: array<vec4f, 8>,
 };
@@ -3440,25 +3440,38 @@ fn carried_sky(in: Frag, f: ModernFace, c: Carried) -> vec3f {
   return sky_in_room(in, f);
 }
 
-// What the frame's dark lights leave of a face's picture at `p`. They take their share of it as it
-// is shown, as the games' own pictures have it, so the light is that share's power.
+// What share of a face's picture, as it is shown, the frame's dark lights leave at `p`: the games'
+// own pictures take it so. A pool lies as the 46 maps' classic picture lays its blob
+// (material_light.hpp): looked down on, half its reach wide from its middle, its strength by the
+// height from the light.
 fn dark_left(p: vec3f) -> vec3f {
   var left = vec3f(1.0);
   for (var i = 0u; i < u32(bsp.after.y); i++) {
     let at = bsp.dark[2u * i];
     let takes = bsp.dark[2u * i + 1u];
-    let x = length(p - at.xyz) / at.w;
-    let pool = min(0.25 / max(x * x, 1e-4), 1.0) * (1.0 - smoothstep(0.75, 1.0, x));
-    let f = select(max(1.0 - x, 0.0), pool, takes.w > 0.5);
-    left *= pow(max(1.0 - takes.rgb * f, vec3f(0.0)), vec3f(2.2));
+    let d = (p - at.xyz) / at.w;
+    var f = max(1.0 - length(d), 0.0);
+    if (takes.w > 0.5) {
+      let u = dot(d.xz, d.xz);
+      f = min(0.0613 / max(u, 1e-4), 1.0) * (1.0 - smoothstep(0.16, 0.22, u)) *
+          clamp(2.0 - 2.0 * abs(d.y), 0.0, 1.0);
+    }
+    left *= max(1.0 - takes.rgb * f, vec3f(0.0));
   }
   return left;
+}
+
+// `c` with `left` of it shown: the share is taken of the display's values and brought back to
+// light. Near black the display's curve is no power, and the share's power fell far short of it.
+fn darkened(c: vec3f, left: vec3f) -> vec3f {
+  let w = white_luminance() * bsp.info2.w;
+  return srgb_to_linear(linear_to_srgb(c / w) * left) * w;
 }
 
 fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
   var face = shaded;
   if (bsp.after.y > 0.5 && in.kind != kSky) {
-    face.colour = vec4f(face.colour.rgb * dark_left(in.world), face.colour.a);
+    face.colour = vec4f(darkened(face.colour.rgb, dark_left(in.world)), face.colour.a);
   }
 #if clear
   return storable(in, face);

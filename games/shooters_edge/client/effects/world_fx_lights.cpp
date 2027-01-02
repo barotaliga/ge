@@ -459,7 +459,7 @@ std::span<const effects::Light> part_dark(std::span<const effects::Light> lights
     ge::bsp::app::DarkLight d;
     std::copy_n(l.pos, 3, d.pos);
     d.radius = l.radius;
-    for (int k = 0; k < 3; ++k) d.takes[k] = -l.colour[k] * l.boost * effects::kDarkHold;
+    for (int k = 0; k < 3; ++k) d.takes[k] = -l.colour[k] * l.boost;
     dark.push_back(d);
   }
   return left;
