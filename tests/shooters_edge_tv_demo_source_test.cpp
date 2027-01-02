@@ -419,6 +419,8 @@ TEST(a_hub_with_no_recording_yet_is_waited_for_when_it_is_listed_again) {
   });
   const std::vector<std::string> sources{"hub:127.0.0.1:" + std::to_string(w.listener.local.port)};
   cl::PlaylistTv p;
+  const std::filesystem::path cache = std::filesystem::temp_directory_path() / "ge-tv-waits";
+  p.sources.cache = cache.string();
   std::string error;
   // Listed once, an empty hub gives nothing to show.
   CHECK(!cl::playlist_tv_sources(sources, p.sources, p.host.tv, p.log, error));
@@ -434,6 +436,6 @@ TEST(a_hub_with_no_recording_yet_is_waited_for_when_it_is_listed_again) {
   over = true;
   web.join();
   w.close();
-  CHECK(p.host.tv.shelf.size() == 1);
+  CHECK_MSG(p.host.tv.shelf.size() == 1, p.log.empty() ? "" : p.log.back());
   CHECK(p.host.tv.remote.size() == 2);
 }
