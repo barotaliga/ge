@@ -42,7 +42,14 @@ struct RtcwHudArt : ge::gen3::PictureBook {
 // what does not come from its file.
 bool open_rtcw_hud_art(RtcwHudArt& art, const SearchPath& files, std::filesystem::path cache);
 
+// An upright video's small screen: how many times as large as the field's width would make them
+// things may be drawn, each against its own edge (what would not fit grows less), and how far down
+// what stands at the top begins, px, under the words the video writes there.
+struct RtcwHudRoom {
+  float grow = 1, top = 0;
+};
+
 void draw_rtcw_hud(ge::ui::DrawList& dl, RtcwHudArt& art, std::span<const hud::RtcwHudOp> ops,
-                   int width, int height);
+                   int width, int height, const RtcwHudRoom& room = {});
 
 }  // namespace shooters_edge::client
