@@ -298,9 +298,18 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
                           ge::classic::GameCaches* skins, const ge::classic::OwnItems* own_items,
-                          const ge::classic::OwnWeapons* own_weapons) {
-  const ba::PictureSource source = [&files, skins, &r](std::string_view name,
-                                                       ge::assets::Image* out) {
+                          const ge::classic::OwnWeapons* own_weapons,
+                          const std::array<ge::assets::Image, 6>* sky_box) {
+  constexpr std::string_view kNamedSky = "$sky";  // no file's name
+  if (sky_box != nullptr) r.set.book.stand_sky(kNamedSky);
+  const ba::PictureSource source = [&files, skins, &r, sky_box, kNamedSky](std::string_view name,
+                                                                           ge::assets::Image* out) {
+    if (sky_box != nullptr && name.starts_with(kNamedSky))
+      for (int side = 0; side < 6; ++side)
+        if (name == br::sky_side(kNamedSky, side)) {
+          *out = (*sky_box)[size_t(side)];
+          return true;
+        }
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
     bool own = false;  // the player's: the cache holds the game's
     std::optional<ge::assets::Image> img =
@@ -374,7 +383,8 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     if (i < map.textures.size() && (map.textures[i].portal || map.textures[i].fire))
       r.played[i] = 0;
     r.own_sky = r.own_sky || (r.played[i] != 0 && is_sky);
-    if (r.played[i] != 0 && is_sky && !r.players_sky) r.players_sky = players_sky(files, *m);
+    if (r.played[i] != 0 && is_sky && !r.players_sky)
+      r.players_sky = sky_box != nullptr || players_sky(files, *m);
     r.has_portal = r.has_portal || (r.played[i] != 0 && m != nullptr && br::looked_through(*m));
   }
   if (const br::Sun* sun = br::map_sun(map, r.set.book)) {

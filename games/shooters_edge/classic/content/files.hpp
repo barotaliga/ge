@@ -89,6 +89,8 @@ struct SearchPath {
   // Of a game with two programs (load_order.hpp's `two_programs`): opened with the multiplayer
   // one's packs, else the single player one's.
   bool multiplayer = false;
+  // How many of the first sources are the other program's own packs (`open_whole_game`).
+  size_t other_program = 0;
   // The content row's `tga_from_bottom`: the game's `.tga` pictures read as stored from the bottom
   // row up, whatever their headers say (open.hpp's `open_picture`).
   bool tga_from_bottom = false;
@@ -119,6 +121,11 @@ bool open_game_dir(
     const std::string& basedir, const std::string& game, SearchPath& out, std::string& error,
     const ge::classic::content::Profile& content = ge::classic::content::q1_profile(),
     bool multiplayer = false);
+
+// The single player program's packs with the multiplayer one's own under them all: what a tool
+// looks through to say what the game has. Never what a window plays from. Any other game: as above.
+bool open_whole_game(const std::string& basedir, const std::string& game, SearchPath& out,
+                     std::string& error, const ge::classic::content::Profile& content);
 
 // Adds an archive held in memory (a pack or a zip: a test's, a lab's or a stand-in), searched
 // before the ones added earlier.

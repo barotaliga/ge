@@ -656,6 +656,30 @@ TEST(a_test_cuts_a_blend_makes_a_window_and_added_light_alone_is_hidden) {
   CHECK(face_of(b, "textures/t/clip").kind == br::FaceKind::hidden);
 }
 
+TEST(a_named_sky_stands_over_every_sky_of_the_book) {
+  const br::ScriptFile more{"scripts/black.shader",
+                            "textures/t/black\n{\nsurfaceparm sky\n{\nmap black.tga\n}\n}\n"};
+  br::MaterialBook b = book();
+  b.fill_in(br::read_materials({&more, 1}));
+  CHECK(!b.find("textures/t/black")->sky);
+  const std::string wall = [&] {
+    for (const br::Material& m : b.materials())
+      if (!m.sky) return m.name;
+    return std::string();
+  }();
+  const size_t stages = b.find(wall)->stages.size();
+  b.stand_sky("env/mine");
+  int skies = 0;
+  for (const br::Material& m : b.materials()) {
+    if (!m.sky) continue;
+    ++skies;
+    CHECK(m.sky_outer == "env/mine" && m.sky_inner.empty() && m.cloud_height == 0);
+    CHECK(m.stages.empty() && m.sun_material.empty());
+  }
+  CHECK(b.find("textures/t/black")->sky);  // one marked as sky alone is a sky too
+  CHECK(skies >= 3 && b.find(wall)->stages.size() == stages);
+}
+
 TEST(a_sky_and_a_liquid_give_the_picture_their_colours_are_read_from) {
   const br::MaterialBook b = book();
   const br::MaterialFace boxed = face_of(b, "textures/t/sky");

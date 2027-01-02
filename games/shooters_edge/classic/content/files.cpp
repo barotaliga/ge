@@ -16,6 +16,7 @@
 #include <unordered_map>
 
 #include "assets/pcx.hpp"
+#include "console/cvar.hpp"
 #include "core/read_file.hpp"
 #include "save/file.hpp"
 #include "shooters_edge/classic/content/fs_words.hpp"
@@ -42,9 +43,12 @@ bool add_archive(SearchPath& path, const std::string& name, std::vector<uint8_t>
   return true;
 }
 
-bool open_game_dir(const std::string& basedir, const std::string& game, SearchPath& out,
+namespace {
+
+bool open_in_order(const std::string& basedir, const std::string& game, SearchPath& out,
                    std::string& error, const ge::classic::content::Profile& content,
-                   bool multiplayer) {
+                   bool multiplayer, bool whole) {
+  const LoadOrder& order = load_order_of(content, multiplayer);
   std::shared_ptr<MapGroups> groups = std::move(out.groups);
   std::shared_ptr<FileLinks> links = std::move(out.links);
   out = SearchPath{};
@@ -62,7 +66,6 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
     return false;
   }
   std::string why;
-  const LoadOrder& order = load_order_of(content, multiplayer);
   // A game's folder, then what we keep of it apart from the install (game_homes.hpp): downloads,
   // recordings and the rest answer over the install's own.
   const auto add_folder = [&](const std::string& name) {
@@ -81,6 +84,23 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
     if (!ge::core::read_file(at, bytes) || !add_archive(out, at.string(), std::move(bytes), error))
       return false;
   }
+  // The other program's own packs, under everything this one plays.
+  if (whole && two_programs(content))
+    for (const std::string& folder : {base, game}) {
+      for (const std::string& at : ge::vfs::game_archives(
+               root.string(), folder, load_order_of(content, !multiplayer).layout)) {
+        const std::string name = ge::console::lower(fs::path(at).filename().string());
+        if (std::ranges::none_of(order.layout.off_prefixes,
+                                 [&](const std::string& p) { return name.starts_with(p); }))
+          continue;
+        if (!ge::vfs::add_archive_file(&out.vfs, at, folder, &why)) {
+          error = why + ". Replace the damaged archive, or move it out of the folder.";
+          return false;
+        }
+      }
+      if (game == base) break;
+    }
+  out.other_program = out.vfs.sources.size();
   // The base game under a mod: its files are the mod's unless the mod has its own.
   if (game != base && fs::is_directory(root / base, ec) && !add_folder(base)) {
     error =
@@ -108,6 +128,19 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
     ge::vfs::shut_sources(&out.vfs, shut);
   out.folder = (root / game).string();
   return true;
+}
+
+}  // namespace
+
+bool open_game_dir(const std::string& basedir, const std::string& game, SearchPath& out,
+                   std::string& error, const ge::classic::content::Profile& content,
+                   bool multiplayer) {
+  return open_in_order(basedir, game, out, error, content, multiplayer, false);
+}
+
+bool open_whole_game(const std::string& basedir, const std::string& game, SearchPath& out,
+                     std::string& error, const ge::classic::content::Profile& content) {
+  return open_in_order(basedir, game, out, error, content, false, true);
 }
 
 fs::path client_folder(const fs::path& root, const ge::classic::content::Profile& content) {

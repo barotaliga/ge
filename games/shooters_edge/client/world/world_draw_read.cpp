@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <future>
 #include <numbers>
+#include <optional>
 #include <sstream>
 #include <vector>
 
@@ -179,9 +180,11 @@ void read_flat_sky(const SkyBoxFiles& found, std::span<const uint8_t> palette, b
 // turned by its `skyaxis` and `skyrotate`. A map in a sky group (`skygroup`,
 // shooters_edge/classic/content/map_groups.hpp) draws the box named after its group in place of any
 // other. True: the box drawn is the player's, by a name they gave or a picture of theirs in the
-// place of the game's.
+// place of the game's. `named`: a box the player names, its pictures handed on as well, for a map
+// whose materials draw its sky.
 bool read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
-                  const look::Picture& picture, std::string_view map) {
+                  const look::Picture& picture, std::string_view map,
+                  std::optional<std::array<ge::assets::Image, 6>>& named) {
   const bool typed = picture.sky_typed.for_map(map);
   std::string name = typed ? picture.sky_typed.name : picture.sky_name;
   // The map's own game may say its sky (ClientModule::map_sky), and how it turns.
@@ -244,6 +247,7 @@ bool read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
   read_flat_sky(found, palette, scene);
   ge::core::output::status("shooters_edge: the sky box " + name + " from " + found.paths[0] +
                            " and its five fellows");
+  if (players) named = std::move(pictures);
   return players || std::ranges::any_of(found.paths, [&](const std::string& at) {
            return ge::classic::content::stands_for_game_file(files, at);
          });
@@ -551,7 +555,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                      map_palette);
   }
   part(3, 0.55f);  // the sky box, the rebake, the sky's style, a 46 map's materials
-  r->players_sky = read_sky_box(files, map_palette, r->scene, picture, map.name);
+  std::optional<std::array<ge::assets::Image, 6>> named_sky;
+  r->players_sky = read_sky_box(files, map_palette, r->scene, picture, map.name, named_sky);
   if (load.map_torches) r->torches = map_torches(r->scene.map);
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
@@ -579,6 +584,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (ge::classic::map_look(r->scene.map).sky_by_box && r->scene.sky_box_face > 0)
     r->scene.sky_colours = ba::sky_box_colours(r->scene);
   read_map_sky(*r, map.name, map_game);
+  if (by_materials && named_sky)  // what mirrors the sky mirrors the one drawn
+    r->scene.sky_colours = ba::sky_box_colours(r->scene);
   {
     GE_ZONE("load.read.windows");
     r->windows = read_windows(r->scene.map, *source.pictures, map_palette, map_game);
@@ -594,11 +601,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->materials &&
       !read_materials_scene(*r->materials, files, r->scene.map, r->own, error, make_things,
                             models.figures, listed, picture.ce.models ? &caches : nullptr,
-                            r->own_items, r->own_weapons)) {
+                            r->own_items, r->own_weapons, named_sky ? &*named_sky : nullptr)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }
-  if (r->materials) r->players_sky = materials_read_players_sky(*r->materials);
+  if (by_materials) r->players_sky = materials_read_players_sky(*r->materials);
   bool known = true;
   // A painted sky holds its own land: one of ours stands round the map only where it is named.
   r->far_kind = ba::far_land_for(
