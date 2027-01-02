@@ -183,6 +183,68 @@ TEST(a_client_proves_the_packs_of_the_folder_the_server_plays) {
   }
 }
 
+// A game state in pieces that come seconds apart (a low rate): a word in between that does not know
+// the level yet makes some servers send it again, and all that follows then waits in their queue.
+TEST(a_client_says_nothing_while_a_game_state_comes_in_pieces) {
+  Pair pair;
+  std::string noise;  // what the wire's code makes no shorter
+  ge::core::Rng rng = ge::core::make_rng(7);
+  for (int i = 0; i < 3800; i++) noise += char(ge::core::int_in(rng, '0', 'z'));
+  for (size_t i = 0; i < 4; i++) pair.server.game.strings[30 + i] = noise.substr(i * 950, 950);
+  // The pieces as the server cuts them, held back with all that follows them.
+  std::deque<std::vector<uint8_t>> pieces;
+  const auto frame = [&] {
+    pair.now += 50;
+    gn::client_frame(pair.client, pair.now);
+    gn::client_idle(pair.client, pair.now);
+    for (; !pair.up.empty(); pair.up.pop_front())
+      gn::server_receive(pair.server, kClient, pair.up.front(), pair.now);
+    gn::server_frame(pair.server, pair.now);
+    for (; !pair.down.empty(); pair.down.pop_front())
+      if (!pieces.empty() ||
+          (pair.client.stage >= gn::ClientStage::connected && (pair.down.front()[3] & 0x80)))
+        pieces.push_back(pair.down.front());
+      else
+        gn::client_receive(pair.client, kServer, pair.down.front(), pair.now);
+  };
+  for (int i = 0; i < 12; i++) frame();
+  CHECK(pieces.size() >= 3 && pair.client.stage == gn::ClientStage::connected);
+  std::vector<std::vector<uint8_t>> first;  // the game state's own
+  for (const std::vector<uint8_t>& d : pieces)
+    if (d[0] == pieces.front()[0]) first.push_back(d);
+  const auto give = [&](size_t i) { gn::client_receive(pair.client, kServer, first[i], pair.now); };
+  // The first piece in: nothing is said for as long as the next may take, a second and a half.
+  give(0);
+  size_t said = pair.sent.size();
+  for (int i = 0; i < 30; i++) frame();
+  CHECK(pair.sent.size() == said);
+  give(1);
+  for (int i = 0; i < 30; i++) frame();
+  CHECK(pair.sent.size() == said);
+  // A piece lost for good: the server hears from the client again.
+  for (int i = 0; i < 30; i++) frame();
+  CHECK(pair.sent.size() > said);
+  for (size_t i = 2; i < first.size(); i++) give(i);
+  CHECK(pair.client.stage == gn::ClientStage::primed && pair.client.game_states == 1);
+  // The same of the level told again to a client that waits for it (its packs are in).
+  said = pair.sent.size();
+  frame();
+  CHECK(pair.sent.size() > said);
+  gn::Channel again = gn::channel_with(1 << 14);
+  again.outgoing_sequence = pair.client.channel.incoming_sequence + 50;
+  std::vector<uint8_t> piece(2000);
+  const std::vector<uint8_t> big(4000, 1);
+  piece.resize(gn::channel_transmit(again, big, piece.data()));
+  gn::client_receive(pair.client, kServer, piece, pair.now);
+  said = pair.sent.size();
+  for (int i = 0; i < 20; i++) frame();
+  CHECK(pair.sent.size() == said);
+  // While a file comes down its blocks are answered whatever else is in pieces.
+  gn::client_fetch(pair.client, "toy/pak1.pk3");
+  frame();
+  CHECK(pair.sent.size() > said);
+}
+
 TEST(a_server_command_is_told_once_and_a_config_string_change_kept) {
   Pair pair;
   pair.step(6);
