@@ -9,8 +9,9 @@
 #include <algorithm>
 #include <utility>
 
+#include "audio/sound_file.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/classic/content/soundtrack.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 
 namespace shooters_edge::client {
 
@@ -26,24 +27,15 @@ float share(float v) { return std::clamp(v, 0.0f, 1.0f); }
 
 // The file `name` decoded to a channel a side (one channel on both).
 bool read_track(const SearchPath& files, const std::string& name, au::Pcm& left, au::Pcm& right) {
-  content::MusicSource kind{};
-  if (!content::music_source_of(name, &kind)) return false;
   std::vector<uint8_t> store;
-  const std::span<const uint8_t> bytes = content::find_file(files, name, store);
-  content::Samples s;
+  const std::span<const uint8_t> bytes = content::find_sound(files, name, store);
+  std::vector<au::Pcm> sides;
   std::string error;
-  if (bytes.empty() || !content::decode_music(bytes, kind, &s, &error)) return false;
-  if (s.channels < 1 || s.rate <= 0 || s.bits < 4 || s.bits > 32) return false;
-  const size_t ch = size_t(s.channels), n = s.data.size() / ch;
-  if (n == 0) return false;
-  const float scale = 1.0f / float(int64_t{1} << (s.bits - 1));
-  left.samples.resize(n);
-  right.samples.resize(n);
-  for (size_t i = 0; i < n; ++i) {
-    left.samples[i] = float(s.data[i * ch]) * scale;
-    right.samples[i] = float(s.data[i * ch + (ch > 1 ? 1 : 0)]) * scale;
-  }
-  left.rate = right.rate = s.rate;
+  if (bytes.empty() || !au::read_sound_channels(bytes, name, &sides, &error) || sides.empty() ||
+      sides[0].samples.empty())
+    return false;
+  right = sides.size() > 1 ? std::move(sides[1]) : sides[0];
+  left = std::move(sides[0]);
   return true;
 }
 

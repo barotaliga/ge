@@ -16,6 +16,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -41,6 +42,8 @@ struct Q3HudArt : ge::gen3::PictureBook {
   // cg_widehud: on a screen that is not 4:3 the field keeps its shape, each op against its edge
   // (the header); false: stretched across the screen each way by its own factor.
   bool keep_shape = true;
+  // Where the crosshair stands, px of the screen (GameScreen::aim_at); none: in the middle.
+  std::optional<ge::ui::Vec2> aim_at;
   // classic-enhance's cache of the packs (scr_upscale): each picture and figure skin it holds is
   // read from it in the pack's place. Empty: the packs' own, as the original draws them.
   std::filesystem::path cache;

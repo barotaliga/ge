@@ -237,21 +237,22 @@ TEST(quakes_static_loops_of_one_file_merge_into_one_voice_held_per_ear) {
   CHECK(cl::q1_static_merge({}).gain == 0);
 }
 
-TEST(the_musics_file_by_name_ignores_case_and_extension_flac_only) {
+TEST(the_musics_file_by_name_ignores_case_and_extension) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_classic_q2_footsteps_music";
   ge::test::clear_dir(dir);
   std::filesystem::create_directories(dir / "music" / "Quake2");
   std::filesystem::create_directories(dir / "music" / ".hidden");
   for (const char* f : {"music/track02.flac", "music/Quake2/Track05.FLAC", "music/theme.ogg",
-                        "music/.hidden/secret.flac"})
+                        "music/.hidden/secret.flac", "music/cover.jpg"})
     std::ofstream(dir / f) << "x";
   const std::string root = dir.string();
   CHECK(ge::classic::content::music_file(root, "track02").ends_with("track02.flac"));
   CHECK(ge::classic::content::music_file(root, "TRACK02.ogg").ends_with("track02.flac"));
   CHECK(ge::classic::content::music_file(root, "quake2/track05").ends_with("Track05.FLAC"));
   CHECK(ge::classic::content::music_file(root, "quake2\\track05.wav").ends_with("Track05.FLAC"));
-  CHECK(ge::classic::content::music_file(root, "theme").empty());  // not FLAC: not played
+  CHECK(ge::classic::content::music_file(root, "theme").ends_with("theme.ogg"));
+  CHECK(ge::classic::content::music_file(root, "cover").empty());  // no sound: not played
   CHECK(ge::classic::content::music_file(root, ".hidden/secret").empty());
   CHECK(ge::classic::content::music_file(root, "../music/track02").empty());
   CHECK(ge::classic::content::music_file(root, "").empty());

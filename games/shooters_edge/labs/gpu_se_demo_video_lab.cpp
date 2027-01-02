@@ -35,6 +35,7 @@
 #include <iterator>
 
 #include "audio/pcm.hpp"
+#include "audio/sound_file.hpp"
 #include "bsp/write.hpp"
 #include "charset/charset.hpp"
 #include "console/console.hpp"
@@ -95,7 +96,7 @@ std::vector<float> speech_of(const std::string& dir, const std::string& name) {
                                    std::istreambuf_iterator<char>()};
   ge::audio::Pcm pcm;
   std::string error;
-  if (!ge::audio::read_wav(bytes, name, &pcm, &error) || pcm.rate <= 0) return {};
+  if (!ge::audio::read_sound_mono(bytes, name, &pcm, &error) || pcm.rate <= 0) return {};
   std::vector<float> out;
   const double step = static_cast<double>(pcm.rate) / gn::kVoiceRate;
   for (double at = 0; at + 1 < static_cast<double>(pcm.samples.size()); at += step) {

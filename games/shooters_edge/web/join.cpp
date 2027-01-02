@@ -29,6 +29,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/borrowed_textures.hpp"
 #include "shooters_edge/classic/content/map_version_name.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/client/demos/demo_fx.hpp"
 #include "shooters_edge/client/demos/demo_heard.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
@@ -208,7 +209,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   remote.game = [&args] { return net::net_module(args.game); };
   remote.read_file = [&files](const std::string&, const std::string& path) {
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = cl::find_file(files, path, store);
+    const std::span<const uint8_t> got = ge::classic::content::find_sound(files, path, store);
     return std::vector<uint8_t>(got.begin(), got.end());
   };
   net::JoinConfig cfg;

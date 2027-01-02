@@ -29,6 +29,7 @@
 #include <thread>
 #include <vector>
 
+#include "capture/phone.hpp"
 #include "cli/game/server_finder.hpp"
 #include "core/json_write.hpp"
 #include "replay/series.hpp"
@@ -39,6 +40,7 @@
 #include "shooters_edge/client/demos/demo_together.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/window/args.hpp"
 
 namespace shooters_edge::cli::demos {
 namespace {
@@ -397,6 +399,11 @@ int cmd_demos_video(gc::Ctx& ctx) {
              ", and this system has no H.264 and AAC encoder of its own, so an iPhone may not "
              "play it; with ffmpeg installed the same command makes one that does";
   }
+  int w = 0, h = 0;
+  if (cl::size_named(ctx.flag("size"), w, h) && ge::capture::upright(w, h))
+    if (const std::string longer = ge::capture::phone_limits(said.of_s > 0 ? said.of_s : said.at_s);
+        !longer.empty())
+      next = longer + " " + next;
   return answer(said.saved, anywhere, said.saved + "\n",
                 anywhere ? "saved, and it plays on phones too" : "saved", next);
 }
@@ -494,7 +501,9 @@ void add_demo_video(gc::Spec& s) {
         {"player", "<name|slot>",
          "whose eyes: anybody's in a recording of everybody (default: the action), else one who "
          "recorded the same match"},
-        {"size", "<size>", "480p, 720p, 1080p (the default), 1440p, 4k or <width>x<height>"},
+        {"size", "<size>",
+         "480p, 720p, 1080p (the default), 1440p, 4k, <width>x<height>, or upright: 1080x1920 for "
+         "Instagram, TikTok and YouTube Shorts"},
         {"fps", "<n>", "pictures a second (default 60)"},
         {"clean", "", "the picture alone: no status bar, no words, no chat"},
         {"classic", "", "the original game's look in place of the newer one"},

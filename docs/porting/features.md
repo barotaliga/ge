@@ -163,6 +163,7 @@ and another did not is on in its own game and off in the others
 | The hub's radar | `engine/replay/radar.hpp`, `client/demos/demo_radar.hpp` | its multiview read | its test | on |
 | Following the top player as a spectator | `games/q1/net/qw_follow.hpp` | its spectator commands | its test | a command |
 | A demo as a video, captions | `engine/capture/`, `client/demos/demo_video.hpp`, `demo_caption.hpp` | its recording | lab `se-demo-video` | a command |
+| A demo saved upright (1080x1920) for Instagram, TikTok and YouTube Shorts: `demo_video upright`, U while watching, `secli demos video --size=upright` (M241) | `client/demos/demo_upright.hpp`; the clear part `engine/capture/phone.hpp` | nothing: its HUD is drawn on a small screen stood in the clear part, so it must place itself by the size it is given | `secli demos video <demo> x.mp4 --from=0:20 --to=0:23 --size=upright`; `shooters_edge_demo_upright_test` | a command |
 | A demo's best moments listed, and one saved as a video a phone plays, from the CLI (`secli demos moments`, `secli demos video`, M221c) | `cli/demo_to_video.cpp`, `client/demos/demo_story.hpp` | nothing: its recording | `secli demos moments <demo>`, then `secli demos video <demo> x.mp4 --from=0:20 --to=0:23 --size=480p`; `shooters_edge_cli_demos_video_test` | a command |
 | The demo benchmark | `client/demos/timedemo.hpp` | its recording | lab `se-timedemo` | a command |
 | What a recording says about itself, in the file or beside it (M164, M165, M166, M184) | `engine/replay/metadata.hpp`, `client/demos/demo_metadata.hpp`, `demo_facts.hpp`, `demo_beside.hpp`, `demo_embed.hpp` | `ClientModule::metadata_readers`, `ClientModule::metadata_games`, `ClientModule::metadata_words`; its server names the game in its recordings by `ServerGame::recorded_game` and `plays_recording_of` (one of `metadata_games`) and gives its statistics by `ServerGame::demo_match`; its own format carrying it by an `<id>_metadata_embed` ([demos](demos.md) § Adding a game) | `replay metadata <demo>`, `replay index <folder>`; `shooters_edge_demo_metadata_test`, `shooters_edge_demo_embed_test` | on |
@@ -188,7 +189,7 @@ and another did not is on in its own game and off in the others
 
 | Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
-| Its sounds and soundtrack as FLAC, OGG or MP3 (M240) | `engine/audio/sound_file.hpp`, `engine/audio/music.hpp`, `vfs::find_any` | its sounds opened through the reader, by every name one may be kept under | `audio_sound_file_test`, `audio_music_test` | on |
+| Its sounds and soundtrack as FLAC, OGG or MP3 (M240) | `engine/audio/sound_file.hpp`, `engine/audio/music.hpp`, `vfs::find_any` | its sounds opened through `content::find_sound` and `read_sound_mono`, its music through `content::music_kept`, what its server hands out through `content::served_file` (`classic/content/sound_files.hpp`) | `classic_content_sound_files_test`, `audio_sound_file_test`, `audio_music_test` | on |
 | Its master servers, shared by every program (M155) | `net/shared_masters.hpp` | `ServerAsks::shipped` (a table in its `defs/`), `ServerAsks::install_masters`, `ServerAsks::master_port` | lab `server-browser`; `shooters_edge_shared_masters_test` | on |
 | Maps from the web's map sites, in the server's version (`cl_map_sources`, M181) | `net/map_sites.hpp`, `net/download_cvars.cpp` | its sites (`add_map_sources_cvar` in its layer); how its client knows the server's version (a checksum, a pack's id) and where in the join it looks (`q2_client_maps.cpp`, `gen3_remote_versions.hpp`). Now: QuakeWorld, Quake II, Quake III Arena; a gap in Return to Castle Wolfenstein: no sites named, its multiplayer map packs are then fetched as Quake III Arena's | a join on a server that hands out no map | on |
 | Its own data folder (`fs_data`, `fs_data_game`) | `client/content/data_folders.hpp` | nothing: `Profile::id` names it | `shooters_edge_data_folders_test` | the library |
@@ -245,7 +246,7 @@ These reach a game by themselves once the steps before them are done. Open each 
 
 ## Gaps (rows a game lacks today)
 
-- Every game: a FLAC, OGG or MP3 in place of a WAV, and a soundtrack played where it lies (M240b, next).
 - Quake: footsteps (it ships no step sounds; remix carries them).
 - Quake II: an item's return as an event in its recordings.
 - Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide).
+- Wolfenstein: a FLAC, OGG or MP3 in place of a WAV where its own files open one (M240c).

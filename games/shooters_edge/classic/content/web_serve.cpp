@@ -10,6 +10,7 @@
 #include <cctype>
 #include <utility>
 
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "vfs/map_pack.hpp"
 
 namespace ge::classic::content {
@@ -46,7 +47,7 @@ ge::net::FileLookup web_serve_lookup(const SearchPath& files, WebServe rules) {
     std::string file;
     if (!web_serve_allows(rules, path, file)) return false;
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = find_file(files, file, store);
+    const std::span<const uint8_t> got = served_file(files, file, store);
     out.assign(got.begin(), got.end());
     return !out.empty();
   };

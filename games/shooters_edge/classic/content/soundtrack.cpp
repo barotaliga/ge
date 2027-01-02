@@ -1,7 +1,7 @@
 // The soundtrack store (soundtrack.hpp).
 //
-// ge:summary A game's soundtrack kept as music/trackNN.flac with a manifest; sources decoded
-// ge:keywords soundtrack music track flac manifest ogg wav decode store_track
+// ge:summary A game's soundtrack kept as music/trackNN with a manifest; disc tracks as FLAC
+// ge:keywords soundtrack music track flac manifest ogg mp3 wav store_disc_track store_music_file
 // ge:skill classic audio
 // ge:test tests/classic_content_import_test.cpp
 #include "shooters_edge/classic/content/soundtrack.hpp"
@@ -11,19 +11,18 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <map>
+#include <functional>
+#include <memory>
 #include <sstream>
 
 #include "assets/sha256.hpp"
 #include "audio/flac.hpp"
+#include "audio/sound_file.hpp"
 #include "shooters_edge/classic/content/put_file.hpp"
 
 namespace ge::classic::content {
 
 namespace fs = std::filesystem;
-
-// The ogg reader (music_ogg.cpp, over stb_vorbis).
-bool decode_ogg(std::span<const uint8_t> bytes, Samples* out, std::string* error);
 
 namespace {
 
@@ -43,6 +42,9 @@ std::string lower(std::string_view s) {
   for (char& c : o) c = char(std::tolower(static_cast<unsigned char>(c)));
   return o;
 }
+
+// A track's samples were not hashed: what an OGG or an MP3 decodes to is its decoder's.
+constexpr std::string_view kNotHashed = "-";
 
 int rank(std::string_view from) {
   if (from == "disc") return 0;
@@ -72,50 +74,6 @@ bool write_manifest(const fs::path& dir, const std::vector<StoredTrack>& tracks)
   return !put_file(dir / "tracks.txt", text);
 }
 
-uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
-uint32_t le32(const uint8_t* p) { return uint32_t(le16(p)) | uint32_t(le16(p + 2)) << 16; }
-
-bool decode_wav(std::span<const uint8_t> b, Samples* out, std::string* error) {
-  if (b.size() < 12 || std::string_view(reinterpret_cast<const char*>(b.data()), 4) != "RIFF" ||
-      std::string_view(reinterpret_cast<const char*>(b.data() + 8), 4) != "WAVE") {
-    *error = "not a WAV file (no RIFF WAVE header)";
-    return false;
-  }
-  int fmt = 0;
-  for (size_t at = 12; at + 8 <= b.size();) {
-    const std::string_view id(reinterpret_cast<const char*>(&b[at]), 4);
-    const uint32_t n = le32(&b[at + 4]);
-    const size_t body = at + 8;
-    if (body + n > b.size() && id != "data") break;
-    if (id == "fmt " && n >= 16) {
-      fmt = le16(&b[body]);
-      out->channels = le16(&b[body + 2]);
-      out->rate = int(le32(&b[body + 4]));
-      out->bits = le16(&b[body + 14]);
-    } else if (id == "data") {
-      if ((fmt != 1 && fmt != 0xfffe) || (out->bits != 16 && out->bits != 24) ||
-          out->channels < 1) {
-        *error = "the WAV file is not 16 or 24-bit integer samples; convert it to FLAC first";
-        return false;
-      }
-      const int w = out->bits / 8;
-      const size_t count = std::min<size_t>(n, b.size() - body) / size_t(w);
-      out->data.resize(count - count % size_t(out->channels));
-      for (size_t i = 0; i < out->data.size(); i++) {
-        const uint8_t* p = &b[body + i * size_t(w)];
-        out->data[i] =
-            w == 2
-                ? int16_t(le16(p))
-                : int32_t(uint32_t(p[0]) << 8 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 24) >> 8;
-      }
-      return true;
-    }
-    at = body + n + (n & 1);
-  }
-  *error = "the WAV file has no sample data";
-  return false;
-}
-
 }  // namespace
 
 const Soundtrack* soundtrack_of(std::string_view game) {
@@ -124,17 +82,45 @@ const Soundtrack* soundtrack_of(std::string_view game) {
   return nullptr;
 }
 
-std::string track_file(int track) {
+std::string track_file(int track, std::string_view ending) {
   char b[24];
-  std::snprintf(b, sizeof b, "track%02d.flac", track);
-  return b;
+  std::snprintf(b, sizeof b, "track%02d", track);
+  return b + std::string(ending);
+}
+
+int track_of_file(std::string_view file) {
+  const size_t dot = std::min(file.rfind('.'), file.size());
+  if (std::ranges::find(kMusicEndings, file.substr(dot)) == kMusicEndings.end()) return 0;
+  int n = 0;
+  if (std::sscanf(std::string(file.substr(0, dot)).c_str(), "track%2d", &n) != 1 || n < 1) return 0;
+  return file == track_file(n, file.substr(dot)) ? n : 0;
 }
 
 std::string track_path(const std::string& game_dir, int track) {
   if (track < 1 || track > 99 || game_dir.empty()) return {};
-  const std::filesystem::path p = std::filesystem::path(game_dir) / "music" / track_file(track);
+  const fs::path dir = fs::path(game_dir) / "music";
   std::error_code ec;
-  return std::filesystem::is_regular_file(p, ec) ? p.string() : std::string{};
+  for (const std::string_view ending : kMusicEndings)
+    if (const fs::path p = dir / track_file(track, ending); fs::is_regular_file(p, ec))
+      return p.string();
+  // A rip's own letters: Track02.ogg.
+  std::string best;
+  size_t rank = kMusicEndings.size();
+  for (auto it = fs::directory_iterator(dir, ec); !ec && it != fs::directory_iterator();
+       it.increment(ec)) {
+    const std::string name = lower(it->path().filename().string());
+    for (size_t i = 0; i < rank; i++)
+      if (name == track_file(track, kMusicEndings[i])) best = it->path().string(), rank = i;
+  }
+  return best;
+}
+
+std::string_view music_ending(std::span<const uint8_t> bytes) {
+  using enum audio::SoundFormat;
+  constexpr std::array kHeld = {flac, wav, ogg, mp3};  // kMusicEndings' order
+  static_assert(kHeld.size() == kMusicEndings.size());
+  const auto at = std::ranges::find(kHeld, audio::sound_format(bytes));
+  return at == kHeld.end() ? "" : kMusicEndings[static_cast<size_t>(at - kHeld.begin())];
 }
 
 namespace {
@@ -148,7 +134,7 @@ std::string music_key(std::string_view name) {
     k += d;
   }
   k = lower(k);
-  for (const std::string_view ext : {".flac", ".opus", ".ogg", ".mp3", ".wav"})
+  for (const std::string_view ext : kMusicEndings)
     if (k.size() > ext.size() && k.ends_with(ext)) {
       k.resize(k.size() - ext.size());
       break;
@@ -172,9 +158,11 @@ std::string music_file(const std::string& game_dir, std::string_view name) {
       if (it->is_directory(ec)) it.disable_recursion_pending();
       continue;
     }
-    if (!it->is_regular_file(ec) || lower(p.extension().string()) != ".flac") continue;
+    const std::string ext = lower(p.extension().string());
+    if (!it->is_regular_file(ec) || std::ranges::find(kMusicEndings, ext) == kMusicEndings.end())
+      continue;
     std::string rel = p.lexically_relative(root).generic_string();
-    rel.resize(rel.size() - 5);  // ".flac"
+    rel.resize(rel.size() - ext.size());
     if (lower(rel) == key)
       found.emplace_back(lower(p.lexically_relative(root).generic_string()), p);
   }
@@ -233,6 +221,8 @@ const char* source_name(MusicSource s) {
       return "wav";
     case MusicSource::ogg:
       return "ogg";
+    case MusicSource::mp3:
+      return "mp3";
   }
   return "?";
 }
@@ -245,21 +235,10 @@ bool music_source_of(std::string_view path, MusicSource* out) {
     *out = MusicSource::wav;
   else if (ext == ".ogg")
     *out = MusicSource::ogg;
+  else if (ext == ".mp3")
+    *out = MusicSource::mp3;
   else
     return false;
-  return true;
-}
-
-bool decode_music(std::span<const uint8_t> bytes, MusicSource kind, Samples* out,
-                  std::string* error) {
-  *out = Samples();
-  if (kind == MusicSource::wav) return decode_wav(bytes, out, error);
-  if (kind == MusicSource::ogg) return decode_ogg(bytes, out, error);
-  audio::FlacInfo info;
-  if (!audio::flac_decode(bytes, &out->data, &info, error)) return false;
-  out->channels = info.channels;
-  out->rate = info.rate;
-  out->bits = info.bits;
   return true;
 }
 
@@ -297,7 +276,8 @@ std::vector<StoredTrack> read_manifest(const std::string& game_dir) {
     std::istringstream ws(line);
     StoredTrack t;
     ws >> t.file;
-    if (std::sscanf(t.file.c_str(), "track%d.flac", &t.track) != 1) continue;
+    t.track = track_of_file(t.file);
+    if (t.track == 0) continue;
     for (std::string kv; ws >> kv;) {
       const size_t eq = kv.find('=');
       if (eq == std::string::npos) continue;
@@ -324,57 +304,49 @@ std::vector<StoredTrack> read_manifest(const std::string& game_dir) {
   return out;
 }
 
-bool store_track(const std::string& game_dir, std::string_view game, int track,
-                 const Samples& samples, MusicSource from, const std::string& source_sha256,
-                 StoredTrack* out, std::string* error) {
-  StoredTrack t;
-  t.track = track;
-  t.file = track_file(track);
-  t.channels = samples.channels;
-  t.rate = samples.rate;
-  t.bits = samples.bits;
-  t.frames = samples.data.size() / size_t(std::max(1, samples.channels));
-  t.pcm_sha256 = assets::sha256_hex(pcm_bytes(samples));
-  t.from = source_name(from);
-  t.source_sha256 = source_sha256.empty() ? t.pcm_sha256 : source_sha256;
+namespace {
+
+// `t` (its samples, source and ending filled in) kept in `game_dir`'s music folder as `bytes`.
+bool keep_track(const std::string& game_dir, std::string_view game, StoredTrack t,
+                const std::function<std::vector<uint8_t>()>& bytes, StoredTrack* out,
+                std::string* error) {
   for (const KnownTrack& k : kKnown)
-    if (k.game == game && k.track == track && k.pcm_sha256 == t.pcm_sha256) t.known = k.what;
-  if (const Soundtrack* s = soundtrack_of(game); s != nullptr && track >= s->first &&
-                                                 size_t(track - s->first) < s->seconds.size() &&
+    if (k.game == game && k.track == t.track && k.pcm_sha256 == t.pcm_sha256) t.known = k.what;
+  if (const Soundtrack* s = soundtrack_of(game); s != nullptr && t.track >= s->first &&
+                                                 size_t(t.track - s->first) < s->seconds.size() &&
                                                  t.rate > 0) {
-    const double secs = double(t.frames) / t.rate, want = s->seconds[size_t(track - s->first)];
+    const double secs = double(t.frames) / t.rate, want = s->seconds[size_t(t.track - s->first)];
     t.length_check = secs > want - 2.5 && secs < want + 2.5 ? 1 : -1;
   }
   const fs::path dir = fs::path(game_dir) / "music";
   std::vector<StoredTrack> all = read_manifest(game_dir);
-  auto have =
-      std::find_if(all.begin(), all.end(), [&](const StoredTrack& o) { return o.track == track; });
+  auto have = std::find_if(all.begin(), all.end(),
+                           [&](const StoredTrack& o) { return o.track == t.track; });
   std::error_code ec;
-  const bool on_disk = fs::exists(dir / t.file, ec);
-  if (have != all.end() && on_disk &&
-      (have->pcm_sha256 == t.pcm_sha256 || rank(have->from) < rank(t.from))) {
+  const auto same = [&](const StoredTrack& o) {
+    return o.source_sha256 == t.source_sha256 ||
+           (o.pcm_sha256 == t.pcm_sha256 && t.pcm_sha256 != kNotHashed);
+  };
+  if (have != all.end() && fs::exists(dir / have->file, ec) &&
+      (same(*have) || rank(have->from) < rank(t.from))) {
     *out = *have;
     out->kept = false;
     out->length_check = t.length_check;
     return true;
   }
   fs::create_directories(dir, ec);
-  const std::vector<uint8_t> flac =
-      audio::flac_encode(samples.data, samples.channels, samples.rate, samples.bits,
-                         {{"TRACKNUMBER", std::to_string(track)},
-                          {"GAME", std::string(game)},
-                          {"SOURCE", t.from},
-                          {"SOURCE_SHA256", t.source_sha256}});
-  if (put_file(dir / t.file, flac)) {
+  if (put_file(dir / t.file, bytes())) {
     *error = "could not write " + (dir / t.file).string() +
              "; check that the game's data folder can be written and the disk has room";
     return false;
   }
   t.kept = true;
-  if (have != all.end())
+  if (have != all.end()) {
+    if (have->file != t.file) fs::remove(dir / have->file, ec);  // the lesser copy made before
     *have = t;
-  else
+  } else {
     all.push_back(t);
+  }
   std::sort(all.begin(), all.end(),
             [](const StoredTrack& a, const StoredTrack& b) { return a.track < b.track; });
   if (!write_manifest(dir, all)) {
@@ -384,6 +356,61 @@ bool store_track(const std::string& game_dir, std::string_view game, int track,
   }
   *out = t;
   return true;
+}
+
+}  // namespace
+
+bool store_disc_track(const std::string& game_dir, std::string_view game, int track,
+                      const Samples& samples, StoredTrack* out, std::string* error) {
+  StoredTrack t;
+  t.track = track;
+  t.file = track_file(track);
+  t.channels = samples.channels;
+  t.rate = samples.rate;
+  t.bits = samples.bits;
+  t.frames = samples.data.size() / size_t(std::max(1, samples.channels));
+  t.pcm_sha256 = t.source_sha256 = assets::sha256_hex(pcm_bytes(samples));
+  t.from = source_name(MusicSource::disc);
+  return keep_track(
+      game_dir, game, t,
+      [&] {
+        return audio::flac_encode(samples.data, samples.channels, samples.rate, samples.bits,
+                                  {{"TRACKNUMBER", std::to_string(track)},
+                                   {"GAME", std::string(game)},
+                                   {"SOURCE", t.from},
+                                   {"SOURCE_SHA256", t.source_sha256}});
+      },
+      out, error);
+}
+
+bool store_music_file(const std::string& game_dir, std::string_view game, int track,
+                      std::span<const uint8_t> bytes, StoredTrack* out, std::string* error) {
+  const std::unique_ptr<audio::SoundStream> sound = audio::open_sound(bytes, "the file", error);
+  if (sound == nullptr) return false;
+  const audio::SoundInfo& info = sound->info();
+  StoredTrack t;
+  t.track = track;
+  t.channels = info.channels;
+  t.rate = info.rate;
+  t.frames = static_cast<uint64_t>(std::max<int64_t>(0, info.frames));
+  t.from = std::string(music_ending(bytes)).substr(1);
+  t.source_sha256 = assets::sha256_hex(bytes);
+  t.pcm_sha256 = std::string(kNotHashed);
+  // A WAV is kept as a FLAC of the same samples, half its size; the others as they are.
+  std::vector<uint8_t> flac;
+  if (info.format == audio::SoundFormat::wav) flac = audio::wav_as_flac(bytes);
+  const std::span<const uint8_t> kept = flac.empty() ? bytes : std::span<const uint8_t>(flac);
+  t.file = track_file(track, music_ending(kept));
+  if (audio::sound_format(kept) == audio::SoundFormat::flac) {
+    Samples s;
+    audio::FlacInfo f;
+    if (!audio::flac_decode(kept, &s.data, &f, error)) return false;
+    s.bits = t.bits = f.bits;
+    t.pcm_sha256 = assets::sha256_hex(pcm_bytes(s));
+  }
+  return keep_track(
+      game_dir, game, t, [&] { return std::vector<uint8_t>(kept.begin(), kept.end()); }, out,
+      error);
 }
 
 }  // namespace ge::classic::content

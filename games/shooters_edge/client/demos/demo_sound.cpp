@@ -15,7 +15,9 @@
 #include <utility>
 #include <vector>
 
+#include "audio/sound_file.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/own_sounds.hpp"
@@ -123,14 +125,18 @@ const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired, size
   // Heard as the other game's (`theirs_`): its own copy of a name both games ship, which the
   // played game's hides; a weapon's sound stays the one its weapon's game names.
   if (theirs > 0 && (paired || thing || !profiles::weapon_sound(name))) {
-    const std::string path = "sound/" + name;
-    const ge::vfs::FileRef* won = ge::vfs::find(files_.vfs, path);
-    if (won != nullptr && won->source >= theirs)
-      if (const auto ref = ge::vfs::find_below(files_.vfs, path, theirs)) {
-        std::vector<uint8_t> wav;
-        read = ge::vfs::read(files_.vfs, *ref, &wav, &error) &&
-               au::read_wav(wav, name, pcm.get(), &error);
-      }
+    const std::vector<std::string> names = au::sound_names("sound/" + name);
+    const ge::vfs::FileRef* won = nullptr;
+    if (ge::vfs::find_any(files_.vfs, names, &won) >= 0 && won->source >= theirs) {
+      std::optional<ge::vfs::FileRef> best;
+      for (const std::string& n : names)
+        if (const auto ref = ge::vfs::find_below(files_.vfs, n, theirs);
+            ref && (!best || ref->source > best->source))
+          best = ref;
+      std::vector<uint8_t> bytes;
+      read = best && ge::vfs::read(files_.vfs, *best, &bytes, &error) &&
+             au::read_sound_mono(bytes, name, pcm.get(), &error);
+    }
   }
   if (enhanced && !read) {
     if (!cache_known_) {
@@ -142,7 +148,10 @@ const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired, size
     // A player's own sound in the packs' place is heard as it is: the cache holds the packs'.
     const std::string dir(game_.game == nullptr ? ""
                                                 : profiles::content_of(*game_.game).sounds.dir);
-    read = !ge::classic::content::stands_for_game_file(files_, dir + file) &&
+    std::vector<uint8_t> store;
+    std::string plays;
+    ge::classic::content::find_sound(files_, dir + file, store, &plays);
+    read = !ge::classic::content::stands_for_game_file(files_, plays) &&
            ge::classic::cached_sound(cache_, file, &wav) &&
            au::read_wav(wav, file, pcm.get(), &error);
   }
@@ -197,9 +206,9 @@ const au::Pcm* DemoSounds::own(const DemoState& s, const std::string& name, int 
     auto pcm = std::make_unique<au::Pcm>();
     std::vector<uint8_t> store;
     const std::string path = key.substr(1);
-    const std::span<const uint8_t> bytes = find_file(files_, path, store);
+    const std::span<const uint8_t> bytes = ge::classic::content::find_sound(files_, path, store);
     std::string error;
-    if (bytes.empty() || !au::read_wav(bytes, path, pcm.get(), &error)) pcm.reset();
+    if (bytes.empty() || !au::read_sound_mono(bytes, path, pcm.get(), &error)) pcm.reset();
     it = loaded_.emplace(key, std::move(pcm)).first;
   }
   if (it->second) return it->second.get();
