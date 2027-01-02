@@ -24,12 +24,7 @@ constexpr uint32_t kListedVersion = 1;
 
 void say(WatchTv& w, std::string line) { w.log.push_back(std::move(line)); }
 
-// Told to every viewer with no picture yet, and to each who comes later.
-void tell(WatchTv& w, std::string notice) {
-  if (notice == w.notice) return;
-  w.notice = std::move(notice);
-  w.notice_to = -1;
-}
+void tell(WatchTv& w, std::string notice) { tv_notice_say(w.notice, std::move(notice)); }
 
 // "ultrav" from "maps/ultrav.bsp".
 std::string map_name(const QwClientEnd& c) {
@@ -80,7 +75,7 @@ void begin(WatchTv& w, int64_t now_us) {
   w.host.tv = ge::tv::Node{};
   w.host.tv.config = c;
   w.broadcasts++;
-  tell(w, "Joining the server");
+  tell(w, kTvJoining);
   join(w, now_us);
   say(w,
       "watching " + gn::to_string(w.server) + " (broadcast " + std::to_string(w.broadcasts) + ")");
@@ -116,7 +111,8 @@ void turned_away(WatchTv& w, ClientStage was, int64_t now_us) {
     w.failed++;
   }
   const std::string why = why_words(c, was);
-  tell(w, why + ". Trying again");
+  tell(w,
+       !c.map_refused && !c.refused.empty() ? tv_turned_away(c.refused) : why + ". Trying again");
   say(w, "not let into " + gn::to_string(w.server) + ": " + why + "; again in " +
              std::to_string(static_cast<int>(wait_s)) + " s");
   w.retry_at_us = now_us + static_cast<int64_t>(wait_s * 1e6);
@@ -131,15 +127,6 @@ void got_in(WatchTv& w) {
   w.failed = 0;
   tell(w, "In the match");
   say(w, "in the match on " + gn::to_string(w.server));
-}
-
-// The notice sent down as the node's own line, again whenever the number of viewers changed.
-void send_notice(WatchTv& w) {
-  ge::tv::Node& n = w.host.tv;
-  const int64_t viewers = ge::tv::tv_viewer_count(n);
-  if (n.blocks_in > 0 || viewers == w.notice_to) return;
-  if (viewers > 0) n.down.push_back({std::string(), w.notice});
-  w.notice_to = viewers;
 }
 
 }  // namespace
@@ -199,6 +186,7 @@ void watch_tv_update(WatchTv& w, int64_t now_us) {
         say(w, "the broadcast stopped: " + w.host.tv.error);
         watcher_stop(*w.watcher);
       }
+      if (c.models.size() > 1) tv_node_map(w.host.tv, map_name(c));
     }
     if (w.watcher->ended && w.watcher->in_match) {
       const std::string why = c.refused.empty() ? std::string(client_stage_name(was)) : c.refused;
@@ -210,7 +198,7 @@ void watch_tv_update(WatchTv& w, int64_t now_us) {
       w.retry_at_us = now_us + static_cast<int64_t>(wait_s * 1e6);
     }
   }
-  send_notice(w);
+  tv_notice_send(w.notice, w.host.tv);
   ge::tv::tv_host_update(w.host, now_us);
 }
 

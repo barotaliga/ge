@@ -59,7 +59,8 @@ struct Q2TvRelay {
   size_t taken = 0;             // of the watcher's recording, the bytes broadcast
   size_t served = 0;            // of `blocks`, the bytes handed to the face
   Q2TvFace face;
-  double retry_at = 0;
+  double retry_at = 0, dialled_at = 0;
+  int statuses_told = 0;  // of the watcher's, the status answers broadcast
   int64_t dials = 0;
   int target = 0;           // the camera's player (its entity number; 0: none yet)
   double target_since = 0;  // the watcher's second it was taken

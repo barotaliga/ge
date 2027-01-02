@@ -22,7 +22,9 @@
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_board.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/tv/tv_live.hpp"
 #include "shooters_edge/games/q2/client/q2_demo.hpp"
 #include "shooters_edge/games/q2/net/q2_client.hpp"
 #include "shooters_edge/games/q2/net/q2_net.hpp"
@@ -300,7 +302,9 @@ TEST(the_match_is_shown_on_pages_and_a_late_viewer_reads_it) {
   said = ge::tv::tv_host_status(pages->host);
   CHECK(said.phase == gn::StatusPhase::playing && said.map == "hall");
   ge::tv::tv_client_init(viewer, viewer_port, gn::sim_address(4, 27900), "page", false, 5, r->now);
+  sv::q2_of(r->rules)->players[0].frags = 7;  // no scoreboard is up: the status answer says it
   go(500);
+  cl::DemoBoard board;
   const auto recording = [&] {
     cl::DemoUnpacker u;
     std::vector<uint8_t> out;
@@ -311,12 +315,52 @@ TEST(the_match_is_shown_on_pages_and_a_late_viewer_reads_it) {
     int frames = 0;
     while (cl::next_frame(demo, error) == cl::DemoRead::frame) frames++;
     CHECK_MSG(demo.state.map == "hall", demo.state.map);
+    board = cl::board_now(demo.state);
     CHECK_MSG(error.empty(), error);
     return frames;
   };
   const int before = recording();
   CHECK_MSG(before > 90, std::to_string(before) + " frames");  // ten a second, from the start
+  // The page's scores: the player's own, as the server tells them, and our TV among those watching.
+  bool ran = false, seat = false;
+  for (const auto& row : board.board.rows) {
+    if (row.name == "runner") {
+      ran = true;
+      CHECK_MSG(row.score == 7 && !row.spectator, std::to_string(row.score));
+      CHECK_MSG(row.ping_ms > 0, std::to_string(row.ping_ms));
+    }
+    if (row.name == cn::kTvSeatNameShort) seat = row.spectator;
+  }
+  CHECK(ran && seat);
   CHECK(cn::tv_pages_status(*pages).rfind("1 ", 0) == 0);
+  cn::tv_pages_close(*pages, r->now);
+}
+
+// A page whose server never answers says so.
+TEST(a_page_is_told_when_the_server_does_not_answer) {
+  auto r = rig();
+  gn::Transport watcher_port;
+  gn::open_sim_transport(watcher_port, r->net, gn::sim_address(3, 27901));
+  auto pages = std::make_unique<cn::TvPages>();
+  gn::open_sim_transport(pages->port, r->net, gn::sim_address(4, 27900));
+  cn::tv_pages_start(*pages, {});
+  auto relay = std::make_unique<cn::Q2TvRelay>();
+  cn::q2_tv_relay_open_pages(*relay, watcher_port, *pages, gn::sim_address(77, cn::kPortQ2), {},
+                             r->now);
+  CHECK(pages->notice.text == cn::kTvJoining);
+  gn::Transport window;
+  gn::open_sim_transport(window, r->net, gn::sim_address(5, 27900));
+  ge::tv::TvClient client;
+  ge::tv::tv_client_init(client, window, pages->port.local, "page", false, 5, r->now);
+  std::string line;
+  for (int i = 0; i < 700; i++) {
+    r->now += 13000;
+    gn::sim_advance(r->net, r->now);
+    cn::q2_tv_relay_update(*relay, r->now);
+    ge::tv::tv_client_update(client, r->now);
+    line = cl::tv_waiting_line({}, client.watch, r->now / 1000);
+  }
+  CHECK_MSG(line == cn::kTvNoAnswer, line);
   cn::tv_pages_close(*pages, r->now);
 }
 

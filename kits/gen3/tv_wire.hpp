@@ -40,17 +40,21 @@ struct TvWire {
   std::string server;  // the header's `server`: the node's name
   ge::replay::StreamWriter writer;
   std::vector<uint8_t> file;  // written and not handed on yet (`tv_wire_fresh` takes it)
-  bool begun = false;         // the header is out
+  bool headed = false;        // the header is out
+  bool begun = false;         // and the first keyframe
   bool block_open = false, block_keyframe = false;
-  int64_t origin_ms = 0;  // the node's clock at the header: the stream's time 0
+  int64_t origin_ms = 0;  // the node's clock at the first keyframe: the stream's time 0
   int64_t block_ms = 0;   // the open block's start, the node's clock
   int64_t keyed_ms = 0;   // the newest keyframe's, the node's clock
   int64_t blocks = 0, keyframes = 0, frames = 0;
 };
 
+// The header alone, ahead of the match: a node says nothing to a viewer before it has one, so a
+// relay still waiting for its server writes it first, with no map. Written once.
+void tv_wire_header(TvWire& w, std::string_view game, std::string_view map);
 // The match whole (a keyframe with no lines: they were told in the frames that brought them), a
-// block of its own begun; the first one writes the header, the game named by `game` and its
-// level by `map`.
+// block of its own begun; the first one writes the header unless it is out, the game named by
+// `game` and its level by `map`.
 void tv_wire_keyframe(TvWire& w, std::string_view game, std::string_view map,
                       std::span<const uint8_t> keyframe, int64_t now_ms);
 // A keyframe is due (the match before the next frame is to be written whole first).
