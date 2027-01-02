@@ -18,9 +18,9 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| room.form | one neutral form of rooms and walls | rooms with a floor and a ceiling height, walls with one or two sides, pictures with their places, light by room; checked, with what is wrong told; no game's words or numbers in it | sectors | M61al | missing | rank 1; `kits/gen1` fills it in |
-| room.form.later | room left in the form | sloped floors and ceilings, rooms joined over and under each other, and tile maps turned into rooms | sectors | M61al | missing | rank 1; the shape only, refused by the converter until a game needs it |
-| room.form.change | what moves while it is played | a height, a picture or a light changed in the form, and told to whoever draws, collides or listens | sectors | M61al | missing | rank 1 |
+| room.form | one neutral form of rooms and walls | rooms with a floor and a ceiling height, walls with one or two sides, pictures with their places, light by room; checked, with what is wrong told; no game's words or numbers in it | sectors | M61al | done | rank 1; `sectors/form.hpp`, `sectors/check.hpp`; `kits/gen1` fills it in |
+| room.form.later | room left in the form | sloped floors and ceilings, rooms joined over and under each other, and tile maps turned into rooms | sectors | M61al | done | rank 1; the shape (`Surface::slope`, `Room::below` and `above`), refused through `is_plain`; tiles become rooms through the same lines |
+| room.form.change | what moves while it is played | a height, a picture or a light changed in the form, and told to whoever draws, collides or listens | sectors | M61al | done | rank 1; `sectors/change.hpp` |
 
 ## The sector machine (`sector.*`)
 

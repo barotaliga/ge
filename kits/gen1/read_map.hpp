@@ -47,7 +47,9 @@ struct MapLumps {
   Bytes operator[](MapLump l) const { return bytes[size_t(l)]; }
 };
 
-// `where` names the map in a refusal (`E1M1 in <archive>`).
-bool read_map(const MapLumps& lumps, std::string_view where, Map* out, std::string* error);
+// `where` names the map in a refusal (`E1M1 in <archive>`); `sky` is the floor picture that the
+// game takes for the open sky. The form that is filled is never a broken one (sectors/check.hpp).
+bool read_map(const MapLumps& lumps, std::string_view where, std::string_view sky, Map* out,
+              std::string* error);
 
 }  // namespace ge::gen1
