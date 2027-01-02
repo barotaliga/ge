@@ -174,6 +174,21 @@ port opened in the router or the firewall, and `secli service add` keeps it runn
 [the hosting topic](cli/skills/hosting/hosting.md) goes through it all, and
 [docs/servers.md](../../docs/servers.md) describes the server itself.
 
+**Ready for a competition.** `secli host templates` lists what there is for each game and mode, and
+`secli host new ktx-4on4 --name="Ann's league" --map=dm3` writes the config and prints the line that starts the server.
+
+**Started only when somebody plays.** One small program can hold a port for each game, answer the server lists, and start
+a server when the first player joins; it ends the server a minute after the last one has left. You set the most servers, processor and
+memory it may use. Quake, QuakeWorld, Quake II and Quake III work this way:
+
+```sh
+secli scale init          # writes scaling.cfg, with every setting explained, and says where it is
+secli scale check         # what would run, on which ports, and what is wrong
+sesv --scale              # run it; secli scale shows what runs now
+```
+
+[Servers on demand](cli/skills/hosting/hosting-on-demand.md) has the rest.
+
 An idle server is cheap: servers for all the games waiting on one machine take about 2% of one
 processor core and 175 MB of memory together.
 
@@ -198,6 +213,9 @@ Around it, each a program of its own and each optional:
 | `setv` | `make install:tv` | TV: many watch one match, with a delay, without taking its places |
 | `sefwd` | `make install:forward` | A way in for players with a bad route, and for browsers |
 | `seproxy` | `make install:proxy` | A steadier connection over a bad line |
+
+`sesv --scale` (above) starts a hub by itself, so the page lists each game with its Join link while no server runs, and it
+can run a TV of the hub's recordings beside it (`scale_demo_tv_port`).
 
 [Setting up a hub](cli/skills/hosting/hosting-hub.md) has the files, the ports, what a hub
 sends to visitors and how to put it on the internet; [docs/hub.md](../../docs/hub.md) has the design.

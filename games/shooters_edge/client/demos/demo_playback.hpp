@@ -13,6 +13,7 @@
 // pauses.
 // - V: `demo_video`, the moment watched saved as a video with its sound (the replay on, the
 //   highlight it is in, or the seconds round it); `all`, `<from> <to>`, `stop` (video_save.hpp).
+// - U: `demo_video upright`, the same moment as an upright video for a phone (demo_upright.hpp).
 // - `demo_highlights`: the highlights listed, everyone's, the tracked player's marked.
 // - `demo_lerp 0|1|2`: each frame as read, straight between frames, or with the speed carried
 //   across them (2, the default; demo_lerp.hpp).
@@ -95,6 +96,7 @@ inline constexpr double kBarShowS = 3;  // the bar stays this long after the poi
 struct VideoWish {
   enum class Of : uint8_t { none, moment, all, piece } of = Of::none;
   double from_s = 0, to_s = 0;
+  bool upright = false;  // 9:16, for a phone
 };
 
 // The shooter's transport (shooter/demo_transport.hpp: speed, pause, track, skips, the asks) with

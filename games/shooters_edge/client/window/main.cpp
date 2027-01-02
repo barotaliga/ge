@@ -837,7 +837,7 @@ int run_main(int argc, char** argv) {
   cl::TakeIn copy_in;
   cl::InstallAsk install_ask = cl::ask_install(*window, args, measured);
   cl::add_take_in_commands(console, &folder_ask, &args.basedir, &music, &args.game,
-                           &game_cvars.session.remap_tracks);
+                           &game_cvars.session.remap_tracks, &early.files);
   if (const std::string note = cl::folders_note(data.folders, args.profile); !note.empty())
     console.print(note);
   if (!data.note.empty()) console.print(data.note);  // a folder nothing can be written in

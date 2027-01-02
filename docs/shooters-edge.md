@@ -678,6 +678,7 @@ a marker names it.
 | Page Down, N / Page Up, P | `demo_next`, `demo_prev` | the next or last highlight (a few seconds before it) |
 | Home, End | | the start, the end |
 | V | `demo_video` | the moment saved as a video (§ A demo as a video) |
+| U | `demo_video upright` | the same upright, for Instagram, TikTok and YouTube Shorts |
 | | `demo_match [<number>\|next\|prev]` | the demo's matches listed; with a word, to the start of one |
 | | `demo_highlights [all]` | the tracked player's highlights (or everyone's) in the console |
 | S | `demo_replay_skip` | skip the action replay on |
@@ -803,7 +804,8 @@ sound, and the foot of the page says how far it is; V again stops it, E shows th
 while a demo is watched saves that moment: the replay on, else the highlight the playhead is in,
 else the ten seconds before it and the five after. The console's `demo_video` does the same,
 `demo_video all` the whole demo, `demo_video 1:20 1:45` a piece of it, `demo_video stop` stops
-them. The files go in the game folder's `videos/`, named for the demo and the moment
+them, and `demo_video upright` before any of those (U while watching) makes it tall for a phone
+(§ Upright, below). The files go in the game folder's `videos/`, named for the demo and the moment
 (`duel-1m20s.webm`), WebM where the encoder is AV1 and MP4 where the platform has its own.
 
 - **It is made beside the game**, by the same program started again with `-demovideo` (below) and
@@ -851,6 +853,18 @@ once its line ends. A centre print, and an episode's closing text, is drawn in t
 or longer for a long text. `playdemo` in the window shows the same in the HUD's own notify feed
 and centre message.
 
+**Upright.** A picture taller than it is wide (`--size=upright`, `demo_video upright`) is for
+Instagram, TikTok and YouTube Shorts, which lay their own words and buttons over its top, foot and right
+(`engine/capture/phone.hpp`). The camera is turned on its side, so people keep their size
+(`turned_fov_y`). Every game's HUD and the corner's words are drawn on small screens of their own, stood
+enlarged in the part nothing covers (`client/demos/demo_upright.hpp`), so a game hands in nothing: its bar
+finds its place by the small screen's size, and what would leave it is cut. Only a game whose bar draws
+its own crosshair stands it at `GameScreen::aim_at`, the picture's middle. Whose eyes these are and the
+score are told in the corner, in letters a phone shows. A line of chat is broken to
+at most three rows. What fills a game's whole screen (a tint) fills the picture. When it is saved the
+player is told which sites do not take one so long, and on Linux the `ffmpeg` line that makes H.264 and
+AAC.
+
 **video.cfg.** A video is drawn in the newer look whatever the player plays with
 (`client/demos/video_cfg.hpp`). After the usual startup (`default.cfg`, `config.cfg`, `autoexec.cfg`,
 the `+` lines), `-demovideo` resets `vid_classic` (the modern look), the look's other `r_` cvars and every
@@ -860,7 +874,7 @@ and the flags `--resolution`, `--fps` and `--codec` win over the cvars a video.c
 
 | cvar | default | what |
 | --- | --- | --- |
-| `demo_video_size` | `1080p` | the picture: `WxH` or 480p, 720p, 1080p, 1440p, 4k |
+| `demo_video_size` | `1080p` | the picture: `WxH` or 480p, 720p, 1080p, 1440p, 4k, `upright` (1080x1920) |
 | `demo_video_fps` | `60` | pictures a second |
 | `demo_video_codec` | `auto` | auto, h264, hevc, av1, none |
 | `demo_video_text` | `1` | the words in the upper left |

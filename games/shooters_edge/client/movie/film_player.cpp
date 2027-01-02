@@ -11,7 +11,9 @@
 #include <system_error>
 #include <utility>
 
+#include "audio/sound_file.hpp"
 #include "movie/words.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
 
@@ -75,13 +77,19 @@ gm::MovieHost::Load FilmPlayer::stage(const gm::Script& script, const gm::FilmFi
     const ge::classic::content::Profile& packs = profiles::content_of(*game->reel.adapter->game);
     s.maps = map_names(*game->reel.files, packs);
     s.models = files_below(*game->reel.files, packs.models.dir, packs.models.ext);
-    s.sounds = files_below(*game->reel.files, packs.sounds.dir, packs.sounds.ext);
+    const auto list = [](std::vector<std::string>& all, const ge::classic::content::SearchPath& in,
+                         const std::string& dir, const std::string& ext) {
+      for (std::string& f : files_below(in, dir, ext))
+        if (std::ranges::find(all, f) == all.end()) all.push_back(std::move(f));
+    };
+    for (const std::string& ending : ge::audio::sound_names(packs.sounds.ext))
+      list(s.sounds, *game->reel.files, packs.sounds.dir, ending);
     for (const KnownGame& g : r->guests()) {  // the other games' models and sounds too
       const ge::classic::content::Profile* const p = ge::classic::content::find_profile(g.id);
       if (p == nullptr) continue;
-      for (auto& [all, kind] : {std::pair{&s.models, &p->models}, {&s.sounds, &p->sounds}})
-        for (std::string& f : files_below(r->files(), kind->dir, kind->ext))
-          if (std::ranges::find(*all, f) == all->end()) all->push_back(std::move(f));
+      list(s.models, r->files(), p->models.dir, p->models.ext);
+      for (const std::string& ending : ge::audio::sound_names(p->sounds.ext))
+        list(s.sounds, r->files(), p->sounds.dir, ending);
     }
   }
   std::vector<std::pair<std::string, std::string>> read_at;
@@ -244,7 +252,7 @@ gm::MovieDeck& FilmPlayer::open(ge::console::Console& console, gm::MovieHost hos
   host.hooks.read = [this](const std::string& file, std::vector<uint8_t>& out) {
     if (seat_.game() == nullptr) return false;
     std::vector<uint8_t> store;  // another game's sounds are the film's too, as `stage` lists them
-    const auto bytes = find_file(reel().files(), file, store);
+    const auto bytes = ge::classic::content::find_sound(reel().files(), file, store);
     out.assign(bytes.begin(), bytes.end());
     return !out.empty();
   };

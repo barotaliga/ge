@@ -82,7 +82,7 @@ scope                      // from here on every game again
 ```
 
 - The names: `qw` or `q1` for Quake and QuakeWorld (one game here, with one set of settings), `q2` for Quake II, `q3`
-  for Quake III; the folders (`baseq2`) too. A name that is no game's gives a warning, and its lines are passed over.
+  for Quake III, `rtcw` for Wolfenstein; the folders (`baseq2`) too. A name that is no game's gives a warning, and its lines are passed over.
 - A setting in it is that game's own value, the same as `--one-game`: it is kept while another game is played, and it
   beats a plain line read later.
 - A key, an alias or any other command in it runs only when that game is the one started.

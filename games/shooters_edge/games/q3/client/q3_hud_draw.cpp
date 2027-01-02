@@ -103,10 +103,16 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
         !op.square;
     return field.fit({op.x, op.y, op.w, op.h}, side_of(op.anchor), fills);
   };
-  // A square op keeps its shape about its centre.
+  // A square op keeps its shape about its centre, which `aim_at` moves with the field's middle.
   const auto shaped = [&](const hud::Q3HudOp& op) {
     const ge::ui::Rect r{op.x, op.y, op.w, op.h};
-    return op.square ? field.square(fit, r) : fit(r);
+    if (!op.square) return fit(r);
+    ge::ui::Rect at = field.square(fit, r);
+    if (art.aim_at) {
+      at.x = art.aim_at->x + (op.x - hud::kQ3FieldWidth / 2) * (at.w / op.w);
+      at.y = art.aim_at->y + (op.y - hud::kQ3FieldHeight / 2) * (at.h / op.h);
+    }
+    return at;
   };
   const auto whole = [&](std::string_view name, const hud::Q3HudOp& op) {
     const Q3HudPicture* pic = q3_hud_picture(art, name);

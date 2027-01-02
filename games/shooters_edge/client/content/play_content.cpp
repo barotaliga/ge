@@ -10,6 +10,7 @@
 #include <set>
 #include <utility>
 
+#include "audio/sound_file.hpp"
 #include "bsp/map.hpp"
 #include "bsp/read.hpp"
 #include "shooters_edge/classic/content/map_version_name.hpp"
@@ -68,7 +69,9 @@ bool play_files(const SearchPath& files, std::string_view map, const ListenOptio
     for (const std::string& m : l.server->models)
       if (!m.empty() && m[0] != '*') out.insert(lower(m));
     for (const std::string& s : l.server->sounds)
-      if (!s.empty()) out.insert("sound/" + lower(s));
+      if (!s.empty())
+        for (std::string& held : ge::audio::sound_names("sound/" + lower(s)))
+          out.insert(std::move(held));  // under whichever ending the game's files keep it
   };
   take();
   const auto frames = static_cast<int>(kPlayContentS / listen_tic(l));
@@ -116,7 +119,9 @@ bool watch_files(const SearchPath& files, std::string_view map, std::vector<std:
     }
   }
   std::set<std::string> out;
-  for (std::string& name : found) out.insert(lower(std::move(name)));
+  for (std::string& name : found)
+    for (std::string& held : ge::audio::sound_names(lower(std::move(name))))
+      out.insert(std::move(held));  // a sound under whichever ending the game's files keep it
   names.assign(out.begin(), out.end());
   return true;
 }

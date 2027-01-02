@@ -8,6 +8,7 @@
 #include "shooters_edge/games/q1/net/qw_game.hpp"
 
 #include "replay/metadata.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "shooters_edge/games/q1/net/qw_game_internal.hpp"
@@ -164,7 +165,8 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   // Game files offered to a client lacking one (a skin, a figure), listed for `listskins`.
   game.cfg.read_file = [&game](const std::string& path, std::vector<uint8_t>* out) {
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = cl::find_file(game.files(), path, store);
+    const std::span<const uint8_t> got =
+        ge::classic::content::served_file(game.files(), path, store);
     out->assign(got.begin(), got.end());
     return !out->empty();
   };

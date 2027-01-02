@@ -36,6 +36,7 @@ constexpr double kPressed = 0.25;     // of its distance is all the walls leave 
 constexpr double kStray = 3;          // a tail's move against its missile, units
 constexpr double kSwing = 15;         // a tail's turn, degrees
 constexpr double kStall = 0.35;       // of the steps round it: a missile that stood still
+constexpr double kHidden = 1;         // behind a wall for so long is no passing post, s
 constexpr size_t kMostTold = 40;
 
 constexpr double degrees(double r) { return r * 180 / core::kPi; }
@@ -155,6 +156,7 @@ void Trace::camera(const Moment& m) {
   if (m.camera >= 0) {
     if (in_wall(m)) fault("wall", name, m.t, 0);
     if (m.lens.open < kPressed) fault("pressed", name, m.t, 1 - m.lens.open);
+    hidden(m, name);
   }
   row(m, "camera", name, m.pose.eye, m.pose.yaw, m.pose.pitch, m.pose.roll, step, turn, change,
       words("\t\t\t\t\t%.1f\t%.0f\t%.1f\t%.2f", m.lens.mm, m.lens.focus, m.lens.aperture,
@@ -162,6 +164,26 @@ void Trace::camera(const Moment& m) {
   lens_.pos = p.eye, lens_.step = step;
   lens_.yaw = p.yaw, lens_.pitch = p.pitch, lens_.turn = turn, lens_.nod = nod;
   lens_.pictures++;
+}
+
+// Whom the camera looks at stands behind a wall, head and middle: the film shows the wall.
+void Trace::hidden(const Moment& m, const std::string& camera) {
+  const CameraTrack& c = plan_.cameras[size_t(m.camera)];
+  const Aim* aim = &c.aim;
+  for (const LensMove& x : c.moves)
+    if (x.verb == Verb::aim && x.from_s <= m.t) aim = &x.aim;
+  if (!plan_.stage.clear) return;
+  for (const Aim::At& at : aim->at) {
+    const auto a = std::ranges::find(m.actors, at.actor, &ActorMoment::actor);
+    if (at.actor < 0 || a == m.actors.end()) continue;
+    const ActorTrack& t = plan_.actors[size_t(at.actor)];
+    const double eyes = a->dead || !t.figure ? 8 : t.figure->eyes;
+    const auto seen = [&](double up) {
+      const Vec3 to{a->pos.x, a->pos.y + up, a->pos.z};
+      return plan_.stage.clear(m.steady.eye, to, m.source.footage) > 0.98;
+    };
+    if (!seen(eyes) && !seen(eyes / 2)) fault("hidden", t.name, m.t, 0, 0, camera);
+  }
 }
 
 void Trace::cut_to(const Source& now) {
@@ -306,6 +328,7 @@ std::vector<Fault> Trace::faults() const {
   for (const Going& g : faults_) {
     Fault f = g.fault;
     const std::string_view kind = g.kind;
+    if (kind == "hidden" && f.to_s - f.from_s < kHidden) continue;
     const std::string of = f.says.empty() ? "" : " in " + f.says;
     if (kind == "jerks" && g.count > 3)
       f.says = words("shakes: %d changes in %.2f s, up to %.1f units and %.1f degrees a picture",
@@ -318,6 +341,8 @@ std::vector<Fault> Trace::faults() const {
       f.says = "stands in a wall";
     else if (kind == "pressed")
       f.says = words("is pressed by a wall to %.0f%% of its distance", 100 * (1 - g.most));
+    else if (kind == "hidden")
+      f.says = "is hidden from " + g.fault.says + " by a wall";
     else if (kind == "flickers")
       f.says = words("is gone for %.0f pictures", g.most);
     else if (kind == "leaps")

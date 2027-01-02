@@ -332,8 +332,8 @@ Pictures go in `movies/stills`, none over another.
   `movie_still night 0:12.4 4k` one of a film that is not playing.
 - `movie_sheet scene 2` puts twelve pictures of a scene on one, evenly spread, each with its scene,
   time, camera and lens under it; a number says how many. `movie_sheet scene 2 cuts` takes one as each
-  shot begins and as each camera move is done, `movie_sheet` the same of the whole film.
-- `movie_has night` lists what the game has for a film: its figures with their animations, effects,
+  shot begins (once it has faded in) and as each camera move is done, `movie_sheet` the same of the whole film.
+- `movie_has night` lists what the game has for a film: its figures with their animations and whether their faces move, effects,
   things to hold, fonts, maps, models, sounds, and for each recording who is in it, when each life began
   and ended, and what happened when. `movie_has night quad` keeps the lines with a word.
 - `movie_save night rough scene 2` is a small quick video of one scene.
@@ -376,6 +376,7 @@ Picture by picture: movies/traces/night.tsv
 | `shakes`, `jerks` | The camera's own; the engine keeps one it steadies smooth, so tell its maker, with the file |
 | `whips round` | Someone passes close by the lens: stand it farther off, or cut before |
 | `stands in a wall`, `is pressed by a wall` | Give the camera another place, or `behind` a shorter distance |
+| `is hidden from above by a wall` | The camera looks at them and a wall stands between for a second or more: another place for it, or cut later |
 | `leaps`, `whirls` | An actor put somewhere else in view: cut first |
 | `goes by fits and starts` | A missile is drawn where the recording last said, not evenly between: the game's to mend |
 | `does not keep its trail`, `swings its flame` | The trail or flame is placed by another clock than its missile: the game's to mend |
@@ -576,7 +577,8 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    the effects' own noise between two times, `read` for a sound file of the game's.
 6. **`ready` and `keep`**: `Moment::next` names the next recording and `next_in_s` how soon: load its map
    meanwhile and answer `ready` when it can be drawn, and the film waits on what is up instead of
-   stopping. `keep` reads back the last picture shown, for a dissolve. `hooks.letters` lends the game's
+   stopping. `unfinished` says what of a moment's picture is not final yet (textures still being
+   enhanced on a first run): a still, a sheet and a saved film wait for it. `keep` reads back the last picture shown, for a dissolve. `hooks.letters` lends the game's
    console letters, `Stage::tall` says how tall a model stands.
 7. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
 8. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,

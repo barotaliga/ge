@@ -2,18 +2,21 @@
 // folder of them read, the station started on the simulated network, the on-air line and the
 // status line.
 //
-// ge:summary Tests: a station's measuring, list files, folder of playlists, start, frame and status
+// ge:summary Tests: a station's measuring, lists, folder of playlists, start, frame, status, a wait
 // ge:keywords test tv station gauge list-file shelf on-air status
 // ge:skill net testing
 // ge:test tests/tv_station_test.cpp
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "tv/station.hpp"
+#include "tv_web_server.hpp"
 
 namespace gt = ge::tv;
 namespace fs = std::filesystem;
@@ -156,6 +159,47 @@ TEST(a_started_station_says_what_is_on_the_air) {
   CHECK(s.log.back() == "on the air: 2. two, 0:05 of 1:30");
   CHECK(s.status() == "tv: a playlist of 2, on the air 2. two, viewers 0, sent 0 KiB");
   s.close(96'000'000);
+}
+
+// A hub with no recording yet is no reason to end when it is read again; the first one it gets is
+// then there to browse. Read only once, it is.
+TEST(a_station_waits_for_a_hubs_first_recording) {
+  ge::test::WebServer web;
+  if (!web.open()) return;
+  std::atomic<bool> has_one = false, over = false;
+  web.answer = [&](const std::string&) {
+    const std::string one =
+        R"({"sha256":")" + std::string(64, 'a') + R"(","kind":"demo","file":"/f","server":"s"})";
+    return ge::test::http_reply(200, R"({"pages":1,"demos":[)" + (has_one ? one : "") + "]}");
+  };
+  const std::string hub = "hub:" + web.url("/");
+  std::thread serving([&] {
+    while (!over) web.serve(), std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  });
+  gt::StationConfig config;
+  config.fill.sources = {hub};
+  config.fill.cache_dir = fresh_dir("ge_tv_station_wait").string();
+  std::string why;
+  gt::Station once;
+  CHECK(!once.open(config, ge::net::loopback_v4(0), 0, why));
+  CHECK(why.starts_with("no demo source listed"));
+  once.close(0);
+
+  config.fill.relist_s = 10;
+  gt::Station s;
+  CHECK_MSG(s.open(config, ge::net::loopback_v4(0), 0, why), why);
+  CHECK(s.host.tv.shelf.empty());
+  has_one = true;
+  // 10 ms of the station's clock a turn.
+  for (int64_t i = 0; i < 20'000 && s.host.tv.shelf.empty(); ++i) {
+    s.frame(i * 10'000);
+    std::this_thread::sleep_for(std::chrono::microseconds(200));
+  }
+  CHECK(s.host.tv.shelf.size() == 1);
+  s.close(0);
+  over = true;
+  serving.join();
+  web.close();
 }
 
 TEST(a_station_with_nothing_named_does_not_open) {

@@ -15,6 +15,7 @@
 #include <system_error>
 #include <utility>
 
+#include "capture/phone.hpp"
 #include "replay/highlights.hpp"
 #include "server/process.hpp"
 
@@ -72,6 +73,8 @@ std::string demo_stem(const std::string& demo) {
 }
 
 bool whole(const VideoAsk& a) { return a.to_s <= 0; }
+
+constexpr std::string_view kUpright = "-upright";  // the end of an upright video's name
 
 }  // namespace
 
@@ -142,15 +145,33 @@ std::vector<std::string> program_args(const VideoPlace& place, const std::vector
 }
 
 std::vector<std::string> video_args(const VideoAsk& ask, const VideoPlace& place, long beside) {
-  const std::string name = ask.name.empty() ? demo_stem(ask.demo) : ask.name;
+  std::string name = ask.name.empty() ? demo_stem(ask.demo) : ask.name;
+  if (ask.upright) name += kUpright;
   std::vector<std::string> job = {"-demovideo", ask.demo, (fs::path(place.videos) / name).string()};
   if (!whole(ask)) {
     job.push_back("--from=" + seconds(ask.from_s));
     job.push_back("--to=" + seconds(ask.to_s));
   }
+  if (ask.upright) job.emplace_back("--size=upright");
   std::vector<std::string> argv = program_args(place, job, beside);
   if (ask.track >= 0) argv.insert(argv.end(), {"+demo_track", std::to_string(ask.track)});
   return argv;
+}
+
+std::vector<std::string> upload_notes(const std::string& file, double length_s, bool upright) {
+  std::vector<std::string> out;
+  if (const std::string longer = ge::capture::phone_limits(length_s); upright && !longer.empty())
+    out.push_back(longer);
+  if (fs::path(file).extension() == ".webm") {
+    const std::string stem = file.substr(0, file.size() - 5);
+    out.push_back("ffmpeg makes one that every phone plays" +
+                  std::string(upright ? " and Instagram and TikTok take" : "") + ":\nffmpeg -i \"" +
+                  file +
+                  "\" -c:v libx264 -crf 18 -maxrate 24M -bufsize 48M -pix_fmt yuv420p -c:a aac "
+                  "-b:a 320k -movflags +faststart \"" +
+                  stem + "-phone.mp4\"");
+  }
+  return out;
 }
 
 fs::path video_file(const fs::path& folder, const std::string& name, std::string_view ext) {
@@ -211,9 +232,10 @@ std::string VideoSaver::save(VideoAsk ask, const VideoPlace& place) {
   const bool waits = std::ranges::any_of(videos_, [](const SavedVideo& v) {
     return v.state == VideoState::making || v.state == VideoState::waiting;
   });
-  std::string said = whole(ask) ? "Saving a video of the whole demo"
-                                : "Saving a video of this moment, from " + clock_words(ask.from_s) +
-                                      " to " + clock_words(ask.to_s);
+  const std::string kind = ask.upright ? "Saving an upright video of " : "Saving a video of ";
+  std::string said = whole(ask) ? kind + "the whole demo"
+                                : kind + "this moment, from " + clock_words(ask.from_s) + " to " +
+                                      clock_words(ask.to_s);
   // The one before it of the same demo is told of no more.
   std::erase_if(videos_, [&](const SavedVideo& v) {
     return (v.state == VideoState::saved || v.state == VideoState::failed) &&
@@ -279,6 +301,8 @@ void VideoSaver::end(SavedVideo& v, VideoState state, std::string words,
     fs::remove(log_, ec);  // one that failed stays, for whoever looks into why
     v.file = std::move(words);
     say.push_back("The video is saved: " + v.file);
+    if (v.ask.upright)  // one made for a phone: what the sites want of it
+      for (std::string& note : upload_notes(v.file, v.of_s, true)) say.push_back(std::move(note));
   } else {
     v.why = std::move(words);
     say.push_back("The video of " + demo_stem(v.ask.demo) + " could not be saved. " + v.why);

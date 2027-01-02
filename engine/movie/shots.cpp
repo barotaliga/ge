@@ -21,6 +21,7 @@ namespace ge::movie {
 namespace {
 
 constexpr int kGap = 10, kStrip = 46;
+constexpr double kPageIn = 1.5;   // a page's titles are in by then, most often
 constexpr double kInside = 0.05;  // a cut's picture is just after it, an end's just before
 
 std::string lower(std::string s) {
@@ -88,7 +89,10 @@ std::vector<double> times_of(const Plan& plan, Span span, const Look& look) {
                  to = std::min(i + 1 < plan.shots.size() ? plan.shots[i + 1].from_s : plan.seconds,
                                span.to_s);
     if (to - from < kInside) continue;
-    t.push_back(from + std::min(kInside, (to - from) / 2));
+    // What fades in from black, and a page's words, are seen a while after.
+    double at = from + std::min(s.camera < 0 && s.eyes < 0 ? kPageIn : kInside, (to - from) / 2);
+    while (at + 0.1 < (from + to) / 2 && moment_at(plan, at).fade > 0.1) at += 0.1;
+    t.push_back(at);
     if (s.camera < 0) continue;
     for (const LensMove& m : plan.cameras[size_t(s.camera)].moves)
       if (m.to_s > from && m.to_s < to) t.push_back(m.to_s);

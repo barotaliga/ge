@@ -41,6 +41,10 @@ constexpr Choice kSidePage[] = {{"Opens Itself", "1"}, {"By Its Key", "0"}};
 constexpr Choice kRulesets[] = {{"None", "default"}, {"Competition", "competition"}};
 constexpr Choice kGlow[] = {{"Off", "0"}, {"Near", "1"}, {"Always", "2"}};
 constexpr Choice kChatLines[] = {{"Off", "0"}, {"2", "2"}, {"4", "4"}, {"6", "6"}, {"8", "8"}};
+// The graph is the game's own; the sign for a poor line is every game's.
+constexpr Choice kConnection[] = {{"Off", "cg_lagometer 0;scr_netgraph 0"},
+                                  {"If Poor", "cg_lagometer 0;scr_netgraph 2"},
+                                  {"Always", "cg_lagometer 1;scr_netgraph 0"}};
 constexpr Choice kMates[] = {{"Off", "0"}, {"Names", "1"}, {"With Places", "2"}};
 constexpr Choice kHints[] = {
     {"Off", "0"}, {"Size Pulse", "1"}, {"Strobe", "2"}, {"Fade", "3"}, {"Solid", "4"}};
@@ -127,14 +131,14 @@ constexpr ModernRow kRows[] = {
                "The level's time, or what a match has left."),
           "timer"),
      "cg_hudAlpha"},
-    {also(pick("hud", "cg_lagometer", "Connection", kOffOn,
-               "A graph of your ping and what got lost, on another machine's server."),
+    {also(pairs("hud", "connection", "Connection", "cg_lagometer", kConnection,
+                "Always: a graph of your ping and what got lost. If Poor: a sign, only then."),
           "netgraph lagometer ping loss"),
      "cg_drawTimer"},
     {also(pick("hud", "cg_drawNotifyText", "Kill Feed", kOffOn,
                "What happens in a match, told at the top of the screen."),
           "frags obituaries notify"),
-     "cg_lagometer"},
+     "connection"},
     {also(offer("hud", "cg_teamChatHeight", "Chat Lines", kChatLines,
                 "How many lines of chat stand on the screen in a match."),
           "messages"),

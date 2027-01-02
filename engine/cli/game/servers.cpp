@@ -200,9 +200,10 @@ bool ask_one(Ctx& ctx, const char* usage, gn::ServerEntry& e, std::string& join,
     return false;
   }
   if (h.search == nullptr) {
-    rc =
-        refuse(ctx, 1, ctx.words[0] + " did not answer in " + ctx.flag("wait", "2") + " s",
-               "check the address and the port; a server behind a router needs its port forwarded");
+    rc = refuse(
+        ctx, 1, ctx.words[0] + " did not answer in " + ctx.flag("wait", "2") + " s",
+        "check the address and the port (a TV's own port answers its viewers alone); a server "
+        "behind a router needs its port forwarded");
     return false;
   }
   const serverlist::ServerBrowser& page = *h.search->page;
