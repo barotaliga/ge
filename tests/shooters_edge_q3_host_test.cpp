@@ -4,6 +4,8 @@
 // ge:summary Tests of the Quake III Arena host: hybrid, classic and native-only on one port
 // ge:keywords q3 host native-protocol hybrid classic native-only offer refusal version test
 // ge:skill net shooter
+#include <cstdlib>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -14,6 +16,16 @@
 #include "shooters_edge/net/scale_games.hpp"
 
 namespace cn = shooters_edge::net;
+
+namespace {
+void set_env(const char* name, const std::string& value) {
+#ifdef _WIN32
+  _putenv_s(name, value.c_str());
+#else
+  setenv(name, value.c_str(), 1);
+#endif
+}
+}  // namespace
 
 TEST(a_hybrid_host_carries_our_clients_and_serves_stock_ones_beside_them) {
   cn::Q3HostTrialOptions o;
@@ -94,6 +106,31 @@ TEST(a_word_that_is_no_protocol_mode_is_refused_with_the_settings_name) {
   std::string error;
   CHECK(!cn::q3_host_open(host, socket, config, error));
   CHECK(error.find("sv_protocol") != std::string::npos);
+}
+
+// A port that answers while its servers sleep gives out the first half of the link's handshake, and
+// the server it started has to take the second as its own.
+TEST(a_server_behind_a_front_takes_the_challenges_the_front_gave) {
+  ge::net::FrontPlace place;
+  place.front = ge::net::loopback_v4(4000);
+  place.key = 0x1234567890abcdefull;
+  place.slot = 1;
+  set_env(ge::net::kFrontEnv, ge::net::front_place_text(place));
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport socket;
+  CHECK(ge::net::open_sim_transport(socket, net, ge::net::sim_address(0, 27960)));
+  cn::Q3Host host;
+  std::string error;
+  const bool opened = cn::q3_host_open(host, socket, {}, error);
+  std::unique_ptr<ge::net::Tunnel> other;  // QuakeWorld's and Quake II's way to the same link
+  ge::net::Transport beside;
+  CHECK(ge::net::open_sim_transport(beside, net, ge::net::sim_address(1, 27500)));
+  bool up = false;
+  CHECK(cn::native_host(other, beside, 1, nullptr, nullptr, 0, up, error) && up);
+  set_env(ge::net::kFrontEnv, "");
+  CHECK_MSG(opened && host.tunnel, error);
+  CHECK(host.tunnel->node->secret == ge::net::front_secret(place.key));
+  CHECK(other->node->secret == ge::net::front_secret(place.key));
 }
 
 // The first packet to a server whose program is not known: a community server program reads a

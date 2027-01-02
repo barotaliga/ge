@@ -148,6 +148,7 @@ bool gen3_host_open(Gen3Host<EG>& host, ge::net::Transport& socket, const Gen3Ho
       error = "the server's socket could not take the native protocol's node";
       return false;
     }
+    native_behind_front(*host.tunnel);
   }
   Gen3Host<EG>* h = &host;
   ge::gen3::server_start(host.end, config.server,

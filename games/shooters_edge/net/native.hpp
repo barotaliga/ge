@@ -32,6 +32,8 @@
 #include <string_view>
 
 #include "account/join_service.hpp"
+#include "net/front_link.hpp"
+#include "net/node.hpp"
 #include "net/token.hpp"
 #include "net/tunnel.hpp"
 
@@ -179,6 +181,16 @@ inline std::string native_refusal(const NativeAsks& a, const ge::net::Address& f
   return theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal);
 }
 
+// A SERVER BEHIND A FRONT (`sesv --scale`): the front answers the first half of the node's
+// handshake itself, so our node checks the second half with the front's secret. Without it no
+// player's link comes up, and he joins the classic way after seconds of trying.
+inline void native_behind_front(ge::net::Tunnel& tunnel) {
+  const char* told = std::getenv(ge::net::kFrontEnv);
+  ge::net::FrontPlace place;
+  if (told != nullptr && *told != '\0' && ge::net::front_place_read(told, place))
+    tunnel.node->secret = ge::net::front_secret(place.key);
+}
+
 // The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,
 // unsealed), else sealed with the host key once `join->ready`, its clock set to the tokens' Unix
 // one. `opened` false: not yet (call again next frame). False with `error` when the socket
@@ -205,6 +217,7 @@ inline bool native_host(std::unique_ptr<ge::net::Tunnel>& tunnel, ge::net::Trans
     error = "the server's socket could not take the native protocol's node";
     return false;
   }
+  native_behind_front(*tunnel);
   opened = true;
   return true;
 }
