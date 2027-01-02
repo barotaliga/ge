@@ -223,7 +223,7 @@ Starting missing count, 2027-01-02, against main `7807752a`: 216 (192 at rank 1,
 |---|---|---|---|---|---|---|
 | line.48 | kind 48 | the wall picture slides left for ever | module | M61k | missing | rank 1 |
 | line.78 | kinds 78 and 85 | no meaning in the original | none | none | not-taken | does nothing in the original either |
-| line.15b | kinds from Boom and later | lines other programs added for free levels | none | none | not-taken | not in the original; asked of the owner with the free levels |
+| line.later | kinds from Boom and later | lines other programs added for free levels | none | none | not-taken | not in the original; `doom-ledger-levels.md` lists them |
 
 ## Room kinds (`room.*`)
 
