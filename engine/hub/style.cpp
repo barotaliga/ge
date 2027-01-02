@@ -372,11 +372,27 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 .prefs label:has(>[type=checkbox])>span{grid-column:1}.prefs label>[type=checkbox]{justify-self:end}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px;white-space:nowrap}
+<<<<<<< HEAD
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}.mapfind input{max-width:none}
 ul.maps{grid-template-columns:1fr 1fr;gap:8px}ul.maps a{padding:8px}ul.maps .mapname{--gl:14px;font-size:15px;min-width:0;overflow-wrap:anywhere}
 table.demos th:nth-child(3),table.demos td:nth-child(3),table.demos th:nth-child(5),
 table.demos td:nth-child(5){display:none}table.demos .act{flex-direction:column;align-items:flex-start}
+=======
+.cards{grid-template-columns:1fr}.sum b{font-size:24px}
+table.demos:not(.relayed) :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}
+table.demos:not(.relayed) .act{flex-direction:column;align-items:flex-start}
+>>>>>>> origin/main
 table.players td,table.players th,table.demos td,table.demos th{padding:8px}}
+/* the relays' recordings: a row is a block of three lines, and all of it is its Watch link */
+@media (max-width:700px){table.relayed,table.relayed tbody{display:block}table.relayed tr:first-child{display:none}
+table.relayed tr{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;
+align-items:center;padding:11px 12px;border-bottom:1px solid var(--line)}
+table.relayed tr:last-child{border-bottom:0}table.relayed td{padding:0;border:0;min-width:0}
+table.relayed td:nth-child(4){grid-area:1/1/2/3;font-weight:600;overflow-wrap:anywhere}
+table.relayed td:nth-child(2){grid-area:2/1}table.relayed td:nth-child(3){grid-area:2/2}
+table.relayed td:nth-child(1){grid-area:3/1/4/3;color:var(--dim);font-size:13px}table.relayed td br{display:none}
+table.relayed td:nth-child(5){grid-area:1/3/4/4}table.relayed .watch::after{content:"";position:absolute;inset:0}
+table.relayed .watch:hover{filter:none}table.relayed .save{position:relative;z-index:1}}
 /* a game's own look (skin.cpp): its letters, and the shapes its pages take */
 .banner{display:none;height:150px;border-bottom:3px solid var(--line)}
 .gl{line-height:1.25}.gl b{display:inline-flex;flex-wrap:wrap;max-width:100%;vertical-align:middle}
