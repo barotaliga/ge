@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "movie/footage.hpp"
+#include "movie/motion.hpp"
 #include "movie/script.hpp"
 #include "movie/stage.hpp"
 
@@ -50,10 +51,12 @@ struct Move {
   std::vector<Vec3> way;   // evenly spaced but the last; one point: simply there
   std::vector<double> at;  // how far along each stands
   double length = 0;       // over the ground
-  enum class On : uint8_t { feet_walk, feet_run, carried, air } on = On::carried;
+  enum class On : uint8_t { feet_walk, feet_run, carried, air, acted } on = On::carried;
   Ease ease = Ease::gentle;
   // `air`: the way is the straight line, and halfway it is a quarter of this over it.
   double arc = 0;
+  // `acted`: what they do at each moment, by the world's seconds since it began.
+  std::vector<Step> steps;
   bool feet() const { return on == On::feet_walk || on == On::feet_run; }
 };
 
@@ -61,7 +64,8 @@ struct Move {
 struct Gaze {
   double from_s = 0;
   // `angles`: a head's, `yaw` off its body and `pitch` up. `recorded`: a player's, as it was.
-  enum class To : uint8_t { yaw, aim, way, angles, recorded } to = To::yaw;
+  // `acted`: as the movement `move` has it.
+  enum class To : uint8_t { yaw, aim, way, angles, recorded, acted } to = To::yaw;
   double yaw = 0, pitch = 0;
   Aim aim;
   int move = -1;  // `way`, of a body; -1: the way it then goes
@@ -317,6 +321,8 @@ inline constexpr double kMoveStart = 0.35;  // the longest start and stop of a m
 double travelled(double length, double seconds, double t, Ease ease = Ease::gentle);
 // Where a move is, `t` of the world's seconds into it.
 Vec3 moved(const Move& m, double t);
+// And how fast it goes, units a second.
+Vec3 speed_of(const Move& m, double t);
 // The point `s` along a way.
 Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s);
 // Which way a move is going, `t` into it: over a stretch of it, so corners are leant into.

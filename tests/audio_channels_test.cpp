@@ -19,6 +19,7 @@
 #include "console/cvar.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
+#include "core/math.hpp"
 
 namespace {
 
@@ -305,4 +306,263 @@ TEST(separation_narrows_the_pan_and_the_settings_bind) {
   for (const char* name : {"s_separation", "s_doppler"})
     CHECK_MSG(ge::console::words_fault(*cv.find(name)).empty(),
               std::string(name) + ": " + ge::console::words_fault(*cv.find(name)));
+}
+
+// ONE SCENE UNDER THREE SETS OF RULES, every number worked out by hand: four slots, five sounds and
+// then a sixth that finds them full.
+//
+//   entity  place           away  importance
+//   1       100 right        100  1
+//   2       500 ahead        500  5
+//   3       900 left         900  9
+//   4       1500 ahead      1500  3
+//   5       300 r, 400 a     500  5
+//   6       200 ahead        200  2   (comes last)
+namespace {
+
+struct Want {
+  int entity;
+  float gain, pan;
+};
+
+Emit scene_sound(int entity) {
+  static constexpr struct {
+    Vec3 at;
+    int importance;
+  } kAll[] = {{{100, 0, 0}, 1},  {{0, 0, 500}, 5},   {{-900, 0, 0}, 9},
+              {{0, 0, 1500}, 3}, {{300, 0, 400}, 5}, {{0, 0, 200}, 2}};
+  const auto& s = kAll[entity - 1];
+  return {.entity = entity,
+          .channel = 1,
+          .at = s.at,
+          .attenuation = 0.001f,
+          .importance = s.importance};
+}
+
+void hold_scene(const Channels& ch, const std::vector<Want>& want) {
+  CHECK(ch.playing() == static_cast<int>(want.size()));
+  for (const Want& w : want) {
+    bool found = false;
+    for (const Channels::Slot& s : ch.slots()) {
+      if (!s.voice.valid() || s.entity != w.entity) continue;
+      found = true;
+      CHECK_MSG(s.heard.gain > w.gain - 1e-5f && s.heard.gain < w.gain + 1e-5f,
+                "entity " + std::to_string(w.entity) + " gain " + std::to_string(s.heard.gain));
+      CHECK_MSG(s.heard.pan > w.pan - 1e-5f && s.heard.pan < w.pan + 1e-5f,
+                "entity " + std::to_string(w.entity) + " pan " + std::to_string(s.heard.pan));
+    }
+    CHECK_MSG(found, "entity " + std::to_string(w.entity) + " should be sounding");
+  }
+}
+
+}  // namespace
+
+TEST(a_scene_under_no_rules_is_heard_by_each_sounds_own_attenuation) {
+  const Pcm p = level(48000, 1, 0.1f);
+  Synth s;
+  Channels ch(s, 4);
+  ch.update({});
+  for (int e = 1; e <= 5; e++) ch.play(p, scene_sound(e));
+  CHECK(ch.skipped() == 1);  // entity 4, out of earshot
+  hold_scene(ch, {{1, 0.9f, 1}, {2, 0.5f, 0}, {3, 0.1f, -1}, {5, 0.5f, 0.6f}});
+  ch.play(p, scene_sound(6));  // the quietest gives way, however important
+  hold_scene(ch, {{1, 0.9f, 1}, {2, 0.5f, 0}, {6, 0.8f, 0}, {5, 0.5f, 0.6f}});
+}
+
+TEST(a_scene_under_one_law_of_distance_where_the_least_important_gives_way) {
+  const Pcm p = level(48000, 1, 0.1f);
+  Synth s;
+  Channels ch(s, 4);
+  ch.set_rules({.near = 250, .far = 1250, .side = 0.8f, .give_way = GiveWay::importance});
+  ch.update({});
+  for (int e = 1; e <= 5; e++) ch.play(p, scene_sound(e));
+  CHECK(ch.skipped() == 1);  // entity 4, past `far`
+  hold_scene(ch, {{1, 1, 0.8f}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
+  ch.play(p, scene_sound(6));  // entity 1 matters least, though it is the loudest
+  hold_scene(ch, {{6, 1, 0}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
+  CHECK(ch.stolen() == 1);
+  // Everything sounding matters more than entity 1: refused, and nothing is cut.
+  CHECK(!ch.play(p, scene_sound(1)).valid());
+  CHECK(ch.stolen() == 1 && ch.skipped() == 2);
+  // Of two that matter equally and are equally loud, the older goes; its equal may take its place.
+  Emit equal = scene_sound(1);
+  equal.importance = 2;
+  CHECK(ch.play(p, equal).valid());
+  hold_scene(ch, {{1, 1, 0.8f}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
+  // A source's next sound on its channel ends its last, whatever either matters.
+  Emit next = scene_sound(3);
+  next.importance = 0;
+  CHECK(ch.play(p, next).valid());
+  hold_scene(ch, {{1, 1, 0.8f}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
+}
+
+TEST(a_scene_where_nothing_falls_silent_and_one_sound_stays_in_the_middle) {
+  const Pcm p = level(48000, 1, 0.1f);
+  Synth s;
+  Channels ch(s, 4);
+  ch.set_rules({.near = 200, .far = 1200, .least = 0.1f});
+  ch.update({});
+  Emit voice = scene_sound(1);
+  voice.middle = true;
+  ch.play(p, voice);
+  for (int e = 2; e <= 4; e++) ch.play(p, scene_sound(e));
+  CHECK(ch.skipped() == 0);
+  hold_scene(ch, {{1, 1, 0}, {2, 0.7f, 0}, {3, 0.3f, -1}, {4, 0.1f, 0}});
+  ch.play(p, scene_sound(5));
+  ch.play(p, scene_sound(6));
+  hold_scene(ch, {{1, 1, 0}, {2, 0.7f, 0}, {5, 0.7f, 0.6f}, {6, 1, 0}});
+  // The listener walks off to where entity 1 is 300 left and 400 ahead: quieter, still centred.
+  ch.update({.at = {400, 0, -400}});
+  for (const Channels::Slot& sl : ch.slots()) {
+    if (sl.entity == 1)
+      CHECK(sl.heard.pan == 0 && sl.heard.gain > 0.699f && sl.heard.gain < 0.701f);
+  }
+}
+
+TEST(a_pitch_wanders_by_the_chance_handed_in) {
+  CHECK(wander_pitch({}, 0.7f) == 1);
+  CHECK(wander_pitch({0.875f, 1.125f}, 0) == 0.875f);
+  CHECK(wander_pitch({0.875f, 1.125f}, 0.5f) == 1);
+  CHECK(wander_pitch({0.875f, 1.125f}, 1) == 1.125f);
+}
+
+// A LAW MEASURED FROM OUTSIDE: an original program of 1995 run in an emulator, one steady tone at a
+// time, and the level in each ear read off its sound card in its own 127ths (volume setting 15).
+// The table is a source close by, full left to full right, a 64th of a turn a row; the
+// other rows were measured apart from it, at other places. The law below is fitted to the first and
+// the distances, and must give the rest: that the engine plays a law of a game's own to the step.
+namespace {
+
+constexpr int kEars[33][2] = {{118, 58},  {118, 58}, {118, 59},  {118, 62},  {118, 65},  {117, 68},
+                              {117, 72},  {116, 76}, {116, 80},  {115, 84},  {114, 87},  {113, 91},
+                              {112, 95},  {110, 98}, {109, 101}, {107, 103}, {105, 105}, {102, 108},
+                              {100, 109}, {97, 111}, {93, 112},  {90, 113},  {86, 115},  {83, 115},
+                              {79, 116},  {74, 117}, {70, 117},  {66, 118},  {62, 118},  {59, 118},
+                              {57, 118},  {56, 119}, {56, 119}};
+
+Heard measured_law(const void*, const Listener& l, Vec3 at, float volume, float) {
+  const double dx = at.x - l.at.x, dz = at.z - l.at.z;
+  const double ax = dx < 0 ? -dx : dx, az = dz < 0 ? -dz : dz;
+  const double away = ax > az ? ax + az / 2 : az + ax / 2;  // not the straight distance
+  if (away >= 1200) return {};
+  const double loud = away <= 200 ? 1 : (1200 - away) / 1000;
+  const double d = ge::core::hypot(dx, dz);
+  const double side = d > 0 ? (dx * l.right.x + dz * l.right.z) / d : 0;
+  const double turn = (ge::core::libm::asin(side) / 1.5707963267948966 + 1) * 16;  // 0..32
+  const int i = turn >= 31 ? 31 : static_cast<int>(turn);
+  const double t = turn - i;
+  const auto ear = [&](int e) {
+    const double v = kEars[i][e] + (kEars[i + 1][e] - kEars[i][e]) * t;
+    return static_cast<float>(v * loud / 127) * volume;
+  };
+  return heard_by_ears(ear(0), ear(1));
+}
+
+}  // namespace
+
+TEST(a_games_own_law_gives_what_was_measured) {
+  struct Row {
+    double x, z;
+    int left, right;
+  };
+  const Row rows[] = {// straight ahead: the distance alone
+                      {0, 100, 105, 105},
+                      {0, 200, 105, 105},
+                      {0, 300, 94, 94},
+                      {0, 400, 84, 85},
+                      {0, 500, 74, 74},
+                      {0, 600, 63, 63},
+                      {0, 700, 52, 52},
+                      {0, 800, 42, 42},
+                      {0, 900, 31, 31},
+                      {0, 1000, 21, 21},
+                      {0, 1100, 10, 10},
+                      {0, 1150, 5, 5},
+                      {0, 1200, 0, 0},
+                      {0, 1300, 0, 0},
+                      {0, -700, 52, 53},
+                      // to one side, and across
+                      {500, 0, 39, 83},
+                      {-500, 0, 82, 40},
+                      {300, 400, 55, 75},
+                      {400, 300, 47, 75},
+                      {600, 200, 30, 59},
+                      {200, 600, 47, 55},
+                      {200, 900, 19, 21},
+                      {900, 200, 11, 23},
+                      {600, 600, 23, 35}};
+  const Pcm p = level(48000, 1, 0.1f);  // low enough that no limiter is at work
+  for (const Row& row : rows) {
+    Synth s;
+    Channels ch(s, 8);
+    ch.set_rules({.far_ends = true, .law = measured_law});
+    ch.update({});
+    const std::string at = std::to_string(row.x) + "," + std::to_string(row.z);
+    const bool heard = ch.play(p, {.entity = 1, .at = {row.x, 0, row.z}}).valid();
+    CHECK_MSG(heard == (row.left > 0), at);
+    if (!heard) continue;
+    // In the ears themselves.
+    const std::vector<float> out = render(s, 0.1);
+    const float l = side_peak(out, 0, 2000, 4000) * 1270, r = side_peak(out, 1, 2000, 4000) * 1270;
+    CHECK_MSG(l > float(row.left) - 1.5f && l < float(row.left) + 1.5f,
+              at + " left " + std::to_string(l));
+    CHECK_MSG(r > float(row.right) - 1.5f && r < float(row.right) + 1.5f,
+              at + " right " + std::to_string(r));
+  }
+  // The listener's own sound goes through the law too, at his place.
+  Synth s;
+  Channels ch(s, 8);
+  ch.set_rules({.law = measured_law});
+  ch.update({.entity = 1});
+  ch.play(p, {.entity = 1, .at = {900, 0, 0}});
+  CHECK(ch.slots()[0].heard.gain * 127 > 104 && ch.slots()[0].heard.gain * 127 < 106.5f);
+}
+
+TEST(two_ears_come_back_exactly) {
+  const Heard even = heard_by_ears(0.5f, 0.5f), left = heard_by_ears(0.8f, 0.2f),
+              right = heard_by_ears(0, 0.6f), none = heard_by_ears(0, 0);
+  CHECK(even.gain == 0.5f && even.pan == 0);
+  CHECK(left.gain == 0.8f && left.pan > -0.7501f && left.pan < -0.7499f);
+  CHECK(right.gain == 0.6f && right.pan == 1);
+  CHECK(none.gain == 0 && none.pan == 0);
+}
+
+// Which sound gave way, as the same program was heard to choose: a door (d), a blast door (b) that
+// matters as much, a floor (s) that matters less, started in turn from three places.
+TEST(by_importance_the_first_slot_that_matters_no_more_gives_way) {
+  const Pcm p = level(48000, 1, 0.1f);
+  const auto left_after = [&](const std::string& order, int slots) {
+    Synth s;
+    Channels ch(s, slots);
+    ch.set_rules({.give_way = GiveWay::importance});
+    ch.update({});
+    for (const char c : order) {
+      ch.play(p, {.entity = c, .channel = 1, .importance = c == 's' ? 1 : 2});
+    }
+    std::string out;
+    for (const Channels::Slot& sl : ch.slots()) out += static_cast<char>(sl.entity);
+    return out;
+  };
+  CHECK(left_after("ds", 1) == "d" && left_after("sd", 1) == "d");
+  CHECK(left_after("bs", 1) == "b" && left_after("sb", 1) == "b");
+  CHECK(left_after("db", 1) == "b" && left_after("bd", 1) == "d");
+  CHECK(left_after("dsb", 2) == "bs");  // the door goes, though the floor matters less
+  CHECK(left_after("bsd", 2) == "ds");
+  CHECK(left_after("sdb", 2) == "bd" && left_after("sbd", 2) == "db");
+  CHECK(left_after("bds", 2) == "bd" && left_after("dbs", 2) == "db");
+}
+
+TEST(a_sound_that_falls_silent_by_distance_ends_when_the_rules_say_so) {
+  const Pcm p = level(48000, 1, 0.1f);
+  for (const bool ends : {false, true}) {
+    Synth s;
+    Channels ch(s, 4);
+    ch.set_rules({.near = 200, .far = 1200, .far_ends = ends});
+    ch.update({});
+    ch.play(p, {.entity = 1, .at = {0, 0, 300}, .loop = Loop::whole});
+    ch.update({.at = {0, 0, -1000}});
+    CHECK(ch.playing() == (ends ? 0 : 1));
+    ch.update({});
+    CHECK(ch.playing() == (ends ? 0 : 1));
+  }
 }

@@ -1,9 +1,15 @@
-Status: open
+Status: done
 Milestone: **Sound rules a game hands in**: how loud, which side, how many at once and which gives way, as data on the engine's channels
 Exit: `engine/audio/channels.hpp` plays a staged scene under three sets of rules to numbers written down beforehand; with none handed in, older games' digests are unchanged
-Labs: `audio-channels` or the lab that measures them today (widened)
-Priority: 25
+Labs: `samples` (widened: its `rules` scene)
 Phase: 1.5
+
+**Done**: `SoundRules` on `Channels::set_rules`, `Emit::importance`, `Emit::middle` and `wander_pitch`, all in
+`engine/audio/channels.hpp`. Where a line of distance is not how a game hears, it hands in a law of its own
+(`SoundRules::law`, `heard_by_ears`). `tests/audio_channels_test.cpp` holds the staged scene, and a law fitted to an
+original program measured from outside gives that program's ear levels at 24 other places to within one and a half 127ths, its choice of the
+sound that gives way, and its ending of a sound that falls silent. The `samples` lab's `rules` scene shows three sets. The
+number of voices is the one `Channels` is made with.
 
 Asked for by the owner on 2027-01-02: what another game needs goes in the engine, and sprite drawing is the
 engine's. The games it is for are a sprite shooter in rooms (Doom, later Duke Nukem 3D) and an original
