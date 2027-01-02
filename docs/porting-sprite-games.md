@@ -166,7 +166,7 @@ a game, and the module hands it names, tables, limits and callbacks.
 | --- | --- | --- |
 | Engine | The lump directory (`IWAD`/`PWAD`, its marker ranges) beside the wad reader in `engine/vfs`; the MIDI sequencer, the compact MIDI form and an FM voice in `engine/audio`, beside the music player; sprites with sides, recolouring, the shadow look and the held layer (M61af); palette pictures through light tables (M61ag); the low stage, runs of pictures and the melt (M61ah); fixed point (M61ai); the line map and typed words (M61aj); sound rules as data (M61ak) | MPL: written from the public format specifications and the FM chip's datasheet only, never from the game's source (`clean-room` skill when a behaviour is only in the source) |
 | Shooter kit (`genres/shooter`) | Unchanged: the movers kit runs the sector machine's brush models, the rules runner's seam takes the module's rules, `map_spec` and the bots' view see the converted map | GPL-2.0-or-later, as today |
-| Bots (`kits/shooterbots`) | Unchanged: the nav is built on the converted brush map as on any other; the game's arsenal and maps' book come from the module | GPL-2.0-or-later |
+| Bots (`kits/shooterbots`) | In matches unchanged: the nav is built on the converted brush map as on any other. The campaign bot (`solo_*.hpp`, M61am) needs no nav and plays on the game's own rooms and lines with its own move; the kit gains a body that cannot jump; the game's arsenal and maps' book come from the module | GPL-2.0-or-later |
 | Classic (`games/shooters_edge/classic`) | The content row (`content/profile.hpp`) and load order for the family's archives; its items' roles in `item_roles` (the game's `Reads` and `Spawns` lists); its palettes and light maps (14 palettes, 34 light levels) beside Quake's one palette and 64 | GPL-2.0-or-later |
 | `kits/gen1` (new, GPL) | The column-post pictures, wall textures built from patches, flats, sprite names and sounds, read from lumps into the engine's types; the map reader with refusals by line, filling `kits/sectors`' form; the state machine a thing runs on; the 2D collision, sight, auto-aim and monster walk; the exact rules of the quality-0 picture, handed to the engine | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
 | `kits/sectors` (new, GPL) | Rooms and walls in a form that names no game (M61al), the converter to the compiler's source (M61h), the machine that moves floors, ceilings and lights (M61k); room left for sloped floors and rooms over rooms, which Duke Nukem 3D has | GPL-2.0-or-later (`LICENSE.md`) |
@@ -211,7 +211,7 @@ The original's lockstep network play is not ported.
 | Remix | Items by role (`classic/item_roles.hpp`), monsters by part (`classic/monster_parts.hpp`), and rows a module lends at run time (`classic/lent_things.hpp`, `classic/lent_monsters.hpp`) | Its rows, said once in its own module |
 | Server, TV, proxy, forward, hub, lists, accounts | Shared by every game through `NetModule`, `HubLook` and `HubBoard` | Its rows |
 | Recordings, films, replays | Every game's own recordings beside our `.ged` | Its `.lmp` recordings read, played by running the game |
-| Bots | `kits/shooterbots` on any brush map, `BotModule` and `bot/<id>` | Its arsenal and its maps' book, on the converted map |
+| Bots | `kits/shooterbots` on any brush map, `BotModule` and `bot/<id>`; the campaign bot of the lab `campaign-play` over any level that answers `WayLevel` | Its arsenal and its maps' book, on the converted map; its rooms and lines as the campaign bot's view |
 | Modern picture | `r_quality` 0 to 10, living lamps, liquids, skies, decals, blood, the enhancer | Lamps told from pictures and things, its floors as liquids, its sprites lit (M61c) |
 | The gates | The features list (`docs/porting/features.md`) and the hooks list (`docs/porting/hooks.md`) | A row for each in the ledger |
 
@@ -220,5 +220,5 @@ The original's lockstep network play is not ported.
 `docs/goals/M61.md` holds the rows, what each waits on and which run side by side. In short: the
 archive, the music, the module's folder and the kit start together; then the 3D map, the sector machine,
 the move and the bar; then the picture beside the original's (the first goal), the weapons, the
-monsters and the level's start and end (playable from start to exit); then the rest of the game, matches,
-what watches them, bots, the 3D move, the modern picture, the second game, and the last features.
+monsters and the level's start and end (playable from start to exit); then at once the bot that plays the
+campaign to test it; then the rest of the game, matches, what watches them, bots in matches, the 3D move, the modern picture, the second game, and the last features.

@@ -22,6 +22,8 @@ Starting missing count, 2027-01-02: 34 (34 at rank 3).
 | final.rules | its program's differences | a body that teleports keeps its height in the first release; a charging skull bounces off the floor, as in the four-episode edition | module | M61ac | missing | rank 3 |
 | final.demos | its recordings play to their end | told by version and archive which program's rules play | module | M61ac | missing | rank 3 |
 | final.maps | all 64 levels converted and finished | from start to exit, secret levels too | module | M61ac | missing | rank 3 |
+| final.yellow_key | the yellow key of TNT's MAP31 | the faulty release marks the level's only yellow key for several players; the mark is taken off as the level loads, by checksum | module | M61ac | missing | rank 3; the owner's one exception to the original's bugs |
+| final.mapfix | the setting `sv_mapfix` | 1 mends known faults of a game's maps, 0 plays them as shipped; the server's word in a match, kept in our recordings, never used for the original's | classic | M61ac | missing | rank 3 |
 
 ## Level packs of the 1998 to 2000 standards: Boom and MBF (`boom.*`)
 

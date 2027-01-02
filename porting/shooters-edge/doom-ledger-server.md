@@ -67,7 +67,7 @@ Starting missing count, 2027-01-02, against main `7807752a`: 36 (2 at rank 1, 17
 | look.truecolour | light without bands | by the room's level and distance in full colour | module | M61y | missing | rank 3 |
 | look.enhance.textures | sharper walls, floors and sprites | the series' enhancer over the archive's pictures, in the player's cache | classic | M61y | missing | rank 3 |
 | look.enhance.sounds | cleaner sounds | the series' sound enhancer | classic | M61y | missing | rank 3 |
-| look.enhance.music | music with better instruments | other voices for the same songs | engine | M61e | missing | rank 1; one voice first, others later |
+| look.enhance.music | music with better instruments | other voices for the same songs | engine | M61y | missing | rank 3; the FM voice is there (M61e), others are not; written by an engine thread |
 | look.lamps | lamps where the map has lights | lamps, torches, bright walls and bright floors become light | module | M61y | missing | rank 3 |
 | look.liquids | nukage, water, blood and lava that live | the series' liquids on the floors with those pictures | module | M61y | missing | rank 3 |
 | look.sky | a better sky | the picture sharpened, or the series' skies | classic | M61y | missing | rank 3 |
