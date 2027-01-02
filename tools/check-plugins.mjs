@@ -279,16 +279,30 @@ const KNOWN_GAPS = {
   // Return to Castle Wolfenstein, still being filled in: each line names the row that closes it.
   rtcw: {
     "bots/": "M77k (its bots play a match from server/ today; the seam that seats them elsewhere is left)",
-    "server rows": "M77k",
     "bots rows": "M77k",
-    "cvars": "M77j (its settings stand in two files, neither by the shape's name)",
     "net cvars": "M77j",
-    "TV in net/": "M77k",
+  },
+  // Doom, still being filled in.
+  doom: {
+    "net/": "M61u",
+    "net rows": "M61u",
+    "net cvars": "M61u",
+    "server/": "M61l",
+    "server rows": "M61l",
+    "hud/": "M61j",
+    "menu/": "M61r",
+    "cvars": "M61r",
+    "OwnLook": "M61r",
+    "bots/": "M61w",
+    "bots rows": "M61w",
+    "effects row": "M61i",
+    "TV in net/": "M61v",
   },
 };
 // The games being ported now: a line left behind for a closed gap warns. A game leaves this set with
-// its last line in KNOWN_GAPS (held below), and from then on is held like the others.
-const STILL_FILLING = new Set(["rtcw"]);
+// its last line in KNOWN_GAPS (held below), and from then on is held like the others. Its folder may
+// still be on its way: its lines stand here before the pull request that adds it.
+const STILL_FILLING = new Set(["rtcw", "doom"]);
 const games = ls(MODULES).filter((id) => ls(`${MODULES}/${id}/defs`).length > 0).sort();
 const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
 if (process.argv.includes("--shape-table")) {
@@ -319,7 +333,7 @@ games.forEach((id, g) => SHAPE.forEach(([name, what], i) => {
 }));
 for (const [id, gaps] of Object.entries(KNOWN_GAPS)) {
   for (const name of Object.keys(gaps)) {
-    if (!games.includes(id) || !SHAPE.some(([n]) => n === name)) err(`KNOWN_GAPS in tools/check-plugins.mjs lists "${name}" for ${id}, which is not a game module or not a seam of SHAPE: take the line out.`);
+    if ((!games.includes(id) && !STILL_FILLING.has(id)) || !SHAPE.some(([n]) => n === name)) err(`KNOWN_GAPS in tools/check-plugins.mjs lists "${name}" for ${id}, which is not a game module or not a seam of SHAPE: take the line out.`);
   }
 }
 
@@ -335,8 +349,8 @@ for (const id of STILL_FILLING) {
 // (docs/porting-games.md § The shell is the default). KNOWN_DEFAULTS lists each one there is
 // today, with the row that ends it or why it is not a default: a hit not listed fails, and so
 // does a listed one that is gone, until its line is taken out (the list only shrinks).
-const GAME_WORD = "(?:quake|q1|qw|nq|q2|q3|rtcw|quake2|quake3|quakeworld)";
-const GAME_TEXT = '"(?:q1|qw|nq|q2|q3|rtcw|quake|quake2|quake3|quakeworld|id1|baseq2|baseq3)"';
+const GAME_WORD = "(?:quake|q1|qw|nq|q2|q3|rtcw|doom|quake2|quake3|quakeworld)";
+const GAME_TEXT = '"(?:q1|qw|nq|q2|q3|rtcw|doom|quake|quake2|quake3|quakeworld|id1|baseq2|baseq3)"';
 const GAME_DEFAULTS = [
   ["a default naming a game", new RegExp(`\\b[\\w:<>]+[\\s*&]+\\w+\\s*=\\s*(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*[;,)]`)],
   ["a fallback naming a game", new RegExp(`(?:\\?[^:;]*:\\s*|value_or\\(\\s*)(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*[;)]`)],
@@ -380,7 +394,7 @@ KNOWN_DEFAULTS.forEach(([p, snip], k) => {
 // TEST or GE_LAB where the game may be off (outside a positive guard), must not include the
 // module's headers at all: it would vanish from that build without a word. Reach the game through
 // a shared seam, or split the part that needs the module into a file of its own.
-const GUARDED_IDS = ["q1", "q2", "q3", "rtcw"];
+const GUARDED_IDS = ["q1", "q2", "q3", "rtcw", "doom"];
 for (const f of files(".").filter((p) => /\.cpp$/.test(p) && !p.startsWith("build/"))) {
   const text = readFileSync(join(ROOT, f), "utf8");
   if (!/\bSE_BUILT_[A-Z0-9]+\b/.test(text)) continue;
