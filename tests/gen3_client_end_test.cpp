@@ -190,8 +190,7 @@ TEST(a_client_says_nothing_while_a_game_state_comes_in_pieces) {
   std::string noise;  // what the wire's code makes no shorter
   ge::core::Rng rng = ge::core::make_rng(7);
   for (int i = 0; i < 3800; i++) noise += char(ge::core::int_in(rng, '0', 'z'));
-  for (int i = 0; i < 4; i++)
-    pair.server.game.strings[size_t(30 + i)] = noise.substr(size_t(i) * 950, 950);
+  for (size_t i = 0; i < 4; i++) pair.server.game.strings[30 + i] = noise.substr(i * 950, 950);
   // The pieces as the server cuts them, held back with all that follows them.
   std::deque<std::vector<uint8_t>> pieces;
   const auto frame = [&] {
