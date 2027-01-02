@@ -1,8 +1,7 @@
-Status: open
+Status: done
 Milestone: **A low stage, runs of pictures and the melt**: a game drawn at its own small size, pictures that move in its own ticks, and the screen running down into the next
 Exit: The lab draws a 2D scene at 320 by 200 shown four to three and at two other sizes with even pixels, plays runs of pictures at 35 and 60 ticks a second to the exact frame, and melts one screen into another; each equal to its CPU twin
-Labs: `gpu-low-stage` (planned)
-Priority: 25
+Labs: `gpu-low-stage`
 Phase: 1.5
 
 Asked for by the owner on 2027-01-02: what another game needs goes in the engine, and sprite drawing is the
@@ -26,3 +25,6 @@ transitions, `kits/bsp/anim.hpp` for the idea of a sequence; that kit is GPL, so
 - **Written in:** engine; the thread works under MPL-2.0.
 - **Starts after:** M61ag.
 - **Can run beside:** M61d to M61g, M61ai, M61ak.
+
+Done: `render/low_stage.hpp`, `loop/picture_run.hpp`, `ui/melt.hpp`, and `with melt` between a film's
+scenes. docs/rendering.md § A low stage.
