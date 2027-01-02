@@ -59,11 +59,13 @@ bool rtcw_campaign_map(const ge::classic::content::SearchPath& files, std::strin
           from[from.size() - kShared.size() - 1] == '\\');
 }
 
-const ge::gen3::PackGame kRtcwPackGame{.server_program = "qagame_mp_x86.dll",
-                                       .client_program = "cgame_mp_x86.dll",
-                                       .menus_program = "ui_mp_x86.dll",
-                                       .stock = &rtcw_stock_pack,
-                                       .read_counts = &rtcw_pack_read_counts};
+const ge::gen3::PackGame kRtcwPackGame{
+    .server_program = "qagame_mp_x86.dll",
+    .client_program = "cgame_mp_x86.dll",
+    .menus_program = "ui_mp_x86.dll",
+    .stock = &rtcw_stock_pack,
+    .read_counts = &rtcw_pack_read_counts,
+    .own_packs_from = "Return to Castle Wolfenstein's last update (1.41)"};
 
 void rtcw_tell_packs(ToldPacks& told, const RtcwPacksNow& now,
                      const ge::classic::content::SearchPath& files, RtcwMpServerEnd& end,

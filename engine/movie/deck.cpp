@@ -617,6 +617,8 @@ void MovieDeck::has(const std::string& about) const {
   for (const Figure& f : s.figures) {
     std::string line = "figure " + f.name + ":";
     for (const Clip& c : f.clips) line += " " + c.name + words("(%.1fs)", c.seconds);
+    if (f.face) line += "; a face that moves (smiles, blinks)";
+    if (f.limbs) line += "; limbs that bend";
     say(line);
   }
   // Many of a kind are counted until they are asked for.
@@ -810,6 +812,29 @@ void MovieDeck::stage() {
   save_ = std::move(save);
 }
 
+// A picture that is kept is taken once all in it is as it will stay; the game goes on drawing the
+// moment meanwhile, so that it gets there.
+bool MovieDeck::waits_for_pictures() {
+  const bool keeps = save_ || sheet_asked_ || sheet_ || !still_asked_.words.empty();
+  if (!keeps || !host_.unfinished) return false;
+  double t = save_    ? save_as_.from + static_cast<double>(save_->frame()) / save_as_.fps
+             : sheet_ ? sheet_->time()
+                      : at_;
+  for (const std::string& w : still_asked_.words)
+    if (const double said = read_time(w); said >= 0) t = said;
+  Moment next = moment_at(*plan_, std::min(t, plan_->seconds));
+  const std::string why = host_.unfinished(next);
+  if (why.empty()) {
+    waits_told_ = false;
+    return false;
+  }
+  if (!waits_told_) console_.print("The pictures wait: " + why + ".");
+  waits_told_ = true;
+  if (track_) track_->silence(stems());
+  now_ = std::move(next);
+  return true;
+}
+
 const Moment* MovieDeck::frame(double dt) {
   std::erase_if(kept_, [&](const Kept& k) { return !k.track->reads(stems()); });
   go_on();
@@ -820,6 +845,7 @@ const Moment* MovieDeck::frame(double dt) {
   }
   if (phase_ == Phase::loading) stage();
   if (phase_ != Phase::playing) return plan_ ? &now_ : nullptr;
+  if (waits_for_pictures()) return &now_;
   if (save_) {
     std::string error;
     at_ = save_as_.from + static_cast<double>(save_->frame()) / save_as_.fps;

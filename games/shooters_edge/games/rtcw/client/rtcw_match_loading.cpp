@@ -1,10 +1,11 @@
 // ge:summary Return to Castle Wolfenstein's match loading picture and connecting screen laid out
 // ge:keywords rtcw rtcw_joining_pieces rtcw_level_shot join-step centred-line
-// ge:keywords download-progress
+// ge:keywords download-progress server-answer
 // ge:skill ui net
 // ge:test tests/rtcw_match_loading_test.cpp
 #include "shooters_edge/games/rtcw/client/rtcw_match_loading.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "gen3/screen_field.hpp"
@@ -43,6 +44,38 @@ std::string step_line(const JoinShown& shown) {
       break;
   }
   return hud::rtcw_say("Awaiting gamestate...");
+}
+
+// What the server says while it lets nobody in (it is full, it wants a password): a line each,
+// broken between words where it would leave the picture.
+void answer_pieces(std::string_view words, const g3::MenuFonts& fonts,
+                   std::vector<g3::MenuPiece>& out) {
+  constexpr float kFirstFoot = 306, kApart = 22, kWidest = g3::kFieldWide - 40;
+  constexpr int kMost = 6;
+  std::string line;
+  int put = 0;
+  const auto end_line = [&] {
+    if (!line.empty() && put < kMost)
+      out.push_back(centred(std::move(line), kFirstFoot + kApart * float(put++), fonts));
+    line.clear();
+  };
+  while (!words.empty()) {
+    const size_t stop = std::min(words.find_first_of(" \n"), words.size());
+    if (stop > 0) {
+      std::string longer = line;
+      if (!longer.empty()) longer += ' ';
+      longer += words.substr(0, stop);
+      if (!line.empty() && float(fonts.width(longer, kLetters)) > kWidest) {
+        end_line();
+        longer = words.substr(0, stop);
+      }
+      line = std::move(longer);
+    }
+    if (stop == words.size()) break;
+    if (words[stop] == '\n') end_line();
+    words.remove_prefix(stop + 1);
+  }
+  end_line();
 }
 
 // The file coming down, on a grey band: what is told of it, a line each, and below the band how
@@ -123,6 +156,7 @@ void rtcw_joining_pieces(const JoinShown& shown, const g3::MenuFonts& fonts,
     out.push_back(centred(step_line(shown), kStepFoot, fonts));
   else
     download_pieces(shown, fonts, out);
+  if (shown.file.empty()) answer_pieces(shown.answer, fonts, out);
 }
 
 }  // namespace shooters_edge::client

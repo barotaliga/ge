@@ -210,6 +210,27 @@ TEST(it_waits_for_the_next_map_and_keeps_the_last_picture) {
   CHECK(kept == 1 && g.deck->at() > 0.9);  // once for the whole dissolve
 }
 
+TEST(a_kept_picture_waits_until_all_in_it_is_final) {
+  Game g;
+  g.film(kFilm);
+  bool making = true;
+  mv::MovieHost h = g.host();
+  h.unfinished = [&](const mv::Moment&) { return making ? "textures are being enhanced" : ""; };
+  g.remake(h);
+  g.type("movie_play night");
+  for (int i = 0; i < 6; i++) g.deck->frame(0.1);
+  const double at = g.deck->at();
+  CHECK(g.deck->playing() && at > 0.2);  // the film itself goes on
+  g.type("movie_sheet 2");
+  for (int i = 0; i < 6; i++) CHECK(g.deck->frame(0.1) != nullptr);
+  CHECK(!fs::exists(g.at / "movies/stills/night-sheet.png"));
+  const std::string told = "The pictures wait: textures are being enhanced.";
+  CHECK(g.said.find(told) != g.said.npos && g.said.find(told) == g.said.rfind(told));
+  making = false;
+  for (int i = 0; i < 6; i++) g.deck->frame(0.1);
+  CHECK(fs::exists(g.at / "movies/stills/night-sheet.png"));
+}
+
 TEST(a_damaged_pack_and_another_version_of_the_map_are_named) {
   Game g;
   std::string map = "hall, first";
