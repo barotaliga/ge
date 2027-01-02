@@ -128,9 +128,10 @@ TEST(models_past_the_gpus_room_are_left_out_and_no_more_than_needed) {
     gr::MorphModel& mm = morphs.emplace_back();
     mm.positions.assign(frames, std::vector<float>(12));
   }
-  CHECK(wm::past_room(morphs, 80 * 64, 4).empty());
-  CHECK(wm::past_room(morphs, 60 * 64, 4) == std::vector<uint32_t>{2});
-  CHECK((wm::past_room(morphs, 20 * 64, 4) == std::vector<uint32_t>{1, 2}));
-  CHECK(wm::past_room(morphs, 60 * 64, 2) == std::vector<uint32_t>{1});  // the rest are spare
+  CHECK(wm::past_room(morphs, 80 * uint64_t{64}, 4).empty());
+  CHECK(wm::past_room(morphs, 60 * uint64_t{64}, 4) == std::vector<uint32_t>{2});
+  CHECK((wm::past_room(morphs, 20 * uint64_t{64}, 4) == std::vector<uint32_t>{1, 2}));
+  CHECK(wm::past_room(morphs, 60 * uint64_t{64}, 2) ==
+        std::vector<uint32_t>{1});  // the rest are spare
   CHECK((wm::past_room(morphs, 0, 2) == std::vector<uint32_t>{1, 0}));
 }
