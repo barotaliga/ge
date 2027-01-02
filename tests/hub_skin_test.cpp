@@ -232,7 +232,8 @@ TEST(hub_skin_map_tiles_show_each_maps_picture_once_drawn_behind_a_live_matchs) 
   waiting = 0;
   h = map_tiles(&stills, maps, waiting);
   CHECK(waiting == 0 && has(h, "<img src=\"/still/q1/dm2.jpg\"") && !has(h, "/still/q1/lacking"));
-  CHECK(has(h, "class=\"mapname\"><span class=\"gl\"") && has(h, "<li class=\"skin s-q1\">"));
+  CHECK(has(h, "class=\"mapname\"><span class=\"gl\"") &&
+        has(h, "<li class=\"skin s-q1\" data-map="));
   CHECK(stills.still("q1", "dm2") != nullptr && stills.still("q1", "dm2")->width == 32);
   ge::test::clear_dir(c.cache);
 }

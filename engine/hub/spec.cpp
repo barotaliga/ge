@@ -22,6 +22,8 @@ std::vector<HubGame> hub_plays(const HubSpec& spec) {
   one.map_files = spec.map_files;
   one.preview_files = spec.preview_files;
   one.map_shown = spec.map_shown;
+  one.popular_maps = spec.popular_maps;
+  one.built_in_maps = spec.built_in_maps;
   return {std::move(one)};
 }
 

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <set>
 #include <utility>
@@ -27,6 +28,7 @@
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
+#include "hub/map_groups.hpp"
 #include "hub/map_tiles.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/picture_buttons.hpp"
@@ -550,6 +552,21 @@ std::vector<std::string> play_maps(const HubSpec& spec, const Site& site) {
   return maps;
 }
 
+// One game's maps in their groups, each group's tiles under its heading.
+std::string grouped_tiles(const Site& site, const std::vector<MapGroup>& groups,
+                          const std::function<MapTile(const std::string&)>& tile, int& waiting) {
+  std::string h;
+  for (const MapGroup& g : groups) {
+    std::vector<MapTile> tiles;
+    tiles.reserve(g.maps.size());
+    for (const std::string& m : g.maps) tiles.push_back(tile(m));
+    h += "<section class=\"mapgroup\">";
+    if (!g.name.empty()) h += "<h4>" + g.name + "</h4>";
+    h += map_tiles(site.stills, tiles, waiting) + "</section>";
+  }
+  return h;
+}
+
 // `/play`: the maps the packs beside the viewer hold, each a Play page.
 // The maps of `site`'s several games as tiles: a heading a game, or `only` that one's.
 std::string play_lists(const Site& site, const std::string& only, std::set<std::string>& games,
@@ -560,15 +577,20 @@ std::string play_lists(const Site& site, const std::string& only, std::set<std::
     const GameFiles f = site.games->files(g.id);
     if (f.state == FilesState::open && f.maps->empty()) continue;
     if (f.state == FilesState::none && only.empty()) continue;
+    h += "<section class=\"mapgame\">";
     if (only.empty()) h += "<h3>" + html_escape(g.name) + "</h3>";
     if (f.state != FilesState::open) {
+      if (f.state == FilesState::opening) waiting++;  // the page looks again
       h += "<p class=\"none\">" +
-           (f.state == FilesState::opening ? std::string(kOpening) : html_escape(f.why)) + "</p>";
+           (f.state == FilesState::opening ? std::string(kOpening) : html_escape(f.why)) +
+           "</p></section>";
       continue;
     }
-    std::vector<MapTile> tiles;
-    for (const std::string& m : *f.maps) tiles.push_back({g.id, m, "/play/" + g.id + "/" + m});
-    h += map_tiles(site.stills, tiles, waiting);
+    h += grouped_tiles(
+             site, map_groups(*f.maps, g.popular_maps, g.built_in_maps),
+             [&](const std::string& m) { return MapTile{g.id, m, "/play/" + g.id + "/" + m}; },
+             waiting) +
+         "</section>";
     games.insert(g.id);
   }
   return h;
@@ -605,21 +627,27 @@ Answer play_list(const HubSpec& spec, const Site& site, const std::string& only)
   } else {
     h += "<p>Play a match against bots here in the page, on any map this hub holds. The game "
          "runs in your browser; only the map's own files are downloaded.</p>";
-    std::vector<MapTile> tiles;
-    for (const std::string& m : maps) {
+    const auto tile = [&](const std::string& m) {
       std::string game;  // the first whose content holds it
       for (const std::string& g : spec.games)
         if (game.empty() && site.stills && site.stills->holds(g, m)) game = g;
-      tiles.push_back({game, m, "/play/" + m});
       games.insert(game);
-    }
+      return MapTile{game, m, "/play/" + m};
+    };
     if (site.free()) h += own_map_form(site, only);
-    if (!tiles.empty()) h += map_tiles(site.stills, tiles, waiting);
-    h += lists;
+    const std::string shown =
+        lists +
+        grouped_tiles(site, map_groups(maps, spec.popular_maps, spec.built_in_maps), tile, waiting);
+    if (!shown.empty())
+      h += map_search_field() + map_list_open(waiting > 0) + shown + map_list_shut();
   }
   h += "</main>" + foot();
-  h.insert(0, head(spec, "Play", waiting > 0, waiting > 0 ? 10 : 0));
+  h.insert(0, head(spec, "Play", false));
   std::string links;
+  // With a script the list takes its pictures in as they come (map_groups.hpp).
+  if (waiting > 0)
+    links += "<noscript><meta http-equiv=\"refresh\" content=\"" + std::to_string(kMapPicturesS) +
+             "\"></noscript>";
   for (const std::string& g : games)
     if (site.stills && site.stills->skin(g)) links += skin_link(g);
   h.insert(h.find("</head>"), links);
@@ -699,9 +727,11 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
        "looks, and the round buttons at the right fire, jump and change weapon.</p>";
   h += "</section><aside>" + side_panel(side_empty(), look, skin) +
        "<h3>Other maps</h3><ul class=\"also\">";
-  for (const std::string& m : maps)
-    if (m != map)
-      h += "<li><a href=\"" + at + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
+  for (const MapGroup& g : played ? map_groups(maps, played->popular_maps, played->built_in_maps)
+                                  : map_groups(maps, spec.popular_maps, spec.built_in_maps))
+    for (const std::string& m : g.maps)
+      if (m != map)
+        h += "<li><a href=\"" + at + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
   h += "</ul></aside></main>" + follow_script() + foot();
   return worn(skin, look, html(200, std::move(h), 3600));
 }
