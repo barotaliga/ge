@@ -234,14 +234,14 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
             : std::string("if(old){bar.hidden=true;line.className=\"none\";line.textContent=\"This "
                           "browser is too old to draw the game. Update it (an iPhone or iPad needs "
                           "iOS 27), or open it in the game instead.\";return;}")) +
-       "var file=\"/viewer/" + name + "\"+(old?\"" + kOlder +
-       "\":\"\");"
+       "var script=old?\"/viewer/" + name + kOlder + ".js\":\"/viewer/" + name +
+       ".js\";"
        "function start(){var "
-       "s=document.createElement(\"script\");s.src=file+\".js\";s.onerror=function(){line."
+       "s=document.createElement(\"script\");s.src=script;s.onerror=function(){line."
        "className=\"none stopped\";line.textContent=\"The viewer "
        "could not be loaded from this hub. Load the page again to "
        "retry.\";};document.body.appendChild(s);}"
-       "fetch(file+\".wasm\").then(function(r){if(!r.ok||!r.body)throw 0;"
+       "fetch(script.replace(/js$/,\"wasm\")).then(function(r){if(!r.ok||!r.body)throw 0;"
        "total=+r.headers.get(\"X-Ge-Size\")||0;var rd=r.body.getReader();"
        "function step(){return rd.read().then(function(d){if(d.done)return;parts.push(d.value);"
        "got+=d.value.length;if(total){bar.max=total;bar.value=Math.min(got,total);}"
