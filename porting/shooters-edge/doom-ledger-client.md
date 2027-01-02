@@ -1,10 +1,10 @@
 # Doom ledger: files, map, picture, sound, settings and recordings
 
-Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ecab2a140b30c, folder `DOOM/linuxdoom-1.10/`. Doom II is the same program, so its items are here too.
+Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ecab2a140b30c, folder `DOOM/linuxdoom-1.10/`. Doom II is a game of its own on the same kit; the original's source is one program for both, so its items are here too.
 
 This half: everything around the rules: the archive, the map as read and as turned into 3D, the picture at quality 0, sound and music, settings, keys, the command line, the clock and recordings.
 
-Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
+Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `doom` for `games/shooters_edge/games/doom/`, `doom2` for `games/shooters_edge/games/doom2/`, `module` for a row each of the two games' modules fills in for itself); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
 
 ## Totals
 
@@ -23,9 +23,9 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | engine.runs | runs of pictures in a game's own ticks | frames, each held a number of ticks, looping, stopping or going on to another run; for walls, floors, sprites and the hand | engine | M61ah | done | rank 1; `render/low_stage.hpp`, `loop/picture_run.hpp`, `ui/melt.hpp` |
 | engine.turns | angles as whole numbers | a full turn is 32 bits and wraps; to and from radians | engine | M61ai | done | rank 1; `core/fixed_point.hpp` |
 | engine.typed | typed words | a word typed during play is told to the game, with the characters after it when it asks for some | engine | M61aj | missing | rank 2; the cheats (`cheat.*`) use it |
-| snd.numbers | its numbers for the engine's sound rules | full and silent distances, the floor on map 8, sides, voices, pitch ranges and which sound gives way | module | M61p | missing | rank 1 |
-| pic.numbers | its numbers for the engine's low stage | 320 by 200, its shape, and when columns are doubled | module | M61i | missing | rank 1 |
-| frame.wipe.when | when the screen melts, and where each strip starts | between kinds of screen; the starts come from the game's own chance | module | M61o | missing | rank 1 |
+| snd.numbers | its numbers for the engine's sound rules | full and silent distances, the floor on map 8, sides, voices, pitch ranges and which sound gives way | gen1 | M61p | missing | rank 1 |
+| pic.numbers | its numbers for the engine's low stage | 320 by 200, its shape, and when columns are doubled | gen1 | M61i | missing | rank 1 |
+| frame.wipe.when | when the screen melts, and where each strip starts | between kinds of screen; the starts come from the game's own chance | gen1 | M61o | missing | rank 1 |
 
 ## The archive and its lumps (`file.*`)
 
@@ -114,8 +114,8 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | pic.hand.fuzz | the weapon while invisible | the same shadow look, blinking back as it runs out | engine | M61af | done | rank 1; the game hands in its frames, sides, places and colours; `render/sprites.hpp`, `render/sprite_set.hpp` |
 | pic.tint | the palette's tints | hurt, pickup and suit change the whole screen's palette | engine | M61ag | done | rank 1; the game says which table or palette, and when; `render/palette_frame.hpp`, `render/palette_light.hpp` |
 | pic.gamma | five brightness steps | F11 walks 0 to 4 with a message for each | classic | M61r | missing | rank 2; the shared brightness setting; its five steps and words handed in |
-| pic.anim.flats | floors that move | 9 runs of pictures (nukage, water, lava, blood, rocks, slime), 8 tics a picture | module | M61i | missing | rank 1 |
-| pic.anim.walls | walls that move | 13 runs (blood, fire, falls, fountains, the brain's wall), 8 tics a picture | module | M61i | missing | rank 1 |
+| pic.anim.flats | floors that move | 9 runs of pictures (nukage, water, lava, blood, rocks, slime), 8 tics a picture | gen1 | M61i | missing | rank 1 |
+| pic.anim.walls | walls that move | 13 runs (blood, fire, falls, fountains, the brain's wall), 8 tics a picture | gen1 | M61i | missing | rank 1 |
 | pic.scroll | a wall that slides | one kind of line moves its picture one pixel a tic to the left | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
 | pic.limits | the original's drawing limits | 128 floor areas, 256 wall pieces, 128 sprites: past them it stops or drops things | none | none | not-taken | our design: nothing is dropped; no shipped map passes the limits in play |
 | pic.drones | side screens | extra machines in a net game show the view turned left or right | none | none | not-taken | our design: one window; a multi-view is the engine's |
@@ -126,7 +126,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| snd.table | the sound list | 108 effects, each with a file name, a priority and whether its pitch wanders; the chaingun uses the pistol's | module | M61p | missing | rank 1 |
+| snd.table | the sound list | 108 effects, each with a file name, a priority and whether its pitch wanders; the chaingun uses the pistol's | gen1 | M61p | missing | rank 1 |
 | snd.channels | three sounds at a time | `snd_channels` 3 by default; a new sound takes an idle voice, else the least important one, else is not heard | engine | M61ak | done | rank 1; `r_look` decides: the original's three, or the engine's count; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
 | snd.origin | one sound from one thing | a thing's new sound ends its last one | engine | M61ak | done | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
 | snd.distance | loudness by distance | full to 160 units, silent at 1200; on map 8 of an episode never below a floor | engine | M61ak | done | rank 1; on `engine/audio/channels.hpp`; the game hands in its numbers (`snd.numbers`); `audio/channels.hpp` |
@@ -140,7 +140,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | snd.music.fm | the FM voice | two pairs of operators played from the archive's own instruments, as a Sound Blaster did | engine | M61e | done | rank 1; `engine/audio`, lab `music-fm` |
 | snd.music.level | a song for each level | a table by episode and map; the fourth episode borrows from the first three | module | M61p | missing | rank 1 |
 | snd.music.other | songs beside the levels | title, menu, intermission, story, bunny, victory, and Doom II's own | module | M61p | missing | rank 1 |
-| snd.music.cheat | the music cheat | picks a level's song by its number | module | M61r | missing | rank 2 |
+| snd.music.cheat | the music cheat | picks a level's song by its number | gen1 | M61r | missing | rank 2 |
 | snd.speaker | the speaker's beeps | the `DP` lumps, for a machine with no card | none | none | not-taken | no machine we run on needs it |
 | snd.card | card settings | port, interrupt and card kind, kept by the DOS setup program | none | none | not-taken | the engine's audio device has its own settings |
 
@@ -151,17 +151,17 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | cvar.mouse_sensitivity | `mouse_sensitivity 5` | 0 to 9 from the menu | classic | M61r | missing | rank 2; the series' sensitivity with the original's scale as the default |
 | cvar.sfx_volume | `sfx_volume 8` | 0 to 15 | classic | M61r | missing | rank 2 |
 | cvar.music_volume | `music_volume 8` | 0 to 15 | classic | M61r | missing | rank 2 |
-| cvar.show_messages | `show_messages 1` | pickup and other messages shown | module | M61r | missing | rank 2 |
+| cvar.show_messages | `show_messages 1` | pickup and other messages shown | classic | M61r | missing | rank 2 |
 | cvar.keys.move | `key_right`, `key_left`, `key_up`, `key_down` | the arrows | classic | M61r | missing | rank 2 |
 | cvar.keys.strafe | `key_strafeleft`, `key_straferight` | `,` and `.` | classic | M61r | missing | rank 2 |
 | cvar.keys.act | `key_fire`, `key_use`, `key_strafe`, `key_speed` | Ctrl, space, Alt, Shift | classic | M61r | missing | rank 2 |
 | cvar.mouse | `use_mouse 1`, `mouseb_fire 0`, `mouseb_strafe 1`, `mouseb_forward 2` | which button does what | classic | M61r | missing | rank 2 |
 | cvar.joystick | `use_joystick 0`, `joyb_fire 0`, `joyb_strafe 1`, `joyb_use 3`, `joyb_speed 2` | a joystick's buttons | classic | M61r | missing | rank 2; through the engine's gamepad bindings |
-| cvar.screenblocks | `screenblocks 9` | the view's size | module | M61r | missing | rank 2; the series' `viewsize` names it too |
-| cvar.detaillevel | `detaillevel 0` | 1 is low detail | module | M61r | missing | rank 2 |
-| cvar.snd_channels | `snd_channels 3` | voices for effects | module | M61r | missing | rank 2 |
-| cvar.usegamma | `usegamma 0` | 0 to 4 | module | M61r | missing | rank 2 |
-| cvar.chatmacro | `chatmacro0` to `chatmacro9` | ten lines sent with Alt and a digit | module | M61r | missing | rank 2 |
+| cvar.screenblocks | `screenblocks 9` | the view's size | classic | M61r | missing | rank 2; the series' `viewsize` names it too |
+| cvar.detaillevel | `detaillevel 0` | 1 is low detail | classic | M61r | missing | rank 2 |
+| cvar.snd_channels | `snd_channels 3` | voices for effects | classic | M61r | missing | rank 2 |
+| cvar.usegamma | `usegamma 0` | 0 to 4 | classic | M61r | missing | rank 2 |
+| cvar.chatmacro | `chatmacro0` to `chatmacro9` | ten lines sent with Alt and a digit | classic | M61r | missing | rank 2 |
 | cvar.mb_used | `mb_used 2` | megabytes the game takes | none | none | not-taken | the engine holds its own memory |
 | cvar.device | `mousedev`, `mousetype`, `sndserver` | device names of one old system | none | none | not-taken | the platform layer does this |
 | cvar.file | the settings file | a name, tabs and a value a line; words in quotes; written at quit; read from another place with `-config` | classic | M61r | missing | rank 2; our own cfg; the old file is read once if the player points at it |
@@ -170,13 +170,13 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| input.walk | walking and running | ahead 25 or 50, sideways 24 or 40, turning 640 or 1280, for a tic | module | M61l | missing | rank 1 |
-| input.turn.slow | slow start of a turn | 320 for the first 6 tics of a turn with the keys | module | M61l | missing | rank 1 |
-| input.mouse | the mouse | sideways turns, or strafes with the strafe button; forward walks; scaled by sensitivity + 5 over 10 | module | M61l | missing | rank 1; mouse look for Quake's move and by choice |
-| input.clamp | the top speed | sums over 50 are cut; strafe-running is faster than running, as in the original | module | M61l | missing | rank 1 |
-| input.double | double click to use | two clicks of the strafe or forward button within 20 tics press use | module | M61l | missing | rank 1 |
-| input.weapon | weapon keys | 1 to 8; the chainsaw shares 1, the super shotgun shares 3 | module | M61m | missing | rank 1 |
-| input.turbo | `-turbo` | speeds from 10 to 400 percent; a net game tells who is over 100 | module | M61u | missing | rank 2; a server's rule |
+| input.walk | walking and running | ahead 25 or 50, sideways 24 or 40, turning 640 or 1280, for a tic | gen1 | M61l | missing | rank 1 |
+| input.turn.slow | slow start of a turn | 320 for the first 6 tics of a turn with the keys | gen1 | M61l | missing | rank 1 |
+| input.mouse | the mouse | sideways turns, or strafes with the strafe button; forward walks; scaled by sensitivity + 5 over 10 | gen1 | M61l | missing | rank 1; mouse look for Quake's move and by choice |
+| input.clamp | the top speed | sums over 50 are cut; strafe-running is faster than running, as in the original | gen1 | M61l | missing | rank 1 |
+| input.double | double click to use | two clicks of the strafe or forward button within 20 tics press use | gen1 | M61l | missing | rank 1 |
+| input.weapon | weapon keys | 1 to 8; the chainsaw shares 1, the super shotgun shares 3 | gen1 | M61m | missing | rank 1 |
+| input.turbo | `-turbo` | speeds from 10 to 400 percent; a net game tells who is over 100 | gen1 | M61u | missing | rank 2; a server's rule |
 | input.specials | pause and save in the move | carried as special buttons so that every player's game does it on the same tic | none | none | not-taken | our design: the server pauses and saves |
 | input.freelook | looking up and down | the original has none; shots find their height by themselves | classic | M61x | missing | rank 2; off by default with Doom's own move; on with Quake's |
 
@@ -188,12 +188,12 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | arg.file | `-file` | archives added | classic | M61f | missing | rank 1 |
 | arg.warp | `-warp`, `-episode`, `-skill` | straight into a map at a skill | classic | M61o | missing | rank 1 |
 | arg.wart | `-wart` | a loose map file opened | none | none | not-taken | a level builder's help; `map` opens a loose file |
-| arg.nomonsters | `-nomonsters` | no monsters | module | M61o | missing | rank 1 |
-| arg.respawn | `-respawn` | monsters come back | module | M61o | missing | rank 1 |
-| arg.fast | `-fast` | fast monsters | module | M61o | missing | rank 1 |
-| arg.deathmatch | `-deathmatch`, `-altdeath` | the two deathmatch rules | module | M61u | missing | rank 2 |
-| arg.timer | `-timer`, `-avg` | minutes a deathmatch level lasts; `-avg` is 20 | module | M61u | missing | rank 2 |
-| arg.turbo | `-turbo` | see `input.turbo` | module | M61u | missing | rank 2 |
+| arg.nomonsters | `-nomonsters` | no monsters | gen1 | M61o | missing | rank 1 |
+| arg.respawn | `-respawn` | monsters come back | gen1 | M61o | missing | rank 1 |
+| arg.fast | `-fast` | fast monsters | gen1 | M61o | missing | rank 1 |
+| arg.deathmatch | `-deathmatch`, `-altdeath` | the two deathmatch rules | gen1 | M61u | missing | rank 2 |
+| arg.timer | `-timer`, `-avg` | minutes a deathmatch level lasts; `-avg` is 20 | gen1 | M61u | missing | rank 2 |
+| arg.turbo | `-turbo` | see `input.turbo` | gen1 | M61u | missing | rank 2 |
 | arg.record | `-record`, `-maxdemo` | records a game into a file of at most so many kilobytes | classic | M61t | missing | rank 2; through our `record`, no size limit |
 | arg.playdemo | `-playdemo`, `-timedemo` | plays a recording, or plays it as fast as it can and tells the count | classic | M61t | missing | rank 2 |
 | arg.loadgame | `-loadgame` | starts from a saved game | classic | M61s | missing | rank 2 |
@@ -209,7 +209,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| frame.tic | 35 tics a second | the whole game moves in steps of 1/35 second | module | M61l | missing | rank 1 |
+| frame.tic | 35 tics a second | the whole game moves in steps of 1/35 second | gen1 | M61l | missing | rank 1 |
 | frame.rate | one picture a tic | never more than 35 pictures a second | classic | M61i | missing | rank 1; quality 0 with the original's steps; smooth between steps above it, by the setting every game has |
 | frame.stop | the world stops in a menu | in a single player game, with a menu open or paused | classic | M61r | missing | rank 2 |
 | frame.order | the order of a tic | players think, then every thing in the order it was made, then lines and lights, then monsters and items due back | gen1 | M61l | done | rank 1; `gen1/order.hpp`; the module fills the list |
@@ -224,11 +224,11 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| demo.header | the recording's head | version, skill, episode, map, rules and who plays: 13 bytes | module | M61t | missing | rank 2 |
-| demo.moves | the moves | four bytes a player a tic: ahead, sideways, turn by its high byte, buttons; one byte ends it | module | M61t | missing | rank 2 |
+| demo.header | the recording's head | version, skill, episode, map, rules and who plays: 13 bytes | gen1 | M61t | missing | rank 2 |
+| demo.moves | the moves | four bytes a player a tic: ahead, sideways, turn by its high byte, buttons; one byte ends it | gen1 | M61t | missing | rank 2 |
 | demo.play | the archive's recordings play to their end | three or four attract recordings, made on version 1.9 | module | M61t | missing | rank 2; the best proof that movement, monsters and chance match |
-| demo.versions | older recordings | the original refuses another version with a line | module | M61t | missing | rank 2; 1.9 read; others refused by name |
-| demo.record | a game recorded | the turn is rounded to what the file can hold while recording | module | M61t | missing | rank 2 |
+| demo.versions | older recordings | the original refuses another version with a line | gen1 | M61t | missing | rank 2; 1.9 read; others refused by name |
+| demo.record | a game recorded | the turn is rounded to what the file can hold while recording | gen1 | M61t | missing | rank 2 |
 | demo.end | how a recording ends | `q` stops recording; the original then quits telling the file's name | classic | M61t | missing | rank 2 |
 | demo.time | `timed N gametics in M realtics` | the line after a timed recording | classic | M61t | missing | rank 2 |
 | demo.ours | our own recordings of Doom | every match recorded and played as the other games' are, seeking and smooth | classic | M61v | missing | rank 2 |

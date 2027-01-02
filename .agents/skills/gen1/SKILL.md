@@ -7,7 +7,8 @@ description: "Use for kits/gen1 in gameengine2: the first engine generation's fi
 
 `kits/gen1/` (`ge_gen1`, namespace `ge::gen1`, GPL-2.0-or-later) reads the files of the games of flat
 rooms and picture figures, Doom and Doom II, and moves bodies through their maps as those games do. It is named by its generation, never by a game, and it
-names none: names, limits and tables are the module's, handed in (row M61; the ledger is
+names none. What both games have is its own, once, rules and tables alike (`gen1/stock/`); what only one game has is
+that game's module's, handed in as rows after them (`docs/goals/M61.md` § Two games on one kit; the ledger is
 `porting/shooters-edge/doom-ledger-*.md`).
 
 | File | What |
@@ -41,7 +42,10 @@ Only the generation's own file forms, its own move, sight and aim, and the quirk
   light, the shadow look. The kit reads names and bytes into the engine's types.
 - **Rooms and walls**, the 3D converter and the machine that moves rooms are `kits/sectors`, shared
   with later games. This kit fills the form in and adds only what its file has more.
-- **What a number means is the module's**: a line's kind, a room's kind, a thing's type, map names.
+- **What both games have is here, once**: weapons, items, things, the shared monsters, what a line's or a room's kind does, the bar.
+  As data in `gen1/stock/`, apart from the readers and the move, and open at the end: a game adds rows, so nothing here
+  switches over a closed list of kinds, and a kind's odd rule is a field of its row.
+- **What one game has alone is its module's**: levels and their order, names, songs, stories, what a last death sets off.
 
 ## Rules
 

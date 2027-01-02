@@ -41,7 +41,7 @@ keep their numbers, each game's row is its own file):
 | Phase | Game | Row | Tier and source |
 | --- | --- | --- | --- |
 | 1.4 | Return to Castle Wolfenstein | M77 | Done. GPL-3.0-or-later module; links the Quake III Arena engine kit (M114), never Quake III Arena's module |
-| 1.5 | Doom and Doom II | M61 | NEXT. GPL-2.0-or-later module; the sector family's first game, its engine half in `kits/gen1` |
+| 1.5 | Doom and Doom II | M61 | NEXT. Two GPL-2.0-or-later modules; the sector family's first games, what they share in `kits/gen1` |
 | 1.7 | Doom 3 | M66 | GPL-3.0-or-later module for its game; its engine half built as a GPL-2.0-or-later kit from its first file (split while porting, never after) |
 | 1.8 | Quake 4 | M67 | The clean room for its SDK; links Doom 3's engine kit |
 | 1.6 | Wolfenstein 3D | M112 | Its release's licence checked first; tile maps, sprites as Doom's |

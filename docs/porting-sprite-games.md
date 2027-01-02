@@ -157,8 +157,9 @@ that only block monsters or only the player. Each is a rule in the converter wit
 
 Each classic game has a folder, a library and a licence of its own, picked at build time
 (`SE_GAMES`), and is one row of each module table the shared code calls. `docs/porting/hooks.md` lists
-every table and its members. Doom is `games/shooters_edge/games/doom/` (id `doom`), and Doom II a second
-install of the same module. What the two share, and any later game of the family would, is
+every table and its members. Doom is `games/shooters_edge/games/doom/` (id `doom`) and Doom II
+`games/shooters_edge/games/doom2/` (id `doom2`), two games that never include each other; Final Doom is two installs of Doom II's
+(`docs/goals/M61.md` § Two games on one kit). What the two share is written once, in
 `kits/gen1`, as `kits/gen3` is for the third generation: the kit never includes the module and never names
 a game, and the module hands it names, tables, limits and callbacks.
 
@@ -168,11 +169,11 @@ a game, and the module hands it names, tables, limits and callbacks.
 | Shooter kit (`genres/shooter`) | Unchanged: the movers kit runs the sector machine's brush models, the rules runner's seam takes the module's rules, `map_spec` and the bots' view see the converted map | GPL-2.0-or-later, as today |
 | Bots (`kits/shooterbots`) | In matches unchanged: the nav is built on the converted brush map as on any other. The campaign bot (`solo_*.hpp`, M61am) needs no nav and plays on the game's own rooms and lines with its own move; the kit gains a body that cannot jump; the game's arsenal and maps' book come from the module | GPL-2.0-or-later |
 | Classic (`games/shooters_edge/classic`) | The content row (`content/profile.hpp`) and load order for the family's archives; its items' roles in `item_roles` (the game's `Reads` and `Spawns` lists); its palettes and light maps (14 palettes, 34 light levels) beside Quake's one palette and 64 | GPL-2.0-or-later |
-| `kits/gen1` (new, GPL) | The column-post pictures, wall textures built from patches, flats, sprite names and sounds, read from lumps into the engine's types; the map reader with refusals by line, filling `kits/sectors`' form; the state machine a thing runs on; the 2D collision, sight, auto-aim and monster walk; the exact rules of the quality-0 picture, handed to the engine | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
+| `kits/gen1` (new, GPL) | The column-post pictures, wall textures built from patches, flats, sprite names and sounds, read from lumps into the engine's types; the map reader with refusals by line, filling `kits/sectors`' form; the state machine a thing runs on; the 2D collision, sight, auto-aim and monster walk; the exact rules of the quality-0 picture, handed to the engine; the weapons, items, things, monsters, line kinds, bar and menus that Doom and Doom II share, as data a game adds rows to | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
 | `kits/sectors` (new, GPL) | Rooms and walls in a form that names no game (M61al), the converter to the compiler's source (M61h), the machine that moves floors, ceilings and lights (M61k); room left for sloped floors and rooms over rooms, which Duke Nukem 3D has | GPL-2.0-or-later (`LICENSE.md`) |
 | `kits/morph` | Its sprites are handed to the same set of frames and sides, so remix takes the family's figures like any other sprite | GPL-2.0-or-later |
 | `games/shooters_edge/enhance` | The upscaler, depth and glow on sprites and flats; its switches in `games/shooters_edge/classic/enhance_switches.hpp` | GPL-2.0-or-later |
-| Game module (`games/shooters_edge/games/doom/`, `SE_GAMES=doom`) | Its row of the module table; its rules, monsters and their thinking, weapons' numbers, the specials' table, animated textures and switch pairs by name, its menus and status bar, its settings in its own layer, its input demo format (`.lmp`) | GPL-2.0-or-later (`LICENSE.md`); the source is read directly. Includes plugins only, never another game's module |
+| Game modules (`games/shooters_edge/games/doom/` and `doom2/`, `SE_GAMES=doom`, `SE_GAMES=doom2`) | A row of each module table; its installs, levels and their order, names, stories, songs, skies and endings, what a boss's death sets off, and the weapons, monsters and things only it has | GPL-2.0-or-later (`LICENSE.md`); the source is read directly. Includes plugins only, never another game's module |
 
 What the tables ask of it: its install and facts (`Profile`, `GameProfile`), its files opened
 (`GameAdapter`), its rules (`GameModule`), its network over our own server and protocol (`NetModule`), its
