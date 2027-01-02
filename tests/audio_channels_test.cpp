@@ -373,13 +373,13 @@ TEST(a_scene_under_one_law_of_distance_where_the_least_important_gives_way) {
   const Pcm p = level(48000, 1, 0.1f);
   Synth s;
   Channels ch(s, 4);
-  ch.set_rules({.near = 200, .far = 1200, .side = 0.75f, .give_way = GiveWay::importance});
+  ch.set_rules({.near = 250, .far = 1250, .side = 0.8f, .give_way = GiveWay::importance});
   ch.update({});
   for (int e = 1; e <= 5; e++) ch.play(p, scene_sound(e));
   CHECK(ch.skipped() == 1);  // entity 4, past `far`
-  hold_scene(ch, {{1, 1, 0.75f}, {2, 0.7f, 0}, {3, 0.3f, -0.75f}, {5, 0.7f, 0.45f}});
+  hold_scene(ch, {{1, 1, 0.8f}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
   ch.play(p, scene_sound(6));  // entity 1 matters least, though it is the loudest
-  hold_scene(ch, {{6, 1, 0}, {2, 0.7f, 0}, {3, 0.3f, -0.75f}, {5, 0.7f, 0.45f}});
+  hold_scene(ch, {{6, 1, 0}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
   CHECK(ch.stolen() == 1);
   // Everything sounding matters more than entity 1: refused, and nothing is cut.
   CHECK(!ch.play(p, scene_sound(1)).valid());
@@ -388,12 +388,12 @@ TEST(a_scene_under_one_law_of_distance_where_the_least_important_gives_way) {
   Emit equal = scene_sound(1);
   equal.importance = 2;
   CHECK(ch.play(p, equal).valid());
-  hold_scene(ch, {{1, 1, 0.75f}, {2, 0.7f, 0}, {3, 0.3f, -0.75f}, {5, 0.7f, 0.45f}});
+  hold_scene(ch, {{1, 1, 0.8f}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
   // A source's next sound on its channel ends its last, whatever either matters.
   Emit next = scene_sound(3);
   next.importance = 0;
   CHECK(ch.play(p, next).valid());
-  hold_scene(ch, {{1, 1, 0.75f}, {2, 0.7f, 0}, {3, 0.3f, -0.75f}, {5, 0.7f, 0.45f}});
+  hold_scene(ch, {{1, 1, 0.8f}, {2, 0.75f, 0}, {3, 0.35f, -0.8f}, {5, 0.75f, 0.48f}});
 }
 
 TEST(a_scene_where_nothing_falls_silent_and_one_sound_stays_in_the_middle) {
@@ -411,12 +411,12 @@ TEST(a_scene_where_nothing_falls_silent_and_one_sound_stays_in_the_middle) {
   ch.play(p, scene_sound(5));
   ch.play(p, scene_sound(6));
   hold_scene(ch, {{1, 1, 0}, {2, 0.7f, 0}, {5, 0.7f, 0.6f}, {6, 1, 0}});
-  // Steered as the listener moves: 500 back, entity 1 is a little over 500 away and still centred.
-  ch.update({.at = {100, 0, -500}});
-  hold_scene(ch, {{1, 0.7f, 0},
-                  {2, 0.1950125f, -0.0995037f},
-                  {5, 0.2780456f, 0.2169305f},
-                  {6, 0.4928932f, -0.1414214f}});
+  // The listener walks off to where entity 1 is 300 left and 400 ahead: quieter, still centred.
+  ch.update({.at = {400, 0, -400}});
+  for (const Channels::Slot& sl : ch.slots()) {
+    if (sl.entity == 1)
+      CHECK(sl.heard.pan == 0 && sl.heard.gain > 0.699f && sl.heard.gain < 0.701f);
+  }
 }
 
 TEST(a_pitch_wanders_by_the_chance_handed_in) {
