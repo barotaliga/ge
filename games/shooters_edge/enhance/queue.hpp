@@ -76,6 +76,13 @@ class EnhanceQueue {
   };
   std::optional<News> poll();
 
+  // Whether anything asked for is still to be made: until `poll` tells the end of it, done, failed
+  // or stopped.
+  bool working() const { return live_; }
+  // How often all asked for came to its end with something new for the world: what was read before
+  // the last time is out of date.
+  int rounds() const { return rounds_; }
+
   // The run going on or the last one; null before the first.
   const EnhanceJob* job() const { return job_.get(); }
   // The install that run is of, and its game.
@@ -100,8 +107,10 @@ class EnhanceQueue {
   std::set<std::string> failed_;
   Leg leg_;
   std::unique_ptr<EnhanceJob> job_;
-  std::set<Stage> told_;  // the leg's stages `poll` has told of
-  bool live_ = false;     // a leg was started and its end not taken
+  std::set<Stage> told_;      // the leg's stages `poll` has told of
+  bool live_ = false;         // a leg was started and its end not taken
+  bool fresh_world_ = false;  // something was made for the world since the last round
+  int rounds_ = 0;
   bool stopped_ = false;  // by the queue itself, to be taken up again
 };
 

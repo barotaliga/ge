@@ -25,22 +25,25 @@ void close_block(TvWire& w) {
   w.blocks++;
 }
 
-void begin(TvWire& w, std::string_view game, std::string_view map, int64_t now_ms) {
+}  // namespace
+
+void tv_wire_header(TvWire& w, std::string_view game, std::string_view map) {
+  if (w.headed) return;
   rp::StreamHeader h;
   h.game = game;
-  h.meta = {{"map", std::string(map)}, {"server", w.server}};
+  if (!map.empty()) h.meta.emplace_back("map", std::string(map));
+  h.meta.emplace_back("server", w.server);
   h.tracks = {{gs::kRecordKeyframeTrack, rp::TrackKind::keyframe, rp::TrackCodec::zstd, "state"},
               {gs::kRecordFramesTrack, rp::TrackKind::state, rp::TrackCodec::zstd, "frames"}};
   rp::stream_begin(w.writer, h, w.file);
-  w.begun = true;
-  w.origin_ms = now_ms;
+  w.headed = true;
 }
-
-}  // namespace
 
 void tv_wire_keyframe(TvWire& w, std::string_view game, std::string_view map,
                       std::span<const uint8_t> keyframe, int64_t now_ms) {
-  if (!w.begun) begin(w, game, map, now_ms);
+  tv_wire_header(w, game, map);
+  if (!w.begun) w.origin_ms = now_ms;
+  w.begun = true;
   close_block(w);
   w.block_open = w.block_keyframe = true;
   w.block_ms = w.keyed_ms = now_ms;

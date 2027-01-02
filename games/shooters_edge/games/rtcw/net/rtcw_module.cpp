@@ -218,6 +218,7 @@ constexpr NetModule campaign_row() {
   m.demo_export = &rtcw_demo_export;
   m.port = kPortRtcw;
   m.server_game = &rtcw_server_game;
+  m.scale = &rtcw_scale;
   m.server_manual = &rtcw_match_manual;
   m.served_player = &served_player;
   m.serve_player_at = &serve_player_at;

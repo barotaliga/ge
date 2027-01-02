@@ -34,7 +34,7 @@
 // ge:keywords profile content-profile game-profile layout base-dir pack asset-kind maps sounds
 // ge:keywords models sprites pictures palette wad start-map full-game registered classic-games
 // ge:keywords multiplayer-dir mission-pack mission-packs find_pack known_pack add-on expansion
-// ge:keywords release-pack known_release_pack sha256 rtcw single-player-packs multiplayer-packs
+// ge:keywords release-pack known_release_pack game_pack rtcw single-player-packs multiplayer-packs
 // ge:skill classic
 // ge:test tests/classic_content_profile_test.cpp
 #pragma once
@@ -398,6 +398,12 @@ const ReleasePack* known_release_pack(uint64_t size, std::string_view sha256, co
 
 // Every row's id, comma separated, for a message naming the choices.
 std::string profile_ids();
+
+// Whether `name` (lower case) is a pack the game ships: one of its numbered packs or the content
+// zip standing in for one ("pak0.pak", "pak0.pk3"; by another stem, "sp_pak1.pk3"), or one its
+// releases name without a number ("mp_bin.pk3", which a server asks for as proof of an unchanged
+// game).
+bool game_pack(const Profile& p, std::string_view name);
 
 // The `n`th numbered pack's file name ("pak0.pak").
 std::string pack_name(const Profile& p, int n);

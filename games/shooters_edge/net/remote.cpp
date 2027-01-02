@@ -435,7 +435,7 @@ void remote_leave_game(Remote& r, bool game_was_open) {
   remote_disconnect(r);
   join_game_stop(r.join_game);
   r.left = false;  // the new game opens its own title, not a left server's
-  if (!game_was_open && wanted) r.ask_again = r.asked;
+  if (!game_was_open && wanted && !r.asked.empty()) r.ask_again = r.asked;
   r.asked.clear();
 }
 
@@ -447,7 +447,7 @@ bool remote_mount_program(Remote& r) {
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
   for (const NetModule* m : net_modules())  // each game's join's own (Quake's follow and localid)
     if (m->quirks.each_frame != nullptr) m->quirks.each_frame(r, con);
-  if (!r.ask_again.empty()) con.execute(std::exchange(r.ask_again, {}));
+  if (!r.ask_again.empty() && !r.files_coming) con.execute(std::exchange(r.ask_again, {}));
   remote_rulesets_frame(r, con);  // the ruleset: its book, locked while joined
   std::vector<std::string> said;
   const std::string found = remote_queue_step(r, said);

@@ -56,6 +56,10 @@ bool loose_file(const Profile& game, std::string_view path);
 // The taken file's line of the loose files this program takes for the game ("" none).
 std::string loose_line(const Profile& game);
 
+// The taken file's line of the packs its releases name without a number, which this program takes
+// too (`game_pack`; "" none).
+std::string named_line(const Profile& game);
+
 inline constexpr const char* kTakenFile = "taken.txt";  // the base game's (import.hpp)
 
 }  // namespace detail::content_import

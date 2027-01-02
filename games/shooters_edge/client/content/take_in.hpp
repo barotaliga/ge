@@ -98,11 +98,11 @@ void offer_packs(ge::console::Console& con, const DataFolders& folders);
 
 // The played game's `fs_basedir_<id>` (`base`'s, none for Shooter's Edge's own) before the window
 // chooses its install: left as it is when empty or already in `folders` (a copy made before its
-// game's loose files were known gets them: import.hpp `take_loose_files`), else the copy when it
-// was taken in before and has not changed since. Any other folder, with `later` (a window a player
-// sits at), is returned, still to be taken in (`TakeIn`, with its bar, once the window is up);
-// without, it is taken in now, a line a file on the output, left as it is when it cannot be. ""
-// when nothing is left to take in.
+// program knew all of its game's files gets them: import.hpp `take_missed_files`), else the copy
+// when it was taken in before and has not changed since. Any other folder, with `later` (a window a
+// player sits at), is returned, still to be taken in (`TakeIn`, with its bar, once the window is
+// up); without, it is taken in now, a line a file on the output, left as it is when it cannot be.
+// "" when nothing is left to take in.
 std::string take_in_basedir(BaseGame* base, const DataFolders& folders, bool later);
 
 // The console's `import <folder or disc image>`: sets `*ask`, which the window takes in and opens.

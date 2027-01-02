@@ -99,8 +99,11 @@ TEST(the_played_game_and_a_borrowed_menu_are_made_pictures_first) {
   ce::Wants wants;
   wants.install = (root / "one").string(), wants.name = "One";
   wants.borrowed = {{(root / "two").string(), "Two", false}};
+  CHECK(!q.working() && q.rounds() == 0);
   q.start(wants, cache);
+  CHECK(q.working());
   const std::vector<News> made = played_out(q);
+  CHECK(!q.working() && q.rounds() == 1);  // a film's picture waits no longer, and reads it all
   std::string order;
   for (const News& n : made) {
     CHECK_MSG(n.error.empty(), n.error);
@@ -141,6 +144,7 @@ TEST(the_played_game_and_a_borrowed_menu_are_made_pictures_first) {
     CHECK(!n.world);
   }
   CHECK(pictures == 1);
+  CHECK(!q.working() && q.rounds() == 3);  // nothing new for the world
   CHECK(ge::classic::recorded_key(two, "pictures") != "older");
 
   // A folder that is no game: said once, the played game's own go on.
@@ -152,6 +156,7 @@ TEST(the_played_game_and_a_borrowed_menu_are_made_pictures_first) {
   for (const News& n : played_out(q))
     if (!n.error.empty()) failed++, CHECK(n.name == "Nothing");
   CHECK(failed == 1);
+  CHECK(!q.working() && q.rounds() == 4);  // one that failed holds nobody up
   CHECK(ge::classic::recorded_key(one, "sounds") != "older");
   ge::test::clear_dir(root);
 }

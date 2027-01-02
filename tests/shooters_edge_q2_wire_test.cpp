@@ -256,6 +256,16 @@ TEST(a_recording_draws_the_games_own_bar_as_the_game_did_and_its_screen) {
   CHECK(same);
   CHECK(std::any_of(played.ops.begin(), played.ops.end(),
                     [](const auto& op) { return op.text == "eve"; }));  // the scoreboard is up
+  // A mod's bar names its own general strings by number: the player a watcher rides, its clock.
+  d.state.status_bar = "if 16 string \"Chasing\" stat_string 16 endif";
+  d.state.bar_texts.assign(258, "");
+  d.state.bar_texts[257] = "eve (Hometeam)";
+  d.state.q2_stats[16] = 1568 + 257;
+  sv::RulesWorld modded;
+  CHECK(cl::q2_world_of(d.state, modded));
+  cl::run_q2_bar(played, modded, d.state.player, 0, 640, 480);
+  CHECK(std::any_of(played.ops.begin(), played.ops.end(),
+                    [](const auto& op) { return op.text == "eve (Hometeam)"; }));
   // A Quake recording has no such bar: the window's own HUD is drawn for it.
   cl::DemoState first;
   first.protocol = 15;

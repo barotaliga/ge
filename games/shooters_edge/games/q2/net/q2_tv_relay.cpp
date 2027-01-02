@@ -13,13 +13,16 @@
 #include <utility>
 
 #include "core/libm/libm.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_hidden.hpp"
 
 namespace shooters_edge::net {
 
 namespace {
 
 constexpr double kRedial = 5;
-constexpr double kEach = 20;  // seconds the camera keeps a player
+constexpr double kStatusEvery = 5;
+constexpr double kPatience = 6;  // a server silent this long is said not to answer
+constexpr double kEach = 20;     // seconds the camera keeps a player
 constexpr size_t kLogKept = 256;
 
 void note(Q2TvRelay& r, std::string line) {
@@ -127,6 +130,29 @@ sh::MoveCmd director(Q2TvRelay& r) {
   return m;
 }
 
+void tell(Q2TvRelay& r, std::string text) {
+  if (r.pages != nullptr) tv_notice_say(r.pages->notice, std::move(text));
+}
+
+// The scores and pings of the server's newest status answer, as a block of the broadcast: a server
+// says them nowhere else a watcher reads (q2_demo_hidden.hpp). Its rows name players, the
+// recording's slots: two of one name are taken in order.
+void tell_roster(Q2TvRelay& r) {
+  if (r.watcher.told_statuses == r.statuses_told) return;
+  r.statuses_told = r.watcher.told_statuses;
+  const client::DemoState& s = r.watcher.demo.state;
+  std::vector<client::Q2RosterRow> rows;
+  uint32_t taken = 0;
+  for (const gn::ServerPlayer& p : r.watcher.told_status.roster)
+    for (int k = 0; k < static_cast<int>(s.names.size()); k++) {
+      if ((taken >> k & 1U) != 0 || s.names[static_cast<size_t>(k)] != p.name) continue;
+      taken |= 1U << k;
+      rows.push_back({k, p.frags, p.ping_ms});
+      break;
+    }
+  if (!rows.empty()) client::q2_broadcast_block(*r.broadcast, client::q2_roster_block(rows));
+}
+
 void dial(Q2TvRelay& r, int64_t now_us) {
   Q2ClientConfig wc;
   wc.name = r.cfg.watcher;
@@ -134,10 +160,13 @@ void dial(Q2TvRelay& r, int64_t now_us) {
   wc.spectator_password = r.cfg.server_password;
   wc.whole_every = r.cfg.whole_every;
   wc.qport = static_cast<uint16_t>(r.cfg.first_qport + (r.dials & 0xff));
+  if (r.pages != nullptr) wc.status_every = kStatusEvery;
   wc.brain = [&r](int) { return director(r); };
   q2_client_start(r.watcher, *r.watcher_port, r.server, wc, static_cast<double>(now_us) / 1e6);
   r.taken = 0;
-  r.dials++;
+  r.statuses_told = 0;
+  r.dialled_at = static_cast<double>(now_us) / 1e6;
+  if (r.dials++ == 0) tell(r, kTvJoining);
 }
 
 }  // namespace
@@ -176,6 +205,9 @@ void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us) {
   if (r.watcher.stage == ClientStage::dropped) {
     if (r.retry_at <= 0) {
       r.retry_at = now + kRedial;
+      tell(r, r.watcher.refused == "the server stopped answering"
+                  ? kTvNoAnswer
+                  : tv_turned_away(r.watcher.refused));
       note(r, "the server let the watcher go (" + r.watcher.refused + "); dialling again in 5 s");
     } else if (now >= r.retry_at) {
       r.retry_at = 0;
@@ -183,14 +215,19 @@ void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us) {
     }
   } else {
     q2_client_tick(r.watcher, now_us);
+    if (now - r.dialled_at > kPatience &&
+        (r.watcher.stage == ClientStage::challenge || r.watcher.stage == ClientStage::connect))
+      tell(r, kTvNoAnswer);
   }
   if (!r.begun) {
-    if (r.pages != nullptr) {
-      if (r.watcher.stage != ClientStage::active) return tv_pages_update(*r.pages, now_us);
-      client::q2_broadcast_begin(
-          *r.broadcast, 0, 0,
-          {{"map", r.watcher.demo.state.map}, {"server", gn::to_string(r.server)}});
+    // The pages' node holds the broadcast's header from the start: it tells whoever waits nothing
+    // before it has one.
+    if (r.pages != nullptr && !r.pages->host.tv.have_header) {
+      client::q2_broadcast_begin(*r.broadcast, 0, 0, {{"server", gn::to_string(r.server)}});
+      ge::tv::tv_feed(r.pages->host.tv, client::q2_broadcast_fresh(*r.broadcast), now_ms);
     }
+    if (r.pages != nullptr && r.watcher.stage != ClientStage::active)
+      return tv_pages_update(*r.pages, now_us);
     r.begun = true;
   }
   const std::vector<uint8_t>& rec = r.watcher.demo.bytes;
@@ -200,6 +237,10 @@ void q2_tv_relay_update(Q2TvRelay& r, int64_t now_us) {
     client::q2_broadcast_block(*r.broadcast,
                                std::span<const uint8_t>(rec.data() + r.taken + 4, len));
     r.taken += 4 + len;
+  }
+  if (r.pages != nullptr && r.watcher.stage == ClientStage::active) {
+    tell_roster(r);
+    tv_node_map(r.pages->host.tv, r.watcher.demo.state.map);
   }
   const std::span<const uint8_t> fresh = client::q2_broadcast_fresh(*r.broadcast);
   ge::tv::Node& node = r.pages != nullptr ? r.pages->host.tv : r.node;

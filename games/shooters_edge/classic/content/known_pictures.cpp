@@ -86,16 +86,10 @@ void wad_pictures(Bytes bytes, KnownPictures& out) {
   }
 }
 
-// A source of the game's own: one of its numbered packs, or its folder's loose files.
+// A source of the game's own: one of its packs, or its folder's loose files.
 bool of_the_game(const vfs::Source& s, const Profile& content) {
   if (s.kind == vfs::SourceKind::directory) return true;
-  const std::string file = own_key(std::filesystem::path(s.path).filename().string());
-  const auto numbered = [&](std::string_view stem) {
-    return file.starts_with(stem) && file.size() > stem.size() && file[stem.size()] >= '0' &&
-           file[stem.size()] <= '9';
-  };
-  return numbered(content.pack_stem) ||
-         std::any_of(content.more_stems.begin(), content.more_stems.end(), numbered);
+  return game_pack(content, own_key(std::filesystem::path(s.path).filename().string()));
 }
 
 void one_file(const SearchPath& files, const Profile& content, const vfs::FileRef& ref,

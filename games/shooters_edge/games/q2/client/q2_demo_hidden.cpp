@@ -62,7 +62,7 @@ void hide(Blocks& b, std::span<const uint8_t> own) {
 }  // namespace
 
 bool q2_own_message(uint8_t id) {
-  return id == kGeWatched || (id >= kGeMatch && id <= kGeAccountKey);
+  return id == kGeRoster || id == kGeWatched || (id >= kGeMatch && id <= kGeAccountKey);
 }
 
 void q2_shared_block(std::span<const uint8_t> block, std::span<const DemoSpan> spans,
@@ -89,6 +89,25 @@ void q2_shared_block(std::span<const uint8_t> block, std::span<const DemoSpan> s
   hide(b, run);
   if (own.size() <= kMostHidden) hide(b, own);
   end_block(b);
+}
+
+std::vector<uint8_t> q2_roster_block(std::span<const Q2RosterRow> rows) {
+  const size_t n = std::min<size_t>(rows.size(), 32);
+  std::vector<uint8_t> own = {static_cast<uint8_t>(kGeRoster), static_cast<uint8_t>(n)};
+  const auto i16 = [&own](int v) {
+    const auto u = static_cast<uint16_t>(static_cast<int16_t>(std::clamp(v, -32768, 32767)));
+    own.push_back(static_cast<uint8_t>(u & 255));
+    own.push_back(static_cast<uint8_t>(u >> 8));
+  };
+  for (const Q2RosterRow& r : rows.first(n)) {
+    own.push_back(static_cast<uint8_t>(r.slot));
+    i16(r.frags);
+    i16(r.ping_ms);
+  }
+  std::vector<uint8_t> out;
+  q2_shared_block({}, {}, own, 34, out);
+  out.erase(out.begin(), out.begin() + 4);  // its length
+  return out;
 }
 
 void q2_line_block(std::string_view line, std::vector<uint8_t>& out) {

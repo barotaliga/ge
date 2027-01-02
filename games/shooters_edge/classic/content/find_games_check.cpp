@@ -186,19 +186,6 @@ vfs::BytesAt Sources::bytes(const DataFile& f, std::string* error) {
   return {};
 }
 
-bool numbered(const Profile& p, std::string_view name) {
-  const size_t dot = name.rfind('.');
-  if (dot == std::string_view::npos) return false;
-  const std::string_view ending = name.substr(dot);
-  if (ending != p.pack_ext && ending != p.zip_ext) return false;
-  const auto by = [&](std::string_view stem) {
-    return name.starts_with(stem) && dot > stem.size() &&
-           std::ranges::all_of(name.substr(stem.size(), dot - stem.size()),
-                               [](char c) { return c >= '0' && c <= '9'; });
-  };
-  return by(p.pack_stem) || std::ranges::any_of(p.more_stems, by);
-}
-
 void identify(RawPack* raw, Sources* sources, bool quick) {
   DataFile& f = raw->file;
   f.known = known_pack_of_size(f.size);

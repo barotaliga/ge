@@ -548,6 +548,15 @@ void MovieReel::settle(Open& o) {
   o.made = {};
 }
 
+void MovieReel::read_again() {
+  for (const std::unique_ptr<Open>& o : open_) {
+    settle(*o);
+    o->world.reset();
+    o->ahead_failed = o->hand_read = false;
+    let_go(*o);
+  }
+}
+
 bool MovieReel::ready(ge::gpu::Device& device, const gm::Plan& plan, const gm::Moment& moment,
                       const ReelTarget& to) {
   bool there = true;

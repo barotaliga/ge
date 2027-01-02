@@ -169,6 +169,9 @@ struct RulesWorld {
   std::string status_bar;
   std::vector<std::string> images;
   std::vector<std::string> item_names;
+  // The other texts its bar may name by number (Quake II's general strings: a mod's clock, its
+  // teams, the player a watcher rides); empty when it has none.
+  std::vector<std::string> bar_texts;
   // The bar names players without their looks: their names alone, sent beside (Quake II's general
   // strings, by slot).
   bool names_apart = false;

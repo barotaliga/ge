@@ -76,13 +76,13 @@ struct Match {
   std::map<int32_t, float> where_second;  // the second player's, the same way
   std::map<int32_t, int64_t> when;
 
-  explicit Match(const char* name, double tv_delay_s = 2) : base(install(name)) {
+  explicit Match(const char* name, double tv_delay_s = 2, int seats = 4) : base(install(name)) {
     gn::open_sim_transport(port, net, gn::sim_address(0, kPortQ3));
     gn::open_sim_transport(tv_port, net, gn::sim_address(0, 27970));
     gs::ServerConfig c;
     c.root = base.string();
     c.map = "hall";
-    c.maxclients = 4;
+    c.maxclients = seats;
     c.tv_delay_s = tv_delay_s;
     std::string error;
     CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
@@ -551,6 +551,44 @@ TEST(a_page_is_told_how_long_is_left_and_then_shown_the_match) {
     if (key == ge::tv::kSourceKey) source = value;
   CHECK_MSG(source == pc.source, source);
   tv_pages_close(*pages, m.server.now_us);
+}
+
+// A full server gives the relay no seat, and no match: who waits on a page or in a window of ours
+// reads why, not that the match has not started.
+TEST(a_page_waiting_on_a_full_server_is_told_so) {
+  namespace cl = shooters_edge::client;
+  Match m("ge_q3_tv_relay_full", 2, 2);
+  if (m.server.state == nullptr) return;
+  m.run(1, [](int64_t) {});  // both seats taken
+  gn::Transport up, face, window;
+  gn::open_sim_transport(up, m.net, gn::sim_address(8, kPortQ3));
+  gn::open_sim_transport(window, m.net, gn::sim_address(9, 27900));
+  auto pages = std::make_unique<TvPages>();
+  gn::open_sim_transport(pages->port, m.net, gn::sim_address(5, 27962));
+  tv_pages_start(*pages, {});
+  Q3TvRelay relay;
+  q3_tv_relay_watch(relay, up, face, gn::sim_address(0, kPortQ3), {}, m.server.now_us);
+  gen3_tv_relay_serve_pages(relay, *pages);
+  ge::tv::TvClient client;
+  ge::tv::tv_client_init(client, window, pages->port.local, "page", false, 5, m.server.now_us);
+  cl::TvLive live;
+  std::string line;
+  m.run(8, [&](int64_t now_us) {
+    q3_tv_relay_update(relay, now_us);
+    ge::tv::tv_client_update(client, now_us);
+    line = cl::tv_waiting_line(live, client.watch, now_us / 1000);
+  });
+  CHECK_MSG(relay.dials >= 2, std::to_string(relay.dials));
+  CHECK_MSG(line.find("The server is full") == 0, line);
+  tv_pages_close(*pages, m.server.now_us);
+}
+
+TEST(what_a_server_says_turning_a_watcher_away_is_put_in_a_players_words) {
+  CHECK(tv_turned_away("Server is full.\nConnection refused.\n").find("The server is full,") == 0);
+  const std::string other = tv_turned_away("Invalid\n password.\n");
+  CHECK_MSG(
+      other == "The server did not let us in to show the match: Invalid password. Trying again",
+      other);
 }
 
 // The game's row of the module table, which `setv +set fs_basegame q3` asks.
