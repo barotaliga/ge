@@ -163,3 +163,71 @@ Source: Doom II's version 1.7 source, a French-language build, compared with the
 - 1.7 carries platform code for DOS sound and video cards, NeXT, SGI, X11 and a head-tracker device whose commands are added to the keyboard's, limited to 25 forward and 24 sideways; none of it affects the simulation. [read]
 
 **What does not change.** Movement constants, friction, aiming, the random table and its use, the command layout, the network packet and the rendering rules are the same in both versions. [measured by comparison]
+
+## 15. Files and maps as read, and the arithmetic under them
+
+Read for the kit's first rows, from version 1.10. "Stops" means the program ends with a message.
+
+**Wall textures.** [read]
+- A column covered by one patch only is never put together: the patch's own column is used straight from the lump, from the first pixel of its first run. So the patch's vertical place in the texture is ignored, and so is the first run's own top row. On a solid wall the bytes are read on from there as one column, so a gap would show the lump's bytes (run headers included). Drawn as a see-through middle wall the runs are walked, so gaps stay open and each run's top row counts, still without the patch's vertical place.
+- A column covered by two or more is put together once into a strip of the texture's height. Patches go on in listed order, so the last one wins where it has pixels. Each run lands at the patch's vertical place plus the run's top row; what lies above the top or below the bottom is cut. Nothing fills the gaps: the memory is not cleared, so they hold whatever was there. Ours should pick one colour (0) and say so.
+- Such a strip has no runs. Used as a see-through middle wall it draws rubbish in the original.
+- Patches are cut at the left and right edge of the texture. Widths come from the patch.
+- A column no patch covers: a line is printed with the texture's name and the texture's setup ends there, so later columns with several patches are left as if only their last patch covered them, and the bare column points nowhere. No picture to match: colour 0 is safe.
+- A texture whose put-together columns pass 64 KB stops the program.
+
+**Names.** [read]
+- Wall textures: case is ignored, eight letters count, the first match wins, `TEXTURE1`'s list before `TEXTURE2`'s. A name that starts with `-` is number 0. Number 0 means "no picture", so the list's own first texture, asked for by its name, is not drawn as a wall either. Any other unknown name stops the program.
+- Patch names of `PNAMES`: case is ignored, the last lump of that name in all archives wins. A missing one stops the program only if a texture uses it.
+- Flats: case is ignored, the last lump of that name anywhere wins, inside the markers or not. There is no "no picture": `-` is looked up like any name, and a name not found stops the program. The flats' markers are themselves found by name, last one wins.
+
+**A lower wall hung from the top.** [read] With the lower-unpegged flag its picture starts at the front room's ceiling, not the higher of the two. If both rooms have sky ceilings, it starts at the back room's ceiling instead. The side's vertical shift is then added. Without the flag it starts at the back room's floor (the top of the step).
+
+**The grid.** [read]
+- Four whole numbers: origin x and y, blocks across, blocks up. Then one place a block, row by row from the south-west, counted in 16-bit words from the lump's start. All are read as signed, so a place past 32767 words goes wrong.
+- A block's list is walked from its very first word up to the word -1. The leading 0 is not skipped, so line 0 is tried in every block that is asked, once a pass (a line already tried in the same pass is skipped). It matters: a shot's path can meet line 0 from blocks that do not hold it.
+- A block outside the grid gives no lines and no bodies, and the walk goes on.
+- Measured on the shareware maps: every list does start with 0.
+
+**A room's lines.** [read] In the order of the map's line list. A line with the same room on both sides is listed once. The sound middle is half the sum of the box's two edges in 16.16, so a half unit is kept and nothing is rounded. The box is that of all its lines' ends.
+
+**Two-sided by flag or by side.** [read]
+
+| Who asks | What counts | Flag but no second side | Second side but no flag |
+| --- | --- | --- | --- |
+| The picture | the flag | reads the room of side -1, memory before the list: no defined result | solid, its middle picture drawn |
+| A body's move | the second side | blocked | open by its heights, unless the line blocks |
+| A slide | the flag, then the gap (none without a second side) | blocked | blocked from the front, passed from the back |
+| A shot, aiming | the flag first | looks at a room that is not there: no defined result, or stopped by no gap | stopped |
+| Monsters' sight | the flag | as the shot | stopped |
+| Use | the gap's height | stopped | open by its heights |
+| Sound, rooms beside, stairs | the flag | nothing beyond, or no defined result | not a neighbour |
+
+Neither kind is in any shareware map (measured). Ours: refuse or mend the first with the line's number; keep the second as the table says.
+
+**Map lumps.** [read] By place after the map's marker (things, lines, sides, corners, wall pieces, pieces of rooms, tree, rooms, sight table, grid). Their names are never looked at. The marker is found by name, last one wins.
+
+**Sprite sets.** [read]
+- At most 29 frames (`A` and on); a frame letter past that or a side past 8 stops the program.
+- It also stops when: one frame has two side-0 pictures; a frame has both side 0 and any other side; one side of a frame is given twice, mirrored or not; a frame below the highest one is missing; a frame has some of its eight sides and not all.
+- So a side given twice is never settled by order. The lumps looked through are only those between the last `S_START` and `S_END`. With an added archive each name found there is then looked up again and the last lump of that name in any archive is used, but only for the unmirrored half; the mirrored half keeps the first lump.
+- A sprite with no lumps at all is allowed and only stops the program when something shows it.
+
+**Numbers out of range.** [measured, shareware E1M1 to E1M9 only] None: every line's corners and sides, side's room, wall piece, room piece and tree child is in range, each sight table has exactly its size, and no place in a grid passes 9698. Lines with the same room on both sides are on every map (1 to 8 each), and are on purpose. The other episodes and Doom II were not looked at, as their files are not here yet; the original checks nothing.
+
+**Fixed point.** [read]
+- A product: the two numbers multiplied in 64 bits, then shifted right by 16, so it rounds down (toward minus infinity), also for negative results. What does not fit in 32 bits is cut, not held at the limit.
+- A quotient is refused when the first number's size shifted right by 14 is at least the second's size. It then gives the largest number, or the smallest when the signs differ. That covers a second number of 0 (0 over 0 gives the largest).
+- Otherwise it is worked out in double precision in this release (the whole-number way is there, switched off): first over second, times 65536, cut toward zero. [derived] A 64-bit whole-number division, first times 65536 over second, cut toward zero, gives the same bits for every pair not refused: the nearest miss is at least 2^-47 of the value and a double is good to 2^-53. So ours can use whole numbers.
+
+**Which room a point is in.** [read] From the tree's last node, the side of each node's line picks the child, until a child with its top bit set names a piece of a room; the piece's room is that of its first wall piece's side. A map with no tree at all gives piece 0.
+
+**The side of a line.** Side 0 is the front (right of its direction), 1 the back. There are three tests, and they are not the same. [read]
+
+1. *The tree's* (also wall pieces in the picture). A line straight up or down: a point with x at or below the line's is on the back if the line goes up, else the front; a point beyond it is on the back if the line goes down. A level line: y at or below is on the back if the line goes left; above, on the back if it goes right. Otherwise, with the point taken from the line's start: if the signs of the line's two steps and the point's two offsets multiply to minus, the back if the line's y step and the point's x offset differ in sign, else the front. If not: the line's y step in whole units times the point's x offset, against the point's y offset times the line's x step in whole units, both as fixed-point products (rounded down). The front only if the second is smaller; equal is the back. So a point exactly on a sloping line is on the back; on an axis line the "at or below" rules decide.
+2. *Movement's for a map line* (crossing, sliding, use, the box test): the same without the shortcut by signs. A result differs only where a product overflows or both round to the same number. The box test takes the two corners that matter by the line's slope, and for axis lines asks "strictly above" and "strictly left" of its edges.
+3. *The path's* (shots, aiming, use and slides along a trace), asked of the trace itself for both ends of a map line when the trace is longer than 16 units along either axis; a shorter trace has its own two ends put to test 2 on the map line instead. A line whose two answers are the same is not crossed. The test is as 1 with the shortcut, but all four numbers are shifted right by 8 before multiplying, instead of cutting the line's steps to whole units.
+
+Monsters' sight has a fourth: everything cut to whole units and multiplied as plain numbers, with a third answer "on the line", which the tree walk takes as the front for the start point. Its level-line case compares the point's x with the line's y for "on the line": a slip, to be kept.
+
+**Where two lines cross.** [read] Along the first, in 16.16: the under part is (second's y step shifted right by 8) times the first's x step, minus (second's x step shifted right by 8) times the first's y step; 0 there gives 0. The upper part is the start points' x difference (second less first) shifted right by 8 times the second's y step, plus the y difference (first less second) shifted right by 8 times the second's x step. Then a fixed-point quotient.
