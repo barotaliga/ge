@@ -41,6 +41,6 @@ moments, goes back after a death and says how it ended. What is new is one file 
 Episode 1 comes first and needs only what E1M1 needed. The other episodes need M61q's monsters; if it is
 not in yet, episode 1 is merged and the row goes on when it is.
 
-- **Written in:** the lab's Doom file and the module; kits/shooterbots for what every game gains; the thread works under GPL-2.0-or-later.
+- **Written in:** the lab's file for the two games, kits/gen1 for a level as the bot is shown it, the module; kits/shooterbots for what every game gains; the thread works under GPL-2.0-or-later.
 - **Starts after:** M61o. It does not wait for M61u (matches) or M61s (saves).
 - **Can run beside:** M61q, M61r, M61s, M61u, M61x, M61y.

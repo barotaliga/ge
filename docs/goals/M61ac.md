@@ -1,11 +1,12 @@
 Status: open
-Milestone: **Final Doom**: TNT and Plutonia as two more installs of the same game
+Milestone: **Final Doom**: TNT and Plutonia, two installs of Doom II's module listed by their own names
 Exit: Both archives are found, all 64 levels play from start to exit from the player's own copy with their own names, stories and music, and their recordings play to their end; TNT's MAP31 can be finished, and is as shipped with `sv_mapfix 0`
 Labs: none (M61t's lab over its recordings)
 Priority: 25
 Phase: 1.5
 
-Asked for by the owner on 2027-01-02, in this port and not after it. Its items are the rows marked `M61ac` in
+Asked for by the owner on 2027-01-02, in this port and not after it, and inside Doom II's module (the same day): it
+has no weapon, monster or rule of its own, as a mission pack has not. Its items are the rows marked `M61ac` in
 `porting/shooters-edge/doom-ledger-levels.md` (8 missing on 2027-01-02).
 
 **The yellow key of TNT's MAP31 is mended (the owner, 2027-01-02: "Fix the bug", "but have the bugfix as a variable").** In the
@@ -21,6 +22,6 @@ player alone never gets it. The one exception to "bugs included".
 - **Recordings:** ours hold the value they were made with. The original's always play the map as shipped. TNT's own
   three are on MAP01, MAP12 and MAP13, so none is on this map.
 
-- **Written in:** the module; the thread works under GPL-2.0-or-later, from the standards' published texts.
+- **Written in:** games/shooters_edge/games/doom2, classic for `sv_mapfix`; the thread works under GPL-2.0-or-later, from the standards' published texts.
 - **Starts after:** M61z.
 - **Can run beside:** M61ad, M61v to M61y.

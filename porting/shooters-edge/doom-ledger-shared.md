@@ -1,10 +1,10 @@
 # Doom ledger: every hook and every shared feature
 
-Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ecab2a140b30c, folder `DOOM/linuxdoom-1.10/`. Doom II is the same program, so its items are here too.
+Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ecab2a140b30c, folder `DOOM/linuxdoom-1.10/`. Doom II is a game of its own on the same kit; the original's source is one program for both, so its items are here too.
 
 This half: each hook of `docs/porting/hooks.md` and each shared feature of `docs/porting/features.md`, one row each, so that none is forgotten. The docs say how each is connected; the port is not done while one is missing here.
 
-Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
+Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `doom` for `games/shooters_edge/games/doom/`, `doom2` for `games/shooters_edge/games/doom2/`, `module` for a row each of the two games' modules fills in for itself); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
 
 ## Totals
 
@@ -346,20 +346,20 @@ Asked for by the owner on 2027-01-02, to test the campaigns. The bot itself is t
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| bot.campaign.level | a Doom level as the bot is shown it | himself, things, doors, lifts, switches, harming floors and exits as the shared bot's rows (`SoloView`) | module | M61am | missing | rank 2 |
-| bot.campaign.way | where he can stand and go | his box tried against the map's own lines by Doom's own move, as the answers of `WayLevel` | module | M61am | missing | rank 2 |
+| bot.campaign.level | a Doom level as the bot is shown it | himself, things, doors, lifts, switches, harming floors and exits as the shared bot's rows (`SoloView`) | gen1 | M61am | missing | rank 2 |
+| bot.campaign.way | where he can stand and go | his box tried against the map's own lines by Doom's own move, as the answers of `WayLevel` | gen1 | M61am | missing | rank 2 |
 | bot.campaign.nojump | a body that cannot jump | climbs 24, drops any height, runs over gaps; the way search of every game takes it | classic | M61am | missing | rank 2; `kits/shooterbots` |
-| bot.campaign.links | what opens what | lines used, crossed or shot, their tags and rooms, lifts that wait and go back, teleports | module | M61am | missing | rank 2; read from M61k's machine |
-| bot.campaign.keys | keys | three colours, as card or skull, and the lines that ask for them | module | M61am | missing | rank 2 |
-| bot.campaign.guns | his guns | each with its reach, spread, splash and ammunition; auto-aim does the height | module | M61am | missing | rank 2 |
-| bot.campaign.foes | his foes | monsters by danger and reach, those that shoot first, barrels beside him | module | M61am | missing | rank 2 |
-| bot.campaign.commands | his keys as Doom's commands | 35 a second, turns in Doom's own steps, run held | module | M61am | missing | rank 2 |
-| bot.campaign.keep | a level kept and set back | in memory, chance and timers too; the same commands then give the same level | module | M61am | missing | rank 2; needs no save file |
-| bot.campaign.carry | level after level | health, guns and ammunition carried on, or a pistol start when asked | module | M61am | missing | rank 2 |
-| bot.campaign.report | what it tells | ended or stuck for each level, time, deaths, the place, and the door or key that shut off the rest | module | M61am | missing | rank 2 |
-| bot.campaign.freedoom | the automatic test | Freedoom's E1M1 to E1M5 and E1M9 in CI, held to a trail | module | M61am | missing | rank 2 |
-| bot.campaign.episode1 | episode 1 ended | E1M1 to E1M9; E1M8 ends on its harming floor | module | M61am | missing | rank 2 |
-| bot.campaign.ultimate | the other three episodes ended | bosses whose death ends a level, four secret levels in all | module | M61am | missing | rank 2; needs M61q |
-| bot.campaign.doom2.ends | new ends of a level | deaths that open MAP07, the target behind the wall of MAP30 | module | M61an | missing | rank 3 |
-| bot.campaign.doom2 | Doom II ended | 32 levels, both secret ones too | module | M61an | missing | rank 3 |
-| bot.campaign.final | Final Doom ended | TNT's and Plutonia's 64 levels | module | M61ao | missing | rank 3; with `sv_mapfix` on |
+| bot.campaign.links | what opens what | lines used, crossed or shot, their tags and rooms, lifts that wait and go back, teleports | gen1 | M61am | missing | rank 2; read from M61k's machine |
+| bot.campaign.keys | keys | three colours, as card or skull, and the lines that ask for them | gen1 | M61am | missing | rank 2 |
+| bot.campaign.guns | his guns | each with its reach, spread, splash and ammunition; auto-aim does the height | gen1 | M61am | missing | rank 2 |
+| bot.campaign.foes | his foes | monsters by danger and reach, those that shoot first, barrels beside him | gen1 | M61am | missing | rank 2 |
+| bot.campaign.commands | his keys as Doom's commands | 35 a second, turns in Doom's own steps, run held | gen1 | M61am | missing | rank 2 |
+| bot.campaign.keep | a level kept and set back | in memory, chance and timers too; the same commands then give the same level | gen1 | M61am | missing | rank 2; needs no save file |
+| bot.campaign.carry | level after level | health, guns and ammunition carried on, or a pistol start when asked | gen1 | M61am | missing | rank 2 |
+| bot.campaign.report | what it tells | ended or stuck for each level, time, deaths, the place, and the door or key that shut off the rest | gen1 | M61am | missing | rank 2 |
+| bot.campaign.freedoom | the automatic test | Freedoom's E1M1 to E1M5 and E1M9 in CI, held to a trail | doom | M61am | missing | rank 2 |
+| bot.campaign.episode1 | episode 1 ended | E1M1 to E1M9; E1M8 ends on its harming floor | doom | M61am | missing | rank 2 |
+| bot.campaign.ultimate | the other three episodes ended | bosses whose death ends a level, four secret levels in all | doom | M61am | missing | rank 2; needs M61q |
+| bot.campaign.doom2.ends | new ends of a level | deaths that open MAP07, the target behind the wall of MAP30 | doom2 | M61an | missing | rank 3 |
+| bot.campaign.doom2 | Doom II ended | 32 levels, both secret ones too | doom2 | M61an | missing | rank 3 |
+| bot.campaign.final | Final Doom ended | TNT's and Plutonia's 64 levels | doom2 | M61ao | missing | rank 3; with `sv_mapfix` on |
