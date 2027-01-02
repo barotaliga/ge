@@ -147,3 +147,23 @@ TEST(torn_apart_he_fits_the_room_a_body_is_drawn_in) {
   se::carry_fallen(bodies.bodies[size_t(place)], shape, pose);
   CHECK(pose.inner.size() == shape.stumps.size());
 }
+
+TEST(the_finest_men_fit_cut_open_and_one_past_the_room_is_told_once) {
+  // The most a carving was seen to add, by the man it was added to.
+  const std::pair<uint32_t, uint32_t> men[] = {
+      {828, 2083}, {1196, 2467}, {1240, 2609}, {1964, 3061}};
+  for (const auto& [verts, cut] : men) {
+    std::vector<ge::render::MorphModel> morphs;
+    se::FallenPool pool;
+    se::list_fallen_pool(morphs, verts, 6000, pool);  // he is the finest model there
+    auto made = std::make_shared<se::Makeup>();
+    made->carving.verts = verts;
+    made->carving.cut.resize(cut);
+    CHECK(se::fallen_has_room(pool, made));
+    CHECK(pool.refused.empty());
+    made->carving.cut.resize(pool.verts);
+    CHECK(!se::fallen_has_room(pool, made));
+    CHECK(!se::fallen_has_room(pool, made));
+    CHECK(pool.refused.size() == 1u);
+  }
+}

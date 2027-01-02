@@ -9,6 +9,7 @@
 // ge:skill movie shooter testing
 #include "shooters_edge/client/movie/film_guests.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "movie/script.hpp"
 #include "shooters_edge/client/figures/guest_model.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
+#include "shooters_edge/client/movie/movie_studio.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gm = ge::movie;
@@ -215,4 +217,20 @@ TEST(a_guest_dies_as_his_own_game_has_it) {
       CHECK(guest_with(now, "players/male/w_rlauncher.md2") == nullptr);  // let go of
     }
   }
+}
+
+TEST(a_page_is_sized_for_a_figure_of_parts_by_its_own_box) {
+  cl::ReadCast c = cast();
+  const size_t home = size_t(
+      std::ranges::find_if(c.cast.figures, [](const cl::FilmFigure& f) { return f.home.empty(); }) -
+      c.cast.figures.begin());
+  CHECK(home < c.cast.figures.size());
+  c.cast.figures[home].hi.z = 48;  // taller than a player of 56 units
+  c.cast.read = [](const cl::SearchPath&, std::vector<cl::FilmFigure>&,
+                   std::vector<std::vector<cl::FilmClip>>&) {};
+  const cl::SearchPath files;
+  const cl::GameAdapter game;
+  cl::ModelSpans spans(files, game);
+  CHECK(spans.of(c, c.cast.figures[home].name, "").tall() == 72.0f);
+  CHECK(spans.of(c, "", "").tall() == 56.0f);
 }

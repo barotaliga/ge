@@ -124,6 +124,22 @@ bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sh
 inline constexpr uint32_t kLeastHalved = 64;
 bool fit_full_colour(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets,
                      std::span<const uint32_t> only);
+
+// MODELS PAST THE GPU'S ROOM. The frames of every model are one buffer on the GPU, and a film with
+// many people can pass the largest one it binds (128 MB on some); then none would be drawn. So the
+// fewest models are left out instead: their shapes are taken from `morphs` while the buffer is
+// made and given back after it, and the log names each.
+struct LeftOut {
+  uint32_t model = 0;
+  std::vector<std::vector<float>> positions;
+  std::vector<uint32_t> indices;
+};
+// Which of `morphs` to leave out for the rest to fit in `bytes`, in order; `keep_from` on are kept
+// (the spare models bodies and faces are drawn in).
+std::vector<uint32_t> past_room(std::span<const gr::MorphModel> morphs, uint64_t bytes,
+                                size_t keep_from);
+std::vector<LeftOut> take_past_room(ModelsRead& read, const WorldModels& m, uint64_t bytes);
+void give_back(std::vector<gr::MorphModel>& morphs, std::vector<LeftOut> left);
 // How many of its smaller copies the sheet at `at` took: what those copies' places no longer hold.
 uint32_t sheet_halvings(std::span<const gr::MorphModel> morphs, uint32_t at);
 // One of our own weapons a player of Quake II carries: its kind in the list, its model as built.

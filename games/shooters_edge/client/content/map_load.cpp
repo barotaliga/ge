@@ -401,4 +401,11 @@ bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s
   return demo_figures(s) != load.figures;
 }
 
+bool figures_missing(const MapLoad& load, const DemoState& s) {
+  const std::vector<std::string> named = demo_figures(s);
+  return std::ranges::any_of(named, [&](const std::string& f) {
+    return !f.empty() && std::ranges::find(load.figures, f) == load.figures.end();
+  });
+}
+
 }  // namespace shooters_edge::client

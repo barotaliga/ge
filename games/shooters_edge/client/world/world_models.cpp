@@ -344,6 +344,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.slots = {};
   m.figure_memo = {};  // it names the shapes about to go
   m.living_made = false;
+  std::vector<LeftOut> left = take_past_room(read, m, d.limits.maxStorageBufferBindingSize);
   std::vector<gr::MorphModel>& morphs = read.morphs;
   const std::vector<gr::SpriteFrame>& frames = read.frames;
   if (!morphs.empty()) {
@@ -361,6 +362,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   place_fallen_pool(morphs, m.fallen.pool);
   m.talking = std::move(read.talking);
   place_talk_pool(morphs, m.talking);
+  give_back(morphs, std::move(left));
   m.shapes.clear();
   m.shapes.reserve(morphs.size());
   for (gr::MorphModel& mm : morphs) {

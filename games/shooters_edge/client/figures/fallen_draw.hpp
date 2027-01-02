@@ -19,6 +19,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -29,8 +30,9 @@
 namespace shooters_edge::client {
 
 inline constexpr uint32_t kFallenFrames = 3;  // a skin model's: its rest, and two that take turns
-// The least room for what a carving adds to a skin; a finer model's grows with it.
-inline constexpr uint32_t kFallenCutVerts = 2048;
+// The least room for what a carving adds to a skin; a finer model's grows with it. A body of 800 to
+// 2000 vertices gains 2000 to 3100.
+inline constexpr uint32_t kFallenCutVerts = 4096;
 inline constexpr uint32_t kFallenCutIndices = 24000;
 
 // One place's mesh.
@@ -47,7 +49,8 @@ struct FallenPool {
   uint32_t verts = 0, indices = 0;  // room in each skin model
   // Where each of the pool's models starts in the pass's buffers (skins, then stumps).
   std::vector<uint64_t> vertex_at, index_at, uv_at;
-  std::vector<FallenMesh> mesh;  // a place each
+  std::vector<FallenMesh> mesh;                        // a place each
+  std::vector<std::shared_ptr<const Makeup>> refused;  // the bodies said to have no room
   // Scratch.
   FallenPose pose;
   std::vector<uint32_t> packed;
@@ -70,6 +73,8 @@ void place_fallen_pool(std::span<const ge::render::MorphModel> morphs, FallenPoo
 
 // Whether a body of `makeup` has room there.
 bool fallen_fits(const FallenPool& pool, const Makeup& makeup);
+// The same for a body about to fall; one without room stays standing, and the log says so, once.
+bool fallen_has_room(FallenPool& pool, const std::shared_ptr<const Makeup>& makeup);
 
 // `b` in place `place` written as it stands now where it changed: `rest` its own model's frame 0
 // (that model's shape, with its coordinates). `device` and `morph` null: the CPU's copy alone.

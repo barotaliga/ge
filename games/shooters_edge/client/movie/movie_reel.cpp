@@ -633,6 +633,7 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
   if (drawn != nullptr) to.view = drawn->view, to.width = drawn->width, to.height = drawn->height;
 
   if (o->world == nullptr || s.models.size() != o->models || o->format != to.format ||
+      (own != nullptr && figures_missing(o->made, read)) ||
       figures_due(o->world.get(), o->made, read, true)) {
     o->world.reset();
     if (!std::exchange(o->hand_read, true)) o->hand.open(*game_.adapter, *o->from);

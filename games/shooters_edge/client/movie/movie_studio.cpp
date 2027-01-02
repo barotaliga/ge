@@ -82,8 +82,9 @@ ModelSpan ModelSpans::of(const ReadCast& cast, const std::string& figure,
                          const std::string& model) {
   const FilmFigure* const f = cast.cast.figure(figure);
   const std::string& key = f != nullptr ? f->name : model;
-  if (key.empty() || (f != nullptr && f->home.empty() && cast.cast.read != nullptr))
-    return {};  // one of parts stands in a player's box
+  if (key.empty()) return {};
+  if (f != nullptr && f->home.empty() && cast.cast.read != nullptr)
+    return {f->lo.z, f->hi.z};  // one of parts stands in its box
   if (const auto it = known_.find(key); it != known_.end()) return it->second;
   size_t frame = 0;
   if (f != nullptr)

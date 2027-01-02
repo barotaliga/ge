@@ -164,6 +164,9 @@ ModelLoad demo_models(const DemoState& s, MapLoad& load);
 // again on a thread while the last stays drawn).
 bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s,
                  bool behind = false);
+// Whether `s` names a figure its world was not read with, before any picture shows it: a film's own
+// scene names all of its people at once.
+bool figures_missing(const MapLoad& load, const DemoState& s);
 
 // What a Quake II map read with no visibility says (the map still plays, everything drawn).
 inline constexpr std::string_view kNoVisibility =
