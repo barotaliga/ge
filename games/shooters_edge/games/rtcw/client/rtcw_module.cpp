@@ -12,6 +12,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_cvars.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_film.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_film_guests.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_heard_as.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_match_eyes.hpp"
@@ -64,6 +65,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .told_round = &rtcw_round_name,
                                       .adapter = &rtcw_adapter,
                                       .film_cast = &rtcw_film_cast,
+                                      .open_guest = &rtcw_open_guest,
                                       .sky_rows = &rtcw_sky_rows,
                                       .window_rows = &rtcw_window_rows,
                                       .still_player = &rtcw_still_player,
@@ -77,6 +79,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .make_screen = &make_rtcw_screen,
                                       .team_mates = &team_mates,
                                       .add_cvars = &add_rtcw_cvars,
+                                      .corpse_marks = &rtcw_file_marks,
                                       .watched = &kRtcwWatchedRow};
 
 }  // namespace shooters_edge::client

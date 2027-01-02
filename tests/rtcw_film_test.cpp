@@ -34,13 +34,14 @@ std::vector<uint8_t> bytes_of(const std::string& text) { return {text.begin(), t
 constexpr const char* kTable =
     "VERSION 2 SKELETAL STARTANIMS\n"
     "rests 0 10 10 20 0\nstrolls 10 10 10 20 60\nruns 20 10 10 20 200\nguards 30 10 10 20 0\n"
-    "fires 40 5 0 20 0\ndeath_1 50 20 0 20 0\nwaves 70 20 0 20 0\nENDANIMS\n";
+    "fires 40 5 0 20 0\ndeath_1 50 20 0 20 0\nwaves 70 20 0 20 0\nfights 90 10 10 20 0\n"
+    "ENDANIMS\n";
 constexpr const char* kScript =
     "ANIMATIONS\n"
     "STATE RELAXED { idle { default { both rests\n} } walk { default { both strolls\n} } }\n"
     "STATE ALERT { idle { default { both guards\n} } walk { default { both strolls\n} }\n"
     "  run { default { both runs\n} } }\n"
-    "STATE COMBAT { idle { default { both guards\n} } walk { default { both strolls\n} }\n"
+    "STATE COMBAT { idle { default { both fights\n} } walk { default { both strolls\n} }\n"
     "  run { default { both runs\n} } }\n"
     "STATECHANGES\n"
     "EVENTS\nfireweapon { default { torso fires\n} }\n";
@@ -173,6 +174,56 @@ TEST(a_body_plays_what_its_script_says_of_how_it_goes) {
   CHECK(clip_of(now().torso_anim) == c.clip("waves") && clip_of(now().legs_anim) == c.clip("runs"));
   b.upper = c.clip("death_1");
   CHECK(clip_of(now().legs_anim) == c.clip("death_1") && now().dead && now().weapon == 0);
+}
+
+TEST(whoever_has_a_gun_in_the_game_has_it_in_a_film) {
+  Cast c;
+  CHECK(c.figure("infantryss")->holds == "mp40");
+  CHECK(c.figure("axis_medic")->holds == "mp40" && c.figure("allied_medic")->holds == "thompson");
+  // With nothing in his hands a match's player lets his arms hang; the campaign's stand at ease.
+  for (const bool of_match : {false, true}) {
+    const cl::DemoState level = of_match ? match() : campaign();
+    cl::FilmScene film;
+    film.bodies = {c.body(of_match ? "axis_soldier" : "infantryss", 0, {0, 0, 24})};
+    const auto hangs = [&] {
+      const auto& moved = c.put(film, level).figures.at(0).moved;
+      return moved != nullptr && moved->arms_hang;
+    };
+    CHECK(hangs() == of_match);
+    film.bodies[0].upper = c.clip("waves");  // his arms are told what to do
+    CHECK(!hangs());
+    film.bodies[0].upper = -1, film.bodies[0].held = c.cast.shot("mp40");
+    CHECK(!hangs());
+  }
+}
+
+TEST(a_pistol_is_kept_down_and_a_heavy_gun_up_before_the_first_shot) {
+  Cast c;
+  const cl::DemoState level = campaign();
+  cl::FilmScene film;
+  film.bodies = {c.body("infantryss", 0, {0, 0, 24})};
+  cl::FilmBody& b = film.bodies[0];
+  const auto stance = [&] { return clip_of(c.put(film, level).figures.at(0).torso_anim); };
+  b.held = c.cast.shot("luger");
+  CHECK(stance() == c.clip("rests"));
+  b.fires = 1, b.fired_s = 2;
+  CHECK(stance() == c.clip("fights"));
+  b.fires = 0, b.fired_s = -1, b.held = c.cast.shot("flamethrower");
+  CHECK(stance() == c.clip("fights"));
+  b.held = c.cast.shot("mp40");
+  CHECK(stance() == c.clip("guards"));
+}
+
+TEST(a_page_shows_the_films_own_and_says_who_they_are) {
+  Cast c;
+  const cl::DemoState level = campaign();
+  cl::FilmScene film;
+  film.bare = true;
+  film.bodies = {c.body("infantryss", 0, {0, 0, 24}), c.body("infantryss", 1, {60, 0, 24})};
+  film.bodies[1].figure = nullptr;  // a model file, which is nobody
+  const cl::RtcwScene& scene = c.put(film, level);
+  CHECK(scene.figures.size() == 1 && scene.models.empty() && scene.columns.empty());
+  CHECK(scene.people.size() == 2 && scene.people[1] == c.state.figure_keys[1]);
 }
 
 TEST(a_film_turns_a_recordings_player_where_it_says_unless_he_lies_dead) {

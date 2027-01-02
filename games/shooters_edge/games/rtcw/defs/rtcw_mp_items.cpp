@@ -231,4 +231,27 @@ int32_t rtcw_mp_find_weapon_item(int32_t weapon) {
       [&](const RtcwSpItem& row) { return row.kind == kRtcwItemWeapon && row.tag == weapon; });
 }
 
+std::string_view rtcw_mp_hand_model(int32_t weapon) {
+  struct Row {
+    int32_t weapon;
+    std::string_view model;
+  };
+  constexpr Row kHands[] = {
+      {kRtcwMpWeaponLuger, "models/weapons2/luger/ss_luger.md3"},
+      {kRtcwMpWeaponColt, "models/weapons2/colt/ss_colt.md3"},
+      {kRtcwMpWeaponMp40, "models/weapons2/mp40/ss_mp40.md3"},
+      {kRtcwMpWeaponThompson, "models/weapons2/thompson/ss_thompson.md3"},
+      {kRtcwMpWeaponSten, "models/weapons2/sten/ss_sten.md3"},
+      {kRtcwMpWeaponMauser, "models/weapons2/mauser/ss_mauser.md3"},
+      {kRtcwMpWeaponSniperrifle, "models/weapons2/mauser/ss_mauser.md3"},
+      {kRtcwMpWeaponVenom, "models/weapons2/venom/ss_venom.md3"},
+      {kRtcwMpWeaponFlamethrower, "models/weapons2/flamethrower/ss_flamethrower.md3"},
+      {kRtcwMpWeaponPanzerfaust, "models/multiplayer/panzerfaust/multi_pf.md3"},
+      {kRtcwMpWeaponGrenadeLauncher, "models/weapons2/grenade/ss_grenade.md3"},
+      {kRtcwMpWeaponGrenadePineapple, "models/weapons2/grenade/ss_pineapple.md3"},
+  };
+  const Row* const at = std::ranges::find(kHands, weapon, &Row::weapon);
+  return at == std::end(kHands) ? std::string_view{} : at->model;
+}
+
 }  // namespace ge::classic

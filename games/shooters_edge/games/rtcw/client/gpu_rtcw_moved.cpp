@@ -56,8 +56,7 @@ bool talks(const gc::RtcwFigure& figure) {
 }
 
 // Every mesh but what is in the hand, as one body.
-bool bend(const Makeup& bones, const std::vector<ge::ragdoll::Bent>& limbs,
-          gc::RtcwPosedFigure& posed) {
+bool bend(const Makeup& bones, const MovedBody& moved, gc::RtcwPosedFigure& posed) {
   constexpr double kUnit = ge::bsp::kUnitM;
   std::vector<Vec3> points, ways;
   for (const gc::RtcwMesh& m : posed.meshes) {
@@ -68,6 +67,8 @@ bool bend(const Makeup& bones, const std::vector<ge::ragdoll::Bent>& limbs,
     }
   }
   HandWay hand;
+  const std::vector<ge::ragdoll::Bent> limbs =
+      moved.arms_hang ? with_arms_hung(bones, moved.limbs, points) : moved.limbs;
   if (!bend_limbs(bones, limbs, points, ways, -1, &hand)) return false;
   size_t n = 0;
   for (gc::RtcwMesh& m : posed.meshes) {
@@ -175,7 +176,7 @@ const RtcwMoved::Head& RtcwMoved::head_of(const gc::RtcwFigure& look) {
     }
     s.indices.push_back(place);
   }
-  size_t vertices = 0, corners = 0;
+  size_t vertices = inside_mesh().corner.size(), corners = inside_mesh().tris.size();
   for (const Head::Surface& s : out.surfaces)
     vertices += s.corners.size(), corners += s.indices.size();
   if (vertices > kVertices || corners > kIndices) out.face = nullptr;  // no room is kept for it
@@ -185,13 +186,23 @@ const RtcwMoved::Head& RtcwMoved::head_of(const gc::RtcwFigure& look) {
 void RtcwMoved::carry_inside(const Head::Surface& s, const ge::face::Face& face,
                              const WornFace& worn, gc::RtcwMesh& mesh) const {
   if (s.corners.size() * 3 != mesh.positions.size() * kNear) return;
-  for (size_t v = 0; v * 3 < mesh.positions.size(); ++v)
+  const size_t vertices = mesh.positions.size() / 3;
+  std::vector<std::array<double, 3>> by(vertices, {0, 0, 0});
+  for (size_t v = 0; v < vertices; ++v)
     for (size_t k = 0; k < kNear; ++k) {
       const size_t c = s.corners[v * kNear + k];
       const std::array<double, 3> was = lies_at(face.rest.at[c], at_);
-      for (size_t a = 0; a < 3; ++a)
-        mesh.positions[v * 3 + a] += float((double{worn.at[c * 3 + a]} - was[a]) / double{kNear});
+      for (size_t a = 0; a < 3; ++a) by[v][a] += (double{worn.at[c * 3 + a]} - was[a]) / kNear;
     }
+  // A row of teeth is stiff: all of it goes as far as it does on the whole.
+  if (s.name.starts_with(kTeeth)) {
+    std::array<double, 3> all{};
+    for (const std::array<double, 3>& b : by)
+      for (size_t a = 0; a < 3; ++a) all[a] += b[a] / double(vertices);
+    std::ranges::fill(by, all);
+  }
+  for (size_t v = 0; v < vertices; ++v)
+    for (size_t a = 0; a < 3; ++a) mesh.positions[v * 3 + a] += float(by[v][a]);
 }
 
 void RtcwMoved::wear_head(int32_t entity, const Head& head, const ge::face::Expression& on,
@@ -226,6 +237,13 @@ void RtcwMoved::wear_head(int32_t entity, const Head& head, const ge::face::Expr
     gather(s.corners, worn.normals, meshes[i]->normals);
     meshes[i]->st = s.st, meshes[i]->indices = s.indices;
   }
+  // The balls of an eye opened wide, a shut one's lashes: in the head's own place and light.
+  const InsideMesh& hung = inside_mesh();
+  gc::RtcwMesh eyes;
+  eyes.part = "head", eyes.surface = eyes.material = kRtcwInside;
+  eyes.positions = worn.inside_at, eyes.normals = worn.inside_normals;
+  eyes.st = hung.uv, eyes.indices = hung.tris;
+  posed.meshes.push_back(std::move(eyes));
 }
 
 void RtcwMoved::begin(std::vector<Near> faces) {
@@ -235,7 +253,7 @@ void RtcwMoved::begin(std::vector<Near> faces) {
 }
 
 void RtcwMoved::wear(const Figure& figure, const MovedBody& moved, gc::RtcwPosedFigure& posed) {
-  if (figure.bones != nullptr && !moved.limbs.empty()) bend(*figure.bones, moved.limbs, posed);
+  if (figure.bones != nullptr && moves_body(moved)) bend(*figure.bones, moved, posed);
   if (std::ranges::find(faces_, figure.entity, &Near::entity) == faces_.end()) return;
   ge::face::Expression on = moved.face;
   if (talks(*figure.look)) on.open = 0;  // `open_mouth` did that

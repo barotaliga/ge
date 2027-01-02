@@ -33,5 +33,8 @@ std::span<const RtcwSpItem> rtcw_mp_items();
 int32_t rtcw_mp_find_item(std::string_view class_name);
 // The row that gives `weapon`.
 int32_t rtcw_mp_find_weapon_item(int32_t weapon);
+// The model of `weapon` a match's figures hold: made for the hand of their skeletal body, which the
+// item's own third-person model lies wrong in. Empty: they hold that one. A pack may lack some.
+std::string_view rtcw_mp_hand_model(int32_t weapon);
 
 }  // namespace ge::classic

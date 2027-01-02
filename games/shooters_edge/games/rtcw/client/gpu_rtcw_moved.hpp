@@ -36,11 +36,16 @@ namespace shooters_edge::client {
 void open_mouth(const ge::classic::RtcwFigure& figure, const MovedBody& moved,
                 ge::classic::RtcwFigurePose& pose);
 
+// The picture of what no head has paint for (eye balls, lashes: `inside_picture`), as a material.
+inline constexpr const char* kRtcwInside = "*inside";
+// Whether `moved` bends the body, for which its bones are needed.
+inline bool moves_body(const MovedBody& moved) { return moved.arms_hang || !moved.limbs.empty(); }
+
 class RtcwMoved {
  public:
   // What a picture's finer heads add to it at the most: `kFaces` of them, those nearest the eye.
   // Past that many a head keeps its own face.
-  static constexpr uint32_t kFaces = 6, kVertices = 11000, kIndices = 64000;
+  static constexpr uint32_t kFaces = 6, kVertices = 20000, kIndices = 92000;
   struct Near {
     float away = 0;  // from the eye
     int32_t entity = 0;
