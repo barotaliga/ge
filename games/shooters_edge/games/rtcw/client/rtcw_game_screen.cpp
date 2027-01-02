@@ -222,6 +222,31 @@ void RtcwGameScreen::open_files() {
   rtcw_play_files(std::move(files));
 }
 
+// The player's own picture (`crosshair_image`), its longer side as long as a mark of the game's;
+// nullptr: none is named, or its file does not read.
+const hud::RtcwLentMark* RtcwGameScreen::players_mark(const ge::hud::CrosshairSettings& set,
+                                                      RtcwHudArt& into) {
+  const ge::ui::Image none;
+  bool shown = false;
+  const ge::ui::Image* const drawn = ge::hud::crosshair_picture(set, none, 1, {}, &shown).image;
+  const std::string name = drawn == &set.picture && !set.picture.empty()
+                               ? "players-crosshair/" + std::to_string(set.picture.revision)
+                               : "";  // no file: put in here
+  if (name != own_mark_.name) {
+    into.pictures.erase(own_mark_.name);
+    own_mark_ = {.name = name};
+    if (!name.empty()) {
+      const float side = hud::RtcwHudSwitches{}.crosshair_size /
+                         float(std::max(set.picture.width, set.picture.height));
+      own_mark_.w = float(set.picture.width) * side;
+      own_mark_.h = float(set.picture.height) * side;
+    }
+  }
+  if (name.empty()) return nullptr;
+  if (!into.pictures.contains(name)) into.pictures[name].image = set.picture;
+  return &own_mark_;
+}
+
 const hud::RtcwLentMark* RtcwGameScreen::lent_mark(RtcwHudArt& into, int32_t n) {
   if (lent_marks_.empty() || n == 0) return nullptr;
   // This game's default number shows the other's default mark, its first (classic_pictures.hpp).
@@ -235,14 +260,16 @@ const hud::RtcwLentMark* RtcwGameScreen::lent_mark(RtcwHudArt& into, int32_t n) 
 
 void RtcwGameScreen::aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& into,
                          hud::RtcwHudInput& in) {
+  const hud::RtcwLentMark* own = nullptr;
   if (shown == nullptr) {
     in.on.crosshair = 0;
   } else {
+    own = players_mark(*shown, into);
     in.on.crosshair_size = std::clamp(on.crosshair_size * float(shown->size), 1.0f, kHigh);
     in.on.crosshair_alpha = float(shown->alpha);
-    // Another game's mark, or a shared style, is drawn whole where this one's own is half seen
-    // through.
-    if (!lent_marks_.empty())
+    // Another game's mark, a picture of the player's or a shared style is drawn whole where this
+    // one's own is half seen through.
+    if (own != nullptr || !lent_marks_.empty())
       in.on.crosshair_alpha =
           std::min(in.on.crosshair_alpha / hud::RtcwHudSwitches{}.crosshair_alpha, 1.0f);
     in.on.crosshair_styled = ge::hud::draws_crosshair_style(*shown);
@@ -259,7 +286,7 @@ void RtcwGameScreen::aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& in
     in.on.crosshair_x = on.crosshair_x + float(shown->offset[0]);
     in.on.crosshair_y = on.crosshair_y + float(shown->offset[1]);
   }
-  in.mark = lent_mark(into, in.on.crosshair);
+  in.mark = own != nullptr && in.on.crosshair != 0 ? own : lent_mark(into, in.on.crosshair);
 }
 
 void RtcwGameScreen::open_lent(const RemixFiles& remix) {
