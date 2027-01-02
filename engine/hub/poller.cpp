@@ -112,6 +112,7 @@ void poller_init(Poller& p, const PollerConfig& config, int64_t now_us) {
   p.config = config;
   p.query = {};
   p.querying = false;
+  p.started_us = now_us;
   p.next_list_us = now_us;
   p.listed_us = -1;
   p.nodes.clear();
@@ -316,6 +317,14 @@ void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
   // may be. Said here, since a record just read has no broadcast laid on it yet.
   for (HubNode& n : p.nodes)
     if (node_carried(n)) n.due_us = std::min(n.due_us, now_us + p.config.busy_us);
+}
+
+bool poller_looking(const Poller& p, int64_t now_us) {
+  if (now_us - p.started_us >= kPollerLookUs) return false;
+  if (!p.config.masters.empty() && p.stats.lists < 2) return true;
+  return std::any_of(p.nodes.begin(), p.nodes.end(), [](const HubNode& n) {
+    return n.kind == gn::NodeKind::forward && n.heard_us < 0 && !n.silent;
+  });
 }
 
 bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,

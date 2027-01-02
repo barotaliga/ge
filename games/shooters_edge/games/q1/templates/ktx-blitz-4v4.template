@@ -1,0 +1,27 @@
+topic: ktx-blitz-4v4
+title: KTX, blitz four on four
+about: Two teams of four in short rounds of a few minutes, armed from the start.
+game: q1
+kind: qw
+mod: ktx
+get: Free: https://builds.quakeworld.nu/ktx/releases/latest/qvm/qwprogs.qvm, saved as ktx/qwprogs.qvm beside id1/.
+mod-settings: k_defmode k_mode k_free_mode k_allowed_free_modes k_defmap k_count
+mod-sets: deathmatch teamplay timelimit fraglimit sv_overtime sv_overtime_minutes sv_lobby
+source: KTX's own settings for the mode (https://github.com/QW-Group/ktx), which it puts in place when the mode starts
+source: The guide to the modes (https://www.quakeworld.nu/guide/gamemodes)
+note: KTX sets by itself: short rounds, teamplay 2. To change one, players vote in the game or its admin does.
+---
+sv_hostname "KTX, blitz four on four"  // the name in the server list
+sv_maxclients 8                        // who plays
+sv_maxspectators 8                     // who watches, a TV among them
+sv_map dm3                             // the first map
+sv_maprotation "dm2 dm3"               // the maps after it, in turn
+sv_antilag 2                           // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                              // the most moves a second, as leagues play
+
+// KTX's own settings.
+set k_defmode blitz4v4                 // the mode the server comes back to
+set k_mode 2                           // a match, not a practice
+set k_free_mode 5                      // everybody may change the mode by its command (1on1, 2on2...)
+set k_allowed_free_modes 131071        // every mode of KTX's may be chosen
+set k_count 10                         // the seconds counted down before a match

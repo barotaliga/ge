@@ -3,7 +3,8 @@
 A player makes ONE account and uses it on every server of every game on the engine: the name is
 theirs everywhere, they log in from our own clients and from the classic games' stock clients, and
 every match they play adds to their stats, kept per game and shown on the hub. Row M59
-([`goals/M59.md`](goals/M59.md)). This page is the design; nothing is built yet.
+([`goals/M59.md`](goals/M59.md)). It is built: the store, the logins, the
+reports, the hub's pages and the clients' side.
 
 The account lives with the MASTER (`engine/net/master.hpp`), the service every server already
 beats to and every hub already reads, so a community runs one more thing in a process it already

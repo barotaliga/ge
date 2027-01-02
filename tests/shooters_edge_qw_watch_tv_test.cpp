@@ -62,6 +62,7 @@ void put(const std::filesystem::path& at, const std::vector<uint8_t>& bytes) {
 // Held on the heap: a whole server is too big for Windows' main-thread stack.
 struct Rig {
   ge::quakec::Progs progs;
+  std::string match_of;  // the address the node says its match is at ("": the watched one)
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -117,6 +118,7 @@ struct Rig {
     c.seed = 7;
     c.map_folders = folders;
     c.server_password = key;
+    c.match_of = match_of;
     cn::watch_tv_start(node, server_at, c, 0);
     return true;
   }
@@ -131,14 +133,6 @@ struct Rig {
 };
 
 }  // namespace
-
-TEST(a_node_kept_to_this_machine_reaches_servers_elsewhere) {
-  const gn::Address here = gn::loopback_v4(27900), far = gn::ipv4(192, 0, 2, 7, 27500);
-  CHECK(cn::upstream_address(here, far) == gn::ipv4(0, 0, 0, 0, 0));
-  CHECK(cn::upstream_address(here, gn::loopback_v4(27500)) == gn::loopback_v4(0));
-  const gn::Address card = gn::ipv4(192, 0, 2, 9, 27900);  // one of several network cards
-  CHECK(cn::upstream_address(card, far) == gn::ipv4(192, 0, 2, 9, 0));
-}
 
 TEST(a_window_joined_to_the_node_is_sent_the_servers_match) {
   auto owned = std::make_unique<Rig>();
@@ -188,6 +182,18 @@ TEST(the_nodes_record_names_its_server_under_the_games_protocol) {
   CHECK_MSG(source == gn::to_string(r.server_at), source);
 }
 
+TEST(a_node_watching_by_a_private_address_names_the_one_players_join) {
+  auto owned = std::make_unique<Rig>();
+  Rig& r = *owned;
+  r.match_of = "203.0.113.7:27500";
+  std::string error;
+  CHECK_MSG(r.start(error), error);
+  std::string source;
+  for (const auto& [k, v] : tv::tv_host_status(r.node.host).keys)
+    if (k == tv::kSourceKey) source = v;
+  CHECK_MSG(source == r.match_of, source);
+}
+
 TEST(a_dropped_watcher_is_followed_by_a_new_broadcast) {
   auto owned = std::make_unique<Rig>();
   Rig& r = *owned;
@@ -235,4 +241,14 @@ TEST(a_server_that_refuses_our_map_keeps_the_viewers_waiting_until_one_is_found)
   CHECK(!r.viewer.watch.ended);
   CHECK_MSG(r.viewer.watch.blocks >= 3, std::to_string(r.viewer.watch.blocks) + " blocks");
   std::filesystem::remove_all(root, ec);
+}
+
+TEST(a_node_kept_to_this_machine_asks_servers_from_every_address) {
+  auto node = std::make_unique<cn::WatchTv>();
+  std::string error;
+  const bool open =
+      cn::watch_tv_open(*node, gn::loopback_v4(0), gn::ipv4(203, 0, 113, 7, 27500), {}, error);
+  CHECK_MSG(open, error);
+  CHECK(node->up.local.bytes[0] == 0);      // the server is elsewhere: 127.0.0.1 cannot reach it
+  CHECK(node->down.local.bytes[0] == 127);  // viewers are on this machine only
 }

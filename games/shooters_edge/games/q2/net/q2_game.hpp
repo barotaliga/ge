@@ -34,5 +34,7 @@
 namespace shooters_edge::net {
 
 const ge::server::ServerGame& q2_game();
+// Its row for `sesv --scale` (net/scale_games.hpp).
+ge::server::ScaleEntry q2_scale();
 
 }  // namespace shooters_edge::net

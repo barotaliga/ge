@@ -24,8 +24,8 @@ Recommend `2` for a hub on the internet, and `1` only for one at home. It is the
 **Pictures need one more piece**, the page's player, which is built from the source (`make build:web`) and copied over. Without it the hub still lists servers,
 players, results and demos to download, but Watch and Play show nothing. Ask whether they want it before the rest is promised.
 
-**Live matches on a page with a certificate do not draw yet**: a browser refuses the TV's plain stream there. Demos play in the page, and a live match plays in the game
-(`se -tv <host>:27950`, which the card says). Do not promise more.
+**Live matches play in the page too**: the hub carries the TV's stream on its own port, so visitors need nothing of the TV open. The web server before
+the hub must pass WebSockets on: Caddy does by itself, nginx needs the two `Upgrade` lines shown below.
 
 ## Set it up
 
@@ -39,6 +39,7 @@ hub_servers "203.0.113.7:27500"    // yours, by the address players use; a range
 hub_browse_master ""               // "shared": every public Quake server too
 hub_browse_master_q2 ""
 hub_browse_master_q3 ""
+hub_browse_master_rtcw ""
 hub_serve_master 27900             // the TV and the forwarder report here
 hub_content "/home/games/data"     // the folder holding q1, q2, q3: secli path data
 hub_download 2
@@ -60,8 +61,8 @@ secli service add hub --folder=<the folder> -- sehub
 
 **One address for everything.** A server's card, its TV and its forwarder find each other by address, and visitors' browsers use the same one. So the public address
 goes in `hub_servers`, in every `--watch`, `--allow` and `--master`, never `127.0.0.1`, though all of it runs on this machine. At home it is the machine's address on the
-network. For the same reason leave `hub_ip` out: with `127.0.0.1` the hub cannot ask the public address. What keeps visitors off port 28080 is the firewall: open only
-what § Ports names.
+network. `hub_ip 127.0.0.1` keeps port 28080 to this machine, for a hub behind a web server or for the user alone; it still asks every server. Without it the
+firewall is what keeps visitors off that port: open only what § Ports names.
 
 ## TV, and play from the page
 

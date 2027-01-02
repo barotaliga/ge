@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "audio/pcm.hpp"
+#include "audio/sound_file.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -66,7 +67,7 @@ std::optional<ge::audio::Pcm> read_sound(const std::optional<cl::SearchPath>& fi
   const std::span<const uint8_t> bytes = cl::find_file(*files, "sound/" + std::string(name), store);
   ge::audio::Pcm pcm;
   std::string error;
-  if (bytes.empty() || !ge::audio::read_wav(bytes, name, &pcm, &error)) return std::nullopt;
+  if (bytes.empty() || !ge::audio::read_sound_mono(bytes, name, &pcm, &error)) return std::nullopt;
   return pcm;
 }
 

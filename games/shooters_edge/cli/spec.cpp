@@ -13,6 +13,7 @@
 #include "shooters_edge/cli/bots_train.hpp"
 #include "shooters_edge/cli/demo_finder.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
+#include "shooters_edge/cli/host_templates.hpp"
 #include "shooters_edge/cli/hotspots.hpp"
 
 #include <algorithm>
@@ -49,6 +50,7 @@
 #include "shooters_edge/cli/games.hpp"
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
+#include "shooters_edge/cli/scale.hpp"
 #include "shooters_edge/cli/side_settings.hpp"
 #include "shooters_edge/cli/spec_internal.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
@@ -783,8 +785,11 @@ gc::Spec make() {
          "with no source: the folder to look for packs in (default: the stores' "
          "libraries and the mounted volumes)"}}});
   for (const gc::Command& c : games_commands()) s.commands.push_back(c);
+  for (const gc::Command& c : scale_commands()) s.commands.push_back(c);
   for (const gc::Command& c : files_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : games_command_flags()) s.command_flags.push_back(f);
+  for (const gc::Command& c : template_commands()) s.commands.push_back(c);
+  for (const gc::CommandFlags& f : template_command_flags()) s.command_flags.push_back(f);
   for (const gc::CommandFlags& f : files_command_flags()) s.command_flags.push_back(f);
   s.commands.push_back({"demos", "", "the recordings in the game folder: name, size, file",
                         "demos --json", "shooters_edge", cmd_demos});

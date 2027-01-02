@@ -56,6 +56,18 @@ std::vector<uint8_t> oob_connect(std::string_view info);
 // The same left plain (`connect "<info>"`), for a game whose connect is not packed.
 std::vector<uint8_t> oob_connect_plain(std::string_view info);
 
+// A CONNECT HANDED ON BY A FRONT (a port that answers while no server runs, `sesv --scale`): the
+// client got its number from the front, and the server it lands on gave another. The front puts the
+// server's in, which is what lets him in; but a client masks all it says with the number it was
+// given itself, so that one goes along under this key, in letters. It proves nothing, and a
+// stranger who writes it garbles his own messages and nobody else's.
+constexpr std::string_view kFrontKey = "front_challenge";
+// A connect datagram opened (`pack` false: its info plain, the key put in) or packed again. False
+// for anything else. `packed`: § CONNECT; a game that leaves its connect plain says false.
+bool oob_connect_recode(bool pack, const std::string& in, std::string& out, bool packed = true);
+// The number the client masks with, taken out of `info`; `challenge` when no front put one there.
+int32_t take_front_number(std::string& info, int32_t challenge);
+
 // Whether a game packs its connect: its `static constexpr bool kConnectPacked`, true when absent.
 template <class G>
 constexpr bool connect_packed() {

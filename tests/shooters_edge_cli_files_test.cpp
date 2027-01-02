@@ -77,6 +77,19 @@ struct Player {
 
 }  // namespace
 
+// An OGG of a sound's name is put in as it is, and is then what the game plays for it.
+TEST(a_compressed_sound_is_put_in_over_the_games_wav) {
+  Player p("ge_cli_files_test");
+  fs::create_directories(p.root / "dl");
+  const fs::path mine = p.root / "dl/a.ogg";
+  fs::copy_file(fs::path(GE_SOURCE_DIR) / "tests/golden/sound_files/two_tones.ogg", mine);
+  CHECK(p.run({"files", "add", "quake", mine.string(), "--yes"}) == 0);
+  CHECK(p.says("a was put in"));
+  CHECK(p.run({"files", "which", "quake", "sound/a.wav"}) == 0);
+  CHECK(p.says("Used: sound/a.ogg") && p.says("Behind it: sound/a.wav"));
+  CHECK(p.says("sound/a.ogg comes from "));
+}
+
 TEST(a_pack_is_checked_added_named_and_removed) {
   Player p("ge_cli_files_test");
   const std::string set = (p.root / "dl/set.zip").string();

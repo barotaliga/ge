@@ -34,6 +34,7 @@
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_front_faces.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_program_files.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_anim_play.hpp"
@@ -60,7 +61,7 @@ constexpr int32_t kFirstStruck = 1 << 16;
 constexpr int32_t kOwnEvent = 40;  // an entity's type past which it is an event alone
 constexpr int32_t kMissileType = 3;
 constexpr int32_t kNobody = gc::kRtcwEntityNone;
-constexpr int32_t kIntoFlesh = 70, kIntoWall = 71, kBursts = 73, kSmokes = 95;
+constexpr int32_t kIntoFlesh = 70, kIntoWall = 71, kBursts = 73, kInPieces = 90, kSmokes = 95;
 constexpr double kToldS = 0.5;     // how long what struck is told
 constexpr double kFightsS = 3;     // a body stays on its guard after a shot
 constexpr double kStreamS = 0.25;  // a flame's or a bolt's share of one shot
@@ -249,6 +250,14 @@ void add_person(const std::string& name, std::shared_ptr<Person> p, Read& out) {
   }
   if (clips.empty()) return;
   f.idle = clips[static_cast<size_t>(p->idle)].name;
+  // Its bones are found from its clips, and one that never dies has none to lie by.
+  f.limp = std::ranges::any_of(
+      clips, [](const FilmClip& c) { return c.name.find("death") != std::string::npos; });
+  f.gibs = true;
+  f.face = rtcw_has_front_face(p->model);
+  const auto wears = static_cast<gc::RtcwCastCharacter>(p->character);
+  f.torn =
+      wears == gc::RtcwCastCharacter::kZombie ? "world/ceramicbreak.wav" : "player/gibsplt1.wav";
   {
     People& all = people();
     const std::lock_guard hold(all.lock);
@@ -391,8 +400,8 @@ gc::RtcwEntityState body_told(const FilmBody& b, const Person& p) {
     return s;
   }
   s.solid = 18 | 24 << 8 | (48 + 32) << 16;  // half as wide, below and above its middle
-  s.weapon = weapon;
-  if (holds == nullptr || weapon == 0) return s;
+  s.weapon = b.death.told() ? 0 : weapon;    // the dead let go of it
+  if (holds == nullptr || s.weapon == 0) return s;
   if (holds->streams && b.fired_s >= 0 && b.fired_s < kStreamS) s.flags |= gc::kRtcwFlagBurns;
   const int32_t fires = p.release == RtcwRelease::kSingle ? int32_t{gc::kRtcwSpEventFire}
                                                           : int32_t{gc::kRtcwMpEventFire};
@@ -429,6 +438,14 @@ const FilmBody* struck_body(const FilmScene& film, const Vec3f& at, int by) {
 
 using Told = std::vector<gc::RtcwEntityState>;
 
+// Whoever was blown apart, told once as the game tells it.
+void death_told(const FilmBody& b, RtcwRelease release, Told& out) {
+  if (!b.death.told() || !b.death.gibbed || b.death.since_s > kToldS) return;
+  gc::RtcwEntityState s = struck(b.slot, kInPieces, b.origin, release);
+  s.event_parm = facing({0, 0, 1});
+  out.push_back(s);
+}
+
 void shot_told(const FilmShown& w, const FilmScene& film, int32_t now, RtcwRelease release,
                Told& out) {
   const Weapon* const gun = weapon_named(w.shot->name);
@@ -440,11 +457,10 @@ void shot_told(const FilmShown& w, const FilmScene& film, int32_t now, RtcwRelea
     s.number = kFirstMissile + w.id;
     s.type = kMissileType;
     s.weapon = weapon;
-    s.pos = resting(w.from);
+    s.pos = resting(w.at);
     s.pos.kind = gc::kRtcwTrLinear;
-    s.pos.time = now - static_cast<int32_t>(w.age_s * 1000);
-    const Vec3f rate = way * static_cast<float>(1 / w.flight_s);
-    s.pos.delta[0] = rate.x, s.pos.delta[1] = rate.y, s.pos.delta[2] = rate.z;
+    s.pos.time = now;
+    s.pos.delta[0] = w.vel.x, s.pos.delta[1] = w.vel.y, s.pos.delta[2] = w.vel.z;
     s.ground_entity = s.other_entity = s.other_entity2 = kNobody;
     return;
   }
@@ -579,6 +595,7 @@ void put(const FilmScene& film, DemoState& s) {
       shot_told(w, film, now, view->release, view->entities);
     else if (w.effect != nullptr)
       effect_told(w, view->release, view->entities);
+  for (const FilmBody& b : film.bodies) death_told(b, view->release, view->entities);
   view->scene.hand = hand;
   rtcw_scene(*view->book,
              {.entities = view->entities,
@@ -588,6 +605,9 @@ void put(const FilmScene& film, DemoState& s) {
               .worn = view->worn,
               .tags = view->tags.get()},
              &view->scene);
+  for (RtcwSceneFigure& f : view->scene.figures)
+    for (const FilmBody& b : film.bodies)
+      if (b.slot == f.entity) f.death = b.death, f.moved = b.moved;
   s.module_view = std::move(view);
 }
 
@@ -607,6 +627,16 @@ void face(DemoState& s, int slot, const ge::shooter::Vec3f& look) {
   auto view = std::make_shared<RtcwDemoView>(*was);
   for (RtcwSceneFigure& f : view->scene.figures)
     if (f.entity == slot && !f.dead) f.angles[0] = look.x, f.angles[1] = look.y;
+  s.module_view = std::move(view);
+}
+
+// A player of the recording whose face or limbs the film moves.
+void move(DemoState& s, int slot, const std::shared_ptr<const MovedBody>& moved) {
+  const RtcwDemoView* const was = rtcw_demo_view(s);
+  if (was == nullptr) return;
+  auto view = std::make_shared<RtcwDemoView>(*was);
+  for (RtcwSceneFigure& f : view->scene.figures)
+    if (f.entity == slot && !f.dead) f.moved = moved;
   s.module_view = std::move(view);
 }
 
@@ -637,6 +667,17 @@ const gc::RtcwFigure* look_read(Traced& t, const std::string& look, RtcwRelease 
   return it->second.get();
 }
 
+// The clip `frame` is out of: the one played, or the one before while its last frame is held.
+std::string clip_shown(const gc::RtcwAnimTable& table, int32_t anim, int32_t frame) {
+  const auto holds = [frame](const auto& c) {
+    return frame >= c.first && frame < c.first + std::max(c.frames, 1);
+  };
+  const auto played = static_cast<size_t>(anim & ~int32_t{gc::kRtcwAnimToggle});
+  if (played < table.clips.size() && holds(table.clips[played])) return table.clips[played].name;
+  const auto held = std::ranges::find_if(table.clips, holds);
+  return held != table.clips.end() ? std::string(held->name) : std::string();
+}
+
 void tell(const DemoState& s, const SearchPath& files, std::shared_ptr<void>& memory,
           std::vector<FilmPart>& out) {
   const RtcwDemoView* const view = rtcw_demo_view(s);
@@ -657,27 +698,28 @@ void tell(const DemoState& s, const SearchPath& files, std::shared_ptr<void>& me
         "figure " + std::to_string(f.entity) + " " + player_name(s.names, f.entity);
     const auto part = [&, fresh](const char* piece, int32_t anim,
                                  const ge::morph::FramePair& frames,
-                                 const ge::gen3::FigureAxes& axes) {
+                                 const ge::gen3::FigureAxes& axes, float over) {
       constexpr float kDegrees = 57.29577951f;
-      const auto clip = static_cast<size_t>(anim & ~int32_t{gc::kRtcwAnimToggle});
       FilmPart p;
       p.name = who + " " + piece;
       p.model = "models/players/" + look;
-      if (clip < figure->table.clips.size()) p.animation = figure->table.clips[clip].name;
+      p.animation = clip_shown(figure->table, anim, frames.to);
       p.origin = {f.origin[0], f.origin[1], f.origin[2]};
       p.angles = {-std::asin(std::clamp(axes[0][2], -1.0f, 1.0f)) * kDegrees,
-                  std::atan2(axes[0][1], axes[0][0]) * kDegrees, 0};
+                  std::remainder(std::atan2(axes[0][1], axes[0][0]) * kDegrees + over, 360.0f), 0};
       p.frame = frames.to, p.last_frame = frames.from;
       p.mix = static_cast<double>(1 - frames.part);
       p.moved = fresh;
+      p.carried = f.death.told();  // thrown: no feet on the ground
       out.push_back(std::move(p));
+      return out.back().angles.y;
     };
-    part("legs", f.legs_anim, pose.legs_frames, pose.legs_axes);
-    part("torso", f.torso_anim, pose.torso_frames, pose.torso_axes);
+    const float legs = part("legs", f.legs_anim, pose.legs_frames, pose.legs_axes, 0);
+    part("torso", f.torso_anim, pose.torso_frames, pose.torso_axes, legs);  // it turns on the legs
   }
   for (const RtcwSceneModel& m : view->scene.models)
     if (m.flies)
-      out.push_back({.name = "shot " + std::to_string(m.entity),
+      out.push_back({.name = "#" + std::to_string(m.entity) + " shot",
                      .origin = {m.origin[0], m.origin[1], m.origin[2]}});
 }
 
@@ -699,6 +741,7 @@ void rtcw_film_cast(FilmCast& cast) {
   cast.put = &put;
   cast.outside = &outside;
   cast.face = &face;
+  cast.moved = &move;
   cast.tell = &tell;
   for (const Weapon& w : kWeapons) {
     FilmShot& s = cast.shots.emplace_back();

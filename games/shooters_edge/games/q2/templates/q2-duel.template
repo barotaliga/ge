@@ -1,0 +1,27 @@
+topic: q2-duel
+title: Quake II, duel
+about: Two players, ten minutes, a minute more while it is tied; powerups work at once.
+game: q2
+kind: q2
+source: OpenTDM's own settings (https://github.com/skullernet/opentdm)
+source: The duel league EDL's maps, season 19
+note: The leagues' own duel maps (ztn2dm3, q2rdm2, q2duel5, ptrip, koldduel1...) are free, and go into baseq2/maps before they are named here.
+---
+sv_hostname "Quake II, duel"              // the name in the server list
+sv_maxclients 2                           // who plays
+sv_maxspectators 8                        // who watches
+sv_map q2dm1                              // the first map
+sv_maprotation "q2dm3 q2dm5 q2dm8 q2dm1"  // the maps after it, in turn
+dmflags 1040                              // 16 a powerup works at once + 1024 a dead player comes back by himself
+timelimit 10                              // minutes
+fraglimit 0                               // none: the clock ends it
+sv_overtime 1                             // a tie plays on
+sv_overtime_minutes 1                     // for that long, again while it is still tied
+sv_lobby 1                                // the map warms up until everybody typed ready, then the match
+sv_countdown 15                           // the seconds counted down before it
+sv_pauses 2                               // how many timeouts a side may call in a map
+sv_pauses_length 300                      // and how many seconds each may last
+sv_lockjoin 1                             // nobody new joins a match that is played
+sv_antilag 1                              // bullets, pellets and slugs judged where the shooter saw the others
+sv_autorecord 1                           // each match recorded, into demos/
+// sv_ruleset duel                        // only players who keep to the league's ruleset in their own game

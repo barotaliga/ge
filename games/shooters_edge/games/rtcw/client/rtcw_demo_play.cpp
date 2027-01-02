@@ -35,6 +35,7 @@
 #include "shooters_edge/games/rtcw/hud/rtcw_match_told.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_game_switches.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_script_mover.hpp"
+#include "shooters_edge/net/gen3_voice.hpp"
 
 namespace shooters_edge::client {
 
@@ -742,6 +743,7 @@ std::optional<DemoRead> read_message(Demo& d, Play& p, RtcwDemoReader<R>& r, std
   if (!r.news.watched.empty()) d.state.watched.take(r.news.watched);
   for (int32_t n = r.news.first_command; n <= r.news.last_command; ++n)
     take_command(d, p, strings, r.stream.command(n));
+  net::gen3_voice_read(r.news.tail, d.state.voice);
   const bool drawn = r.news.snapshot_valid && in_level && d.state.levels > 0 &&
                      (r.stream.newest.flags & g3::kSnapNotActive) == 0;
   if (!drawn) return std::nullopt;

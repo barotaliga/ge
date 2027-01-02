@@ -1,0 +1,28 @@
+topic: qw-midair
+title: QuakeWorld, midair
+about: One on one with rocket launchers, where only a player in the air is hurt.
+game: q1
+kind: qw
+source: The guide to the modes (https://www.quakeworld.nu/guide/gamemodes)
+---
+sv_hostname "QuakeWorld, midair"  // the name in the server list
+sv_maxclients 2                   // who plays
+sv_maxspectators 8                // who watches, a TV among them
+sv_map dm4                        // the first map
+sv_maprotation "dm6 dm4"          // the maps after it, in turn
+k_midair 1                        // only a rocket that hits a player in the air counts
+k_midair_minheight 1              // at least 128 units up
+deathmatch 3                      // 3: weapons stay, ammunition comes back after 15 s
+timelimit 10                      // minutes
+fraglimit 0                       // none: the clock ends it
+sv_overtime 1                     // a tie plays on
+sv_overtime_minutes 3             // for that long, again while it is still tied
+sv_pauses 1                       // how many timeouts a side may call in a map
+sv_lockjoin 1                     // nobody new joins a match that is played
+sv_lobby 1                        // the map warms up until everybody typed ready, then the match
+sv_countdown 10                   // the seconds counted down before it
+sv_intermission 15                // the seconds the scores stay up
+sv_autorecord 1                   // each match recorded, into demos/
+sv_antilag 2                      // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                         // the most moves a second, as leagues play
+// sv_ruleset smackdown           // only players who keep to the league's ruleset in their own game

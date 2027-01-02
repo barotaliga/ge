@@ -10,11 +10,12 @@
 #include <array>
 #include <set>
 
-#include "audio/pcm.hpp"
+#include "audio/sound_file.hpp"
 #include "morph/model.hpp"
 #include "morph/read.hpp"
 #include "shooters_edge/classic/content/known_pictures.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "vfs/search.hpp"
 
@@ -26,9 +27,11 @@ constexpr std::string_view kPicture = ".png .tga .jpg, up to 8 times the game's 
 constexpr std::string_view kWall =
     "a map reads its walls by name, so one picture changes every wall of that name";
 constexpr std::string_view kSound =
-    ".wav, 8, 16, 24 or 32 bit, any rate, one or two channels; .ogg and .flac are made into .wav";
+    ".wav, .flac, .ogg or .mp3, any rate, one or two channels; the game's own is a .wav";
+constexpr std::string_view kSounds = ".wav .flac .ogg .mp3";
 constexpr std::string_view kSoundMind =
-    "a sound that goes round (a lift, a lamp) keeps its loop only when the .wav marks one";
+    "a sound that goes round (a lift, a lamp) keeps its loop only when the file marks "
+    "one: a mark in a .wav, LOOPSTART and LOOPLENGTH tags in the others";
 constexpr std::string_view kMapMind =
     "a map under a game's own name is played by you alone: servers refuse a map that differs";
 constexpr std::string_view kFrames =
@@ -61,9 +64,10 @@ constexpr std::array kFirst = {
     FileKind{"things", "what stands where in a map, in the place of its own list", "maps/", ".ent",
              "text", "read by the server: on someone else's it changes nothing"},
     FileKind{"places", "the names of places in team messages", "locs/", ".loc", "text", ""},
-    FileKind{"sounds", "every sound", "sound/", ".wav", kSound, kSoundMind},
-    FileKind{"music", "the disc's tracks, 2 to 11", "music/", ".flac",
-             ".flac, .ogg or .wav named track02 and so on", "kept as .flac"},
+    FileKind{"sounds", "every sound", "sound/", kSounds, kSound, kSoundMind},
+    FileKind{"music", "the disc's tracks, 2 to 11", "music/", kSounds,
+             ".flac, .wav, .ogg or .mp3 named track02 and so on",
+             "it goes round as a whole, or as its LOOPSTART and LOOPLENGTH tags say"},
     FileKind{"skies", "six pictures of a sky: name and rt lf ft bk up dn", "env/ gfx/env/", "",
              kPicture, "shown with r_skyname <name>", true},
     FileKind{"crosshairs", "the aim in the middle of the screen", "crosshairs/", "",
@@ -102,10 +106,11 @@ constexpr std::array kSecond = {
              kMapMind},
     FileKind{"things", "what stands where in a map, in the place of its own list", "maps/", ".ent",
              "text", "read by the server, where its sv_entpath names the folder: sv_entpath maps"},
-    FileKind{"player sounds", "a player figure's own voice", "players/", ".wav", kSound, ""},
-    FileKind{"sounds", "every sound", "sound/", ".wav", kSound, kSoundMind},
-    FileKind{"music", "the disc's tracks, 2 to 11", "music/", ".flac",
-             ".flac, .ogg or .wav named track02 and so on", "kept as .flac"},
+    FileKind{"player sounds", "a player figure's own voice", "players/", kSounds, kSound, ""},
+    FileKind{"sounds", "every sound", "sound/", kSounds, kSound, kSoundMind},
+    FileKind{"music", "the disc's tracks, 2 to 11", "music/", kSounds,
+             ".flac, .wav, .ogg or .mp3 named track02 and so on",
+             "it goes round as a whole, or as its LOOPSTART and LOOPLENGTH tags say"},
     FileKind{"skies", "six pictures of a sky: name and rt lf ft bk up dn", "env/", "", kPicture,
              "under the map's own sky name it shows by itself", true},
     FileKind{"crosshairs", "the aim in the middle of the screen", "crosshairs/", "",
@@ -146,9 +151,9 @@ constexpr std::array kThird = {
     FileKind{"maps", "the levels", "maps/", ".bsp", ".bsp, in a .pk3 with all its files", kMapMind},
     FileKind{"bot maps", "where bots can walk on a map", "maps/", ".aas", ".aas",
              "made for that version of the map"},
-    FileKind{"player sounds", "a player figure's own voice", "sound/player/", ".wav", kSound, ""},
-    FileKind{"sounds", "every sound", "sound/", ".wav", kSound, kSoundMind},
-    FileKind{"music", "the levels' music, an intro and a loop", "music/ sound/music/", ".wav",
+    FileKind{"player sounds", "a player figure's own voice", "sound/player/", kSounds, kSound, ""},
+    FileKind{"sounds", "every sound", "sound/", kSounds, kSound, kSoundMind},
+    FileKind{"music", "the levels' music, an intro and a loop", "music/ sound/music/", kSounds,
              kSound, ""},
     FileKind{"skies", "six pictures of a sky: name and _rt _lf _ft _bk _up _dn", "env/", "",
              kPicture, "named by the map's shader", true},
@@ -244,11 +249,12 @@ const FileKind* find_kind(const Profile& content, std::string_view word) {
 }
 
 const FileKind* kind_of(const Profile& content, std::string_view name) {
-  const bool picture = ending_of(name).empty() || picture_name(name) ||
-                       (!any_word(".mdl .spr .md2 .sp2 .md3 .mdc .mds .wav .flac .bsp .lit .ent "
-                                  ".loc .skin .cfg .shader .aas .cin .roq",
-                                  [&](std::string_view e) { return ending_of(name) == e; }) &&
-                        name.find(".mdl_") != std::string_view::npos);
+  const bool picture =
+      ending_of(name).empty() || picture_name(name) ||
+      (!any_word(".mdl .spr .md2 .sp2 .md3 .mdc .mds .wav .flac .ogg .mp3 .bsp .lit .ent "
+                 ".loc .skin .cfg .shader .aas .cin .roq",
+                 [&](std::string_view e) { return ending_of(name) == e; }) &&
+       name.find(".mdl_") != std::string_view::npos);
   return fitting(asset_kinds(content), name, picture);
 }
 
@@ -288,6 +294,11 @@ std::map<std::string, std::vector<std::string>> music_of_maps(const SearchPath& 
                              : uint32_t(b[at]) | uint32_t(b[at + 1]) << 8 |
                                    uint32_t(b[at + 2]) << 16 | uint32_t(b[at + 3]) << 24;
   };
+  // The file that plays for a name: its own, or another ending's mounted over it.
+  const auto heard = [&files](const std::string& name) {
+    const std::vector<std::string> names = audio::sound_names(name);
+    return names[static_cast<size_t>(std::max(vfs::find_any(files.vfs, names, nullptr), 0))];
+  };
   for (const std::string& map : map_names(files, content)) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> b = find_file(files, asset_path(content.maps, map), store);
@@ -297,7 +308,9 @@ std::map<std::string, std::vector<std::string>> music_of_maps(const SearchPath& 
     if (at > b.size() || size > b.size() - at) continue;
     const std::string_view text(reinterpret_cast<const char*>(b.data()) + at, size);
     if (soundtrack_of(content.id) != nullptr) {
-      if (const int n = level_track(text); n > 1) out["music/" + track_file(n)].push_back(map);
+      if (const int n = level_track(text); n > 1) {
+        out[heard("music/" + track_file(n))].push_back(map);
+      }
       continue;
     }
     // An intro, and the loop after it.
@@ -314,7 +327,7 @@ std::map<std::string, std::vector<std::string>> music_of_maps(const SearchPath& 
       named.insert(std::move(name));
       return false;
     });
-    for (const std::string& name : named) out[name].push_back(map);
+    for (const std::string& name : named) out[heard(name)].push_back(map);
   }
   return out;
 }
@@ -369,14 +382,14 @@ std::string unfit(const SearchPath& files, std::string_view to, std::span<const 
   const std::string_view ending = ending_of(to);
   const std::string name(to);
   std::string why;
-  if (ending == ".wav") {
+  if (audio::is_sound_name(to)) {
     audio::Pcm pcm;
-    if (!audio::read_wav(bytes, name, &pcm, &why)) return "it is not a .wav the games can play";
+    if (!audio::read_sound_mono(bytes, name, &pcm, &why)) return "it is not a sound the games play";
     if (pcm.loops()) return {};
     std::vector<uint8_t> store;
     audio::Pcm own;
-    const std::span<const uint8_t> theirs = find_file(files, to, store);
-    if (!theirs.empty() && audio::read_wav(theirs, name, &own, &why) && own.loops())
+    const std::span<const uint8_t> theirs = find_sound(files, to, store);
+    if (!theirs.empty() && audio::read_sound_mono(theirs, name, &own, &why) && own.loops())
       mind->push_back("the game's own goes round and this one marks no loop: it is heard once");
     return {};
   }

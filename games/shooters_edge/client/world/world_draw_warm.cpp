@@ -14,6 +14,7 @@
 // ge:test tests/shooters_edge_warm_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "gpu/device.hpp"
 #include "prof/zones.hpp"
@@ -137,6 +138,12 @@ void warm_effects(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view) {
 }
 
 }  // namespace
+
+void let_go_of_specks(ge::gpu::Device& d, WorldDraw& f, uint32_t jumps) {
+  if (std::exchange(f.fx_jumps, jumps) == jumps) return;
+  gr::clear_particles(d, f.particles);
+  f.classic_specks.live.clear();
+}
 
 bool warm_world(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, int cubes, bool last) {
   f.warm_cubes = std::max(cubes, 0);

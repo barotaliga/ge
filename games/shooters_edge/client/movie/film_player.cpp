@@ -11,7 +11,9 @@
 #include <system_error>
 #include <utility>
 
+#include "audio/sound_file.hpp"
 #include "movie/words.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
 
@@ -75,7 +77,9 @@ gm::MovieHost::Load FilmPlayer::stage(const gm::Script& script, const gm::FilmFi
     const ge::classic::content::Profile& packs = profiles::content_of(*game->reel.adapter->game);
     s.maps = map_names(*game->reel.files, packs);
     s.models = files_below(*game->reel.files, packs.models.dir, packs.models.ext);
-    s.sounds = files_below(*game->reel.files, packs.sounds.dir, packs.sounds.ext);
+    for (const std::string& ending : ge::audio::sound_names(packs.sounds.ext))
+      for (std::string& sound : files_below(*game->reel.files, packs.sounds.dir, ending))
+        s.sounds.push_back(std::move(sound));
   }
   std::vector<std::pair<std::string, std::string>> read_at;
   read_at.reserve(script.demos.size());
@@ -238,7 +242,7 @@ gm::MovieDeck& FilmPlayer::open(ge::console::Console& console, gm::MovieHost hos
     const FilmGame* const game = seat_.game();
     if (game == nullptr) return false;
     std::vector<uint8_t> store;
-    const auto bytes = find_file(*game->reel.files, file, store);
+    const auto bytes = ge::classic::content::find_sound(*game->reel.files, file, store);
     out.assign(bytes.begin(), bytes.end());
     return !out.empty();
   };

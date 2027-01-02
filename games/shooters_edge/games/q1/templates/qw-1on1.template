@@ -1,0 +1,27 @@
+topic: qw-1on1
+title: QuakeWorld, one on one
+about: Two players, ten minutes, three more while it is tied; weapons stay.
+game: q1
+kind: qw
+source: QHLAN 2026's rules (https://www.quakeworld.nu/wiki/QHLAN2026/Tournament_Info)
+note: These are the server's own rules, with no mod to fetch. The Quad and the other powerups of a map are on it: KTX (ktx-1on1) takes them off for a duel.
+---
+sv_hostname "QuakeWorld, one on one"  // the name in the server list
+sv_maxclients 2                       // who plays
+sv_maxspectators 8                    // who watches, a TV among them
+sv_map dm4                            // the first map
+sv_maprotation "dm2 dm6 dm4"          // the maps after it, in turn
+deathmatch 3                          // 3: weapons stay, ammunition comes back after 15 s
+timelimit 10                          // minutes
+fraglimit 0                           // none: the clock ends it
+sv_overtime 1                         // a tie plays on
+sv_overtime_minutes 3                 // for that long, again while it is still tied
+sv_pauses 1                           // how many timeouts a side may call in a map
+sv_lockjoin 1                         // nobody new joins a match that is played
+sv_lobby 1                            // the map warms up until everybody typed ready, then the match
+sv_countdown 10                       // the seconds counted down before it
+sv_intermission 15                    // the seconds the scores stay up
+sv_autorecord 1                       // each match recorded, into demos/
+sv_antilag 2                          // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                             // the most moves a second, as leagues play
+// sv_ruleset smackdown               // only players who keep to the league's ruleset in their own game

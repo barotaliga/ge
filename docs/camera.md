@@ -2,8 +2,8 @@
 
 Where a picture is taken from, and how it moves: a skier's chase boom and helmet lens, a
 racer's bumper and trackside cameras, a shooter's eyes with their bob, roll and kick, a
-broadcast director's cuts, and every hand-over between them. This page is the design. The
-procedures are the `camera` skill's, and the milestone rows are [`goals.md`](goals.md)
+broadcast director's cuts, and every hand-over between them. All of it is built; this page
+says how it works and why. The procedures are the `camera` skill's, and the milestone rows are [`goals.md`](goals.md)
 M26a–M26f.
 
 The engine is genre-agnostic, so the camera is too. Every game of the kinds the engine serves

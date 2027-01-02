@@ -46,14 +46,17 @@ namespace shooters_edge::net {
 struct WatchTvConfig {
   std::string name = "Shooter's Edge TV";  // the node's name on the hub and in its viewers' chat
   std::string watcher = "tv";              // the spectator's name on the server
-  std::string server_password;             // the server's spectator password, when it has one
-  double delay_s = 0;                      // the match held back, s of its own time
-  int max_viewers = 32;                    // game windows over UDP (browsers are counted apart)
-  uint16_t web_port = 0;                   // the WebSocket viewers' TCP port (0: none)
-  std::vector<gn::Address> masters;        // listed there as a TV node (none: unlisted)
-  double retry_s = 5;                      // a dropped watcher joins again after this long
-  std::vector<std::string> map_folders;    // where the server's map is looked for
-  std::string map_sources;                 // web folders asked for one they lack (a list; "": none)
+  // The address its players join ("": the watched one), where the node watches by another: a
+  // server behind a front that answers for it while it sleeps. The record's `source`.
+  std::string match_of;
+  std::string server_password;           // the server's spectator password, when it has one
+  double delay_s = 0;                    // the match held back, s of its own time
+  int max_viewers = 32;                  // game windows over UDP (browsers are counted apart)
+  uint16_t web_port = 0;                 // the WebSocket viewers' TCP port (0: none)
+  std::vector<gn::Address> masters;      // listed there as a TV node (none: unlisted)
+  double retry_s = 5;                    // a dropped watcher joins again after this long
+  std::vector<std::string> map_folders;  // where the server's map is looked for
+  std::string map_sources;               // web folders asked for one they lack (a list; "": none)
   uint64_t seed = 1;
 };
 
@@ -76,9 +79,6 @@ struct WatchTv {
   std::vector<std::string> log;  // what happened, in the operator's words, oldest first
 };
 
-// Where the watcher's own socket opens: where the node does, but on every address when that one
-// reaches only this machine and the server is elsewhere.
-gn::Address upstream_address(const gn::Address& bind, const gn::Address& server);
 // The node bound at `bind` (and the WebSocket's port on the same host), its watcher joining
 // `server`. False with the reason when a socket does not open.
 bool watch_tv_open(WatchTv& w, const gn::Address& bind, const gn::Address& server,

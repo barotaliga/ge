@@ -109,7 +109,8 @@ std::vector<bsp::MapPicture> map_textures(const SearchPath& files, std::string_v
 // else with why it did not read.
 bool open_model(const SearchPath& files, const std::string& name, OpenedModel& out,
                 std::string& error);
-// The sound `name` ("weapons/r_exp3.wav") under the content row's sound folder: false with `error`
+// The sound `name` ("weapons/r_exp3.wav") under the content row's sound folder, or the file that
+// stands for it under another ending (sound_files.hpp): false with `error`
 // empty when the files do not hold it.
 bool open_sound(const SearchPath& files, const classic::content::Profile& content,
                 const std::string& name, audio::Pcm& out, std::string& error);

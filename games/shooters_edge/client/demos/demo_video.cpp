@@ -28,6 +28,7 @@
 #include "bsp/map.hpp"
 #include "camera/first_person.hpp"
 #include "capture/av_export.hpp"
+#include "capture/phone.hpp"
 #include "core/output.hpp"
 #include "gpu/target.hpp"
 #include "lab/gif.hpp"
@@ -41,6 +42,7 @@
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/demos/demo_scan.hpp"
 #include "shooters_edge/client/demos/demo_sound.hpp"
+#include "shooters_edge/client/demos/demo_upright.hpp"
 #include "shooters_edge/client/demos/demo_voice.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/held/own_missiles.hpp"
@@ -603,6 +605,18 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     hud.names_short = from->names_short, hud.names_prefixes = from->names_prefixes;
   }
   hud.chat = nullptr;  // the window's chat lines are not the recording's
+  // Upright, the words and the bars are drawn on screens of their own (demo_upright.hpp) and the
+  // camera is turned on its side.
+  const bool upright = ge::capture::upright(o.width, o.height);
+  const PhoneScreens screens_at = phone_screens(o.width, o.height);
+  const int hud_w = screens_at.hud.width, hud_h = screens_at.hud.height;
+  const int words_w = screens_at.words.width, words_h = screens_at.words.height;
+  if (const int cross = hud.layout.find("crosshair"); upright && cross >= 0) {
+    const ge::ui::Vec2 off = middle_from(screens_at.hud, o.width, o.height);
+    const float unit = hud.layout.frame(hud_w, hud_h, se::hud_style()).scale;
+    ge::hud::ElementPlace& at = hud.layout[static_cast<size_t>(cross)].place;
+    at.x += off.x / unit, at.y += off.y / unit;
+  }
   // The frag feed's death lines, the recording's game's.
   game_obituaries(hud, *(o.game != nullptr ? *o.game : home_adapter()).game);
   const PlaceNames no_places;  // the team overlay's places: none read for a video
@@ -643,6 +657,11 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   const GameScreens screens = make_game_screens({.files = &files});
   if (o.hud)
     for (const auto& sc : screens) sc->pictures(pics);
+  if (upright)
+    for (const auto& sc : screens) {
+      const ge::ui::Vec2 off = middle_from(screens_at.hud, o.width, o.height);
+      sc->aim_at = {static_cast<float>(hud_w) / 2 + off.x, static_cast<float>(hud_h) / 2 + off.y};
+    }
 
   double from = std::max(o.from_s, 0.0);  // the clip's start on the demo's timeline, s
   double length = o.seconds;              // its length (0: to the end)
@@ -776,7 +795,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     }
     if (!world) continue;
     const sh::BrushModel* ground = !map->spec.models.empty() ? &map->spec.models[0] : nullptr;
-    const double fov = ge::camera::FirstPersonRow{}.fov_y;
+    const double wide_fov = ge::camera::FirstPersonRow{}.fov_y;
+    const double fov = upright ? ge::capture::turned_fov_y(wide_fov) : wide_fov;
     ge::render::FrameView view =
         o.classic_view
             ? demo_eyes_view(s, read, eyes, o.view_row != nullptr ? *o.view_row : classic_row,
@@ -793,36 +813,57 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     view.frame = static_cast<uint64_t>(k);
     ge::ui::DrawList overlay;
     overlay.begin(o.width, o.height);
+    ge::ui::DrawList hud_screen, words_screen;  // upright only
+    hud_screen.begin(hud_w, hud_h);
+    words_screen.begin(words_w, words_h);
+    ge::ui::DrawList& hud_out = upright ? hud_screen : overlay;
+    ge::ui::DrawList& words_out = upright ? words_screen : overlay;
     // Our HUD, or under a game's own bar our overlays alone (the feed, the team, the watcher's
     // lines), as the window draws them.
     const bool hud_drawn = o.hud && !s.intermission;
     // The corner's words: the caption and the prints the recorded player read.
     const std::string title =
         map->bsp.map.entities.empty() ? "" : map->bsp.map.entities[0].get("message");
-    const std::vector<CaptionLine> said =
-        o.text ? demo_caption(s, title, at, !hud_drawn) : std::vector<CaptionLine>{};
-    const std::vector<CaptionLine> read_lines =
-        o.messages ? notices.at(at) : std::vector<CaptionLine>{};
+    // Upright, whose eyes these are and how the match stands are said there too: the HUD's own
+    // letters for them are too small on a phone.
+    const GameScreen* own_bar =
+        hud_drawn ? draw_recorded_bar(screens, hud_out, read, nullptr, 0, at, hud_w, hud_h, {})
+                  : nullptr;
+    const bool told_by_bar = own_bar != nullptr && own_bar->says_watched();
+    std::vector<CaptionLine> said =
+        o.text ? demo_caption(s, title, at, !hud_drawn || (upright && !told_by_bar))
+               : std::vector<CaptionLine>{};
+    std::vector<CaptionLine> read_lines = o.messages ? notices.at(at) : std::vector<CaptionLine>{};
+    if (upright) {
+      said = wrap_lines(said, phone_columns(screens_at.words));
+      const size_t left = kCornerRows - std::min(said.size(), kCornerRows - 1);
+      read_lines = wrap_newest(std::move(read_lines), phone_columns(screens_at.words), left);
+    }
     if (hud_drawn) {
-      const GameScreen* own_bar =
-          draw_recorded_bar(screens, overlay, read, nullptr, 0, at, o.width, o.height, {});
       if (own_bar != nullptr)
-        draw_status_over(overlay, hud, own_bar->worn_over(), Screen2D{}, o.width, o.height);
+        draw_status_over(hud_out, hud, own_bar->worn_over(), Screen2D{}, hud_w, hud_h);
       overlay_frame(hud, read, no_places);
       own_screen_says(hud, own_bar);
+      if (upright && o.text) hud.watching.clear(), hud.teamscores.clear();  // the corner's
       se::fill_hud(hud, demo_status(s, at), art);
       if (own_bar != nullptr) se::keep_overlays_only(hud);
-      const ge::hud::Frame f = hud.layout.frame(o.width, o.height, se::hud_style());
+      const ge::hud::Frame f = hud.layout.frame(hud_w, hud_h, se::hud_style());
       // The frag feed kept under the corner's words, as the window keeps it under its notify lines.
-      const float words = caption_bottom(glyphs, o.height, said.size(), read_lines.size());
+      const float words = caption_bottom(glyphs, words_h, said.size(), read_lines.size()) *
+                          screens_at.words.scale / screens_at.hud.scale;
       const ge::hud::ElementPlace kept = se::feed_below(hud, f, words);
-      hud.layout.draw(overlay, f, se::hud_style(art));
+      hud.layout.draw(hud_out, f, se::hud_style(art));
       se::restore_feed(hud, kept);
     }
     if (o.text || o.messages) {
-      draw_caption(overlay, glyphs, o.width, o.height, said, read_lines);
+      draw_caption(words_out, glyphs, words_w, words_h, said, read_lines);
       if (o.messages && at < notices.centre_until)
-        draw_centre(overlay, glyphs, o.width, o.height, notices.centre);
+        draw_centre(words_out, glyphs, words_w, words_h,
+                    upright ? phone_centre(notices.centre, screens_at.words) : notices.centre);
+    }
+    if (upright) {
+      stand_in(hud_screen, screens_at.hud, overlay);
+      stand_in(words_screen, screens_at.words, overlay);
     }
     if (k == 0) {  // what went off before the clip's start is not thrown at its first frame
       fx_state.explosions_seen = demo_fx.explosions.size();

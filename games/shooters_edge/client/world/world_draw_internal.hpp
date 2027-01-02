@@ -365,6 +365,7 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   // Quake's classic look: the effects' specks stepped by the classic rules (app/classic_particles),
   // in the pack's palette.
   shooters_edge::effects::ClassicParticles classic_specks;
+  uint32_t fx_jumps = 0;  // FxFrame::jumps of the last frame drawn (let_go_of_specks)
   std::vector<uint8_t> speck_palette;
   // The same raised to the 3D-card renderer's gamma (the content row's gl_gamma), made once.
   double speck_gamma = 0;
@@ -476,6 +477,10 @@ struct WorldRead {
   gr::FarLandBuild far_build;
   bool far_later = false;  // the mesh left to the first frame that draws it (see WorldDraw)
 };
+
+// The specks in the air let go of when what is watched jumped in time (`FxFrame::jumps`): they
+// belong to another moment. The holes, cases and strands see the clock go back themselves.
+void let_go_of_specks(ge::gpu::Device& d, WorldDraw& f, uint32_t jumps);
 
 // One frame drawn into `target` (draw_world's work; draw_world puts frame generation round it).
 void draw_world_into(ge::gpu::Device& d, WorldDraw& f, ge::render::FrameView view,

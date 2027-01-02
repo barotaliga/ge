@@ -55,6 +55,8 @@ struct RtcwFxFrom {
 void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx);
 // The client module's `effects_frame`.
 void rtcw_effects_frame(const DemoState& s, DemoFx& fx);
+// The client module's `missiles_at`: the shots of `drawn`'s scene by their entities.
+void rtcw_missiles_at(const DemoState& drawn, std::span<Missile> missiles);
 
 // `lent`: the players hold another game's weapons, which throw and flash as that game's do.
 RtcwShared rtcw_shared_fx(const ge::classic::look::Picture* picture, bool classic, bool lent);

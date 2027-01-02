@@ -100,6 +100,12 @@ EM_JS(void, ge_web_bar, (int shown, double row, double over), {
 });
 // The share of the picture's width those controls take at the row's right end.
 EM_JS(double, ge_web_room, (), { return Module.geRoom || 0; });
+// How large the page shows the picture: its own pixels for one of the canvas's. 0 with no canvas.
+EM_JS(double, ge_web_shown, (), {
+  const c = document.getElementById("view");
+  if (!c || !c.width || !c.height) return 0;
+  return Math.min(c.clientWidth / c.width, c.clientHeight / c.height);
+});
 
 EM_JS(void, ge_web_say, (const char* line), {
   const t = Module.geInstead || UTF8ToString(line);
@@ -812,6 +818,7 @@ void meet_play_bar() {
   static int without = 0;
   ui::PlayBarPage& p = ui::play_bar_page();
   p.keep = static_cast<float>(ge_web_room());
+  p.shown = static_cast<float>(ge_web_shown());
   without = p.drawn ? 0 : without + 1;
   p.drawn = false;
   const bool shown = without == 0 || (told && without < kGone);

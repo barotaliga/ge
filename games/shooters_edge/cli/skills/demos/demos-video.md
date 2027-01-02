@@ -32,7 +32,7 @@ The demo is a number of the last `secli demos find`, a demo's name or a file.
 
 | Flag | What it does |
 | --- | --- |
-| `--size=720p` | `480p`, `720p`, `1080p` (without it), `1440p`, `4k`, or `1080x1920` for an upright picture |
+| `--size=720p` | `480p`, `720p`, `1080p` (without it), `1440p`, `4k`, or `upright` for a phone held upright |
 | `--fps=30` | pictures a second; 60 without it |
 | `--clean` | the picture alone: no status bar, no words, no chat |
 | `--classic` | the original game's look |
@@ -56,6 +56,17 @@ The `.mp4` is H.264 with AAC sound, which phones, browsers, chats and video site
   file holds AV1 and Opus: computers and video sites play it, many phones do not. Say so, and name the remedy:
   install `ffmpeg` and run the command again.
 - Another ending is another kind: `.webm` for the web, `.mkv`, `.gif` (short, small, no sound).
+
+## For Instagram, TikTok or YouTube Shorts
+
+```
+secli demos video 1 kill.mp4 --from=4:31 --to=4:50 --size=upright
+```
+
+1080x1920, drawn for it: the status bar, the chat and the score stand where those sites put no buttons. Look
+for a moment in which what matters is in the middle: the sides of the wide picture are gone. `--clean` when he
+writes his own words over it. A YouTube Short may last 3 minutes, TikTok 3 for every account, Instagram 15;
+the answer says when it is too long. Watching a demo in the game, U saves the moment upright.
 
 Several moments in one video, slow motion, cameras of his own, titles or music: that is a film, the
 `movie.md` topic.

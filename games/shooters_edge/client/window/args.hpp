@@ -122,7 +122,8 @@ inline constexpr Flag kFlags[] = {
      "Read the settings as a start does, run this file's console lines on them, then quit: no "
      "window, nothing saved (the player's CLI asks this way)."},
     {"--frames=", "N", "Quit after drawing this many frames."},
-    {"--size=", "<WxH|720p|1080p|1440p|4k>", "The window's or the video's size.", "--resolution="},
+    {"--size=", "<WxH|720p|1080p|1440p|4k|upright>", "The window's or the video's size.",
+     "--resolution="},
     {"--fps=", "N", "The video's frames a second (-demovideo)."},
     {"--seconds=", "S", "The video's length in seconds (-demovideo)."},
     {"--from=", "m:ss", "Start the video here on the demo's clock (-demovideo)."},

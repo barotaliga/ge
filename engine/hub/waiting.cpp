@@ -37,14 +37,14 @@ std::string names_html(const HubSpec& spec, const net::Status& s) {
 }
 
 // A copy that waits still gives its line (and its bar, unless both run: a running bar replaced
-// would start over); any other answer is the page to open, or names it. The address is kept but
-// for a retry's `?again`, which asks once.
+// would start over); any other answer is the page to open, or names it, and so is every answer to a
+// page that had stopped waiting. The address is kept but for a retry's `?again`, which asks once.
 std::string follow_script(int every_s) {
   return "<script>(function(){function ask(){fetch(location.pathname,{cache:\"no-store\"})"
          ".then(function(r){return r.text();}).then(function(t){"
          "var d=new DOMParser().parseFromString(t,\"text/html\"),a=document.getElementById("
          "\"loading\"),b=d.getElementById(\"loading\"),go=d.querySelector(\"a[data-go]\");"
-         "if(!b){location.replace(go?go.getAttribute(\"href\"):location.pathname);return;}"
+         "if(!a||!b){location.replace(go?go.getAttribute(\"href\"):location.pathname);return;}"
          "if(a.querySelector(\".run\")&&b.querySelector(\".run\"))"
          "a.firstElementChild.innerHTML=b.firstElementChild.innerHTML;"
          "else a.innerHTML=b.innerHTML;setTimeout(ask," +

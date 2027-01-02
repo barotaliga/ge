@@ -80,19 +80,17 @@ early has a lower score; then only step 2 tells.
 n9vsdr-1  dm3  player 3  offset 14062 ms (within 0 ms) by the server's clock  1269 s confirmed
 ```
 
-- `confirmed` is how long the two agree on what happened. **It must be most of the match**: nine tenths is
-  good (the rest is before the start and after the end). A few seconds out of twenty minutes means another
-  match that happened to look alike: leave that demo out and join again, and tell him.
-- `not placed` is a view the events did not settle. It is in the file, but nobody can be switched to it. Say
-  whose it is.
+- `confirmed` is how long the two agree on what happened: most of the match, nine tenths is good (the rest is
+  before the start and after the end).
+- `not placed` is a demo of another match, or one the events did not settle. It is in the file, but nobody can
+  be switched to it. Say whose it is, and join again without it.
 - Demos of different maps make one series, a level after another: that is a whole evening in one file, not a
   join.
 - One demo can be two lines: that player stopped and started again on the same map. A short second line with a
   few seconds confirmed is his leftover, no stranger's: the long line counts.
 
 `--trim` also cuts away what came before and after the part they all share, and says how many seconds of
-each view. With such a leftover among them the shared part is only seconds long: `secli demos show` the
-result, and when nearly all was cut, join again without `--trim`.
+each view.
 
 The result is a `.geds`, which this game plays. Another program needs its own format: one player's view.
 Convert that player's own demo, the one you joined. When only the joined file is left, `secli demos split

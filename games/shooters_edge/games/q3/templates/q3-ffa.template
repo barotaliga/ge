@@ -1,0 +1,19 @@
+topic: q3-ffa
+title: Quake III, free for all
+about: Everybody against everybody, fifteen minutes or thirty frags a map, in and out at any time.
+game: q3
+kind: q3
+source: OSP's table of its modes (https://games.square-r00t.net/downloads/quake/quakeIII/osp/cfg-DefaultModeReference/)
+---
+sv_hostname "Quake III, free for all"  // the name in the server list
+sv_maxclients 12                       // who plays and who watches
+sv_map q3dm17                          // the first map
+sv_maprotation "q3dm6 q3dm7 q3dm13 q3dm14 q3dm17"  // the maps after it, in turn
+g_gametype 0                           // 0: everybody for himself
+timelimit 15                           // minutes a map
+fraglimit 30                           // or the frags that end it
+g_forcerespawn 20                      // a dead player comes back after that many seconds at the latest
+g_weaponrespawn 5                      // the seconds before a taken weapon is back
+g_inactivity 300                       // a player who does nothing for five minutes makes room
+pmove_fixed 1                          // the moves in steps of one length, so a jump is the same at any frame rate
+sv_antilag 1                           // bullets, pellets and slugs judged where the shooter saw the others

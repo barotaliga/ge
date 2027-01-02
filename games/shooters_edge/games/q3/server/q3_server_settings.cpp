@@ -153,7 +153,8 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
           .flags = con::kServer | con::kLatch,
           .help = "Which game is played, from the next map on.",
           .values = "0: free for all (the default); 1: tournament; 3: team deathmatch; 4: capture "
-                    "the flag",
+                    "the flag; 5: one flag (Team Arena); 6: overload (Team Arena); 7: harvester "
+                    "(Team Arena)",
           .related = "fraglimit timelimit capturelimit"},
          &set.game_type);
   c.bind({.name = "fraglimit",
@@ -343,7 +344,7 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                   "next map on.",
           .min = 0,
           .max = 64,
-          .values = "0: as many as there are seats (the default)",
+          .values = "0: as many as there are seats (the default); else the most players",
           .related = "sv_maxclients"},
          &set.max_game_clients);
   c.bind({.name = "g_synchronousclients",

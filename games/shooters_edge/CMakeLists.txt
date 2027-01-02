@@ -342,6 +342,7 @@ file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/net/live_settings.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/server_asks.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/shared_masters.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/scale_games.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
 se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)
 se_drop_unbuilt(SHOOTERS_EDGE_CLASSIC_SOURCES)
@@ -729,8 +730,9 @@ if(TARGET ge_gamecli)
   else()
     set(se_bots_train cli/bots_train_none.cpp)
   endif()
-  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/files.cpp cli/games.cpp cli/controls_ways.cpp
-                                            cli/side_settings.cpp
+  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/files.cpp cli/games.cpp cli/scale.cpp
+                                           cli/host_templates.cpp
+                                           cli/controls_ways.cpp cli/side_settings.cpp
                                            cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp cli/spec_demos.cpp
                                            ${se_bots_train} cli/bots_keys.cpp
@@ -742,6 +744,12 @@ if(TARGET ge_gamecli)
   # each under cli/skills/<topic>/, which nothing lists.
   ge_embed_topics(shooters_edge_gamecli shooters_edge_topics
                   ${CMAKE_CURRENT_SOURCE_DIR}/cli/skills/*/*.md)
+  # `host new`'s templates (cli/host_templates.hpp): each game built in keeps its own in
+  # games/<id>/templates/, which nothing lists.
+  list(TRANSFORM se_module_dirs PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/games/
+       OUTPUT_VARIABLE se_template_globs)
+  list(TRANSFORM se_template_globs APPEND /templates/*.template)
+  ge_embed_topics(shooters_edge_gamecli shooters_edge_templates ${se_template_globs})
   # `hotspots` draws its pictures over the live map's plate where that is built (cli/hotspots.hpp).
   if(TARGET shooters_edge_livemap)
     target_link_libraries(shooters_edge_gamecli PUBLIC shooters_edge_livemap ge_lab)

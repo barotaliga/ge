@@ -32,6 +32,7 @@
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/map_version_name.hpp"
 #include "shooters_edge/classic/content/map_versions.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
 #include "shooters_edge/client/chat/team_point.hpp"
 #include "shooters_edge/client/hud/scores.hpp"
@@ -431,7 +432,7 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
           }
           from = &other->second;
         }
-        const std::span<const uint8_t> got = ge::classic::content::find_file(*from, path, store);
+        const std::span<const uint8_t> got = ge::classic::content::find_sound(*from, path, store);
         return std::vector<uint8_t>(got.begin(), got.end());
       };
   remote.packs_from = &files.vfs;

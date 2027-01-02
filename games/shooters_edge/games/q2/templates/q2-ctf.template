@@ -1,0 +1,17 @@
+topic: q2-ctf
+title: Quake II, capture the flag
+about: Two teams, each after the flag of the other, with the grappling hook and the techs, twenty minutes.
+game: q2
+kind: q2
+mod: ctf
+get: Threewave's Capture the Flag for Quake II, id's own free addition to the game: its pak0.pak in ctf/ beside baseq2/. The rules are this server's own.
+source: The mod's own server.cfg and readme
+---
+sv_hostname "Quake II, capture the flag"  // the name in the server list
+sv_maxclients 16                          // who plays and who watches
+sv_map q2ctf1                             // the first map
+sv_maprotation "q2ctf2 q2ctf3 q2ctf4 q2ctf5 q2ctf1"  // the maps after it, in turn
+dmflags 1040                              // 16 a powerup works at once + 1024 a dead player comes back by himself
+timelimit 20                              // minutes a map
+fraglimit 0                               // none: the clock ends it
+sv_antilag 1                              // bullets, pellets and slugs judged where the shooter saw the others

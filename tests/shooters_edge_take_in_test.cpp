@@ -18,11 +18,13 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
 #include "shooters_edge/client/window/settings.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
@@ -186,6 +188,24 @@ TEST(a_mission_packs_level_plays_the_digital_releases_track) {
   game = "baseq2";
   remap = true;
   CHECK(fs::path(music.track_of(2)) == top / "music/track02.flac");
+  // A track no folder has is taken out of a pack of the game's, and `music` finds it by name.
+  const fs::path sample = fs::path(GE_SOURCE_DIR) / "tests/golden/sound_files/two_tones.ogg";
+  std::ifstream in(sample, std::ios::binary);
+  const std::vector<uint8_t> ogg(std::istreambuf_iterator<char>(in), {});
+  fs::create_directories(top / "baseq2");
+  const std::vector<uint8_t> zip = ge::vfs::write_stored_zip({{"music/track05.ogg", ogg}});
+  std::ofstream(top / "baseq2/mine.pk3", std::ios::binary)
+      .write(reinterpret_cast<const char*>(zip.data()), std::streamsize(zip.size()));
+  cl::SearchPath files;
+  std::string error;
+  CHECK_MSG(ge::vfs::add_game(&files.vfs, top.string(), "baseq2", &error), error);
+  ge::console::Console packs;
+  ge::audio::MusicConsole held;
+  cl::add_take_in_commands(packs, &ask, &basedir, &held, &game, &remap, &files);
+  const std::string track = held.track_of(5);
+  CHECK(track.ends_with(".ogg") && fs::file_size(track) == ogg.size());
+  CHECK(held.file_of("track05") == track && held.file_of("track06").empty());
+  CHECK(fs::path(held.track_of(2)) == top / "music/track02.flac");
   ge::test::clear_dir(top);
 }
 

@@ -100,6 +100,7 @@ struct Poller {
   PollerConfig config;
   net::MasterQuery query;
   bool querying = false;
+  int64_t started_us = 0;
   int64_t next_list_us = 0;
   int64_t listed_us = -1;  // the last whole list's arrival
   std::vector<HubNode> nodes;
@@ -109,6 +110,11 @@ struct Poller {
 };
 
 void poller_init(Poller& p, const PollerConfig& config, int64_t now_us);
+// True while a hub just started may yet find a forwarder: until its second whole list (one started
+// beside the hub is often too late for the first) and until every forwarder listed has answered or
+// run out of tries. Never longer than `kPollerLookUs` after the start.
+inline constexpr int64_t kPollerLookUs = 120000000;
+bool poller_looking(const Poller& p, int64_t now_us);
 // The asks due now: the list when its period is up, each node's status when its turn is.
 void poller_update(Poller& p, net::Transport& t, int64_t now_us);
 // One datagram that came to the poller's socket; false when it was nobody's answer.

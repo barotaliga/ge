@@ -23,6 +23,7 @@
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/map_version_name.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/content/soundtrack.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/zip.hpp"
 
@@ -702,13 +703,18 @@ bool stands_for_game_file(const SearchPath& path, std::string_view name) {
   };
   const std::optional<ge::vfs::FileRef> theirs = theirs_of(name);
   if (!theirs) {
-    // A picture stands for the game's of another ending too: a .png over the packs' .tga.
+    // A picture or a sound stands for the game's of another ending too: a .png over the packs'
+    // .tga, a .ogg over their .wav.
     constexpr std::array<std::string_view, 4> kPictures = {".png", ".tga", ".jpg", ".pcx"};
     const size_t dot = std::min(name.rfind('.'), name.size());
-    return std::ranges::find(kPictures, name.substr(dot)) != kPictures.end() &&
-           std::ranges::any_of(kPictures, [&](std::string_view ending) {
-             return theirs_of(std::string(name.substr(0, dot)).append(ending)).has_value();
-           });
+    const std::string_view ends = name.substr(dot);
+    const auto of_theirs = [&](std::string_view ending) {
+      return theirs_of(std::string(name.substr(0, dot)).append(ending)).has_value();
+    };
+    if (std::ranges::find(kPictures, ends) != kPictures.end())
+      return std::ranges::any_of(kPictures, of_theirs);
+    return std::ranges::find(kMusicEndings, ends) != kMusicEndings.end() &&
+           std::ranges::any_of(kMusicEndings, of_theirs);
   }
   if (theirs->size != won->size) return true;
   std::vector<uint8_t> a, b;
