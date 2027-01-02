@@ -16,11 +16,13 @@
 #include "shooters_edge/classic/content/asset_kinds.hpp"
 #include "shooters_edge/classic/content/episode_maps.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/find_games.hpp"
 #include "shooters_edge/classic/content/import.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/named_archive.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "temp_dir.hpp"
+#include "vfs/lumps.hpp"
 
 namespace cc = ge::classic::content;
 namespace fs = std::filesystem;
@@ -38,6 +40,26 @@ fs::path fresh(const std::string& name) {
 void archive(const fs::path& at, const std::string& head = "IWAD") {
   fs::create_directories(at.parent_path());
   std::ofstream(at, std::ios::binary) << head << std::string("\0\0\0\0\x0c\0\0\0", 8);
+}
+
+// An archive of these lumps, each holding `text`.
+void archive_of_lumps(const fs::path& at, const std::vector<std::string>& names,
+                      const std::string& text = "x",
+                      ge::vfs::LumpArchiveKind kind = ge::vfs::LumpArchiveKind::base) {
+  std::vector<ge::vfs::LumpSource> lumps;
+  for (const std::string& n : names) lumps.push_back({n, {text.begin(), text.end()}});
+  std::vector<uint8_t> bytes;
+  std::string why;
+  CHECK_MSG(ge::vfs::write_lumps(kind, lumps, &bytes, &why), why);
+  fs::create_directories(at.parent_path());
+  std::ofstream(at, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+std::string text_of(const cc::SearchPath& files, const char* name) {
+  std::vector<uint8_t> store;
+  const auto b = cc::find_file(files, name, store);
+  return {b.begin(), b.end()};
 }
 
 const cc::Profile& doom() { return *cc::find_profile("doom"); }
@@ -120,6 +142,85 @@ TEST(maps_are_named_by_episode_or_by_number) {
   CHECK(maps("doom1.wad").size() == 9 && maps("doom.wad").back() == "E3M9");
   CHECK(maps("doomu.wad").back() == "E4M9" && maps("freedoom1.wad").size() == 36);
   CHECK(maps("doom2.wad").front() == "MAP01" && maps("doom2.wad").back() == "MAP32");
+}
+
+TEST(an_archive_under_another_releases_name_is_told_by_its_maps) {
+  const fs::path root = fresh("inside");
+  const auto told = [&](const std::vector<std::string>& maps) {
+    archive_of_lumps(root / "doom.wad", maps);
+    return played(root);
+  };
+  CHECK(told({"E1M1", "E1M9", "E2M1", "E3M1", "E3M9", "E4M1", "E4M9"}) == "doomu.wad");
+  CHECK(told({"E1M1", "E1M9", "E2M1", "E3M1", "E3M9"}) == "doom.wad");
+  CHECK(told({"E1M1", "E1M9"}) == "doom1.wad");
+  CHECK(told({"MAP01", "MAP32"}) == "doom2.wad");
+  CHECK(told({"THINGS"}) == "doom.wad");  // no map at all: as its name says
+  // One with the maps its name promises keeps its name.
+  archive_of_lumps(root / "freedoom1.wad", {"E1M1", "E3M9", "E4M1", "E4M9"});
+  CHECK(cc::find_archives(doom(), root).back().archive->file == "freedoom1.wad");
+}
+
+TEST(a_damaged_archive_gives_way_and_alone_is_refused_with_why) {
+  const fs::path root = fresh("damaged");
+  archive_of_lumps(root / "doom2.wad", {"MAP01", "MAP32"}, std::string(400, 'x'));
+  fs::resize_file(root / "doom2.wad", 300);
+  cc::SearchPath files;
+  std::string why;
+  CHECK(!cc::open_game_dir(root.string(), "doom", files, why, doom()));
+  CHECK_MSG(why.find("doom2.wad") != std::string::npos && why.find("Copy the file") != why.npos,
+            why);
+  archive_of_lumps(root / "doom1.wad", {"E1M1", "E1M9"});
+  CHECK(played(root) == "doom1.wad");
+  CHECK_MSG(cc::open_game_dir(root.string(), "doom", files, why, doom()), why);
+}
+
+TEST(the_archive_is_read_under_a_mods_folder_and_the_archives_added) {
+  const fs::path root = fresh("mounted");
+  const auto patch = ge::vfs::LumpArchiveKind::patch;
+  archive_of_lumps(root / "DOOM1.WAD", {"E1M1", "PLAYPAL", "GENMIDI", "E1M9"}, "game");
+  archive_of_lumps(root / "harder" / "a.wad", {"PLAYPAL", "GENMIDI"}, "mod", patch);
+  archive_of_lumps(root / "mine.wad", {"PLAYPAL"}, "first", patch);
+  archive_of_lumps(root / "over.wad", {"PLAYPAL"}, "second", patch);
+  cc::SearchPath files;
+  std::string why;
+  CHECK_MSG(cc::open_game_dir(root.string(), "doom", files, why, doom()), why);
+  CHECK(text_of(files, "playpal") == "game" && text_of(files, "GENMIDI") == "game");
+  files.added = {(root / "mine.wad").string(), (root / "over.wad").string()};
+  CHECK_MSG(cc::open_game_dir(root.string(), "harder", files, why, doom()), why);
+  CHECK(files.added.size() == 2 && text_of(files, "playpal") == "second");
+  CHECK(text_of(files, "genmidi") == "mod");
+  CHECK(cc::search_path_text(files, false).find("DOOM1.WAD (4 files)") != std::string::npos);
+  files.added = {(root / "none.wad").string()};
+  CHECK(!cc::open_game_dir(root.string(), "doom", files, why, doom()));
+  CHECK_MSG(why.find("none.wad") != why.npos && why.find("-file") != why.npos, why);
+}
+
+TEST(a_search_of_a_disk_finds_whole_damaged_and_known_archives) {
+  const fs::path root = fresh("disk");
+  archive_of_lumps(root / "a/Doom II/DOOM2.WAD", {"MAP01", "MAP32"});
+  archive_of_lumps(root / "a/Doom II/levels.wad", {"MAP01"}, "x", ge::vfs::LumpArchiveKind::patch);
+  archive_of_lumps(root / "b/doom1.wad", {"E1M1", "E1M9"});
+  archive_of_lumps(root / "c/tnt.wad", {"MAP01", "MAP32"}, std::string(400, 'x'));
+  fs::resize_file(root / "c/tnt.wad", 300);
+  const cc::FindReport r = cc::find_games({root.string()});
+  CHECK(r.games.size() == 3 && r.mods.empty() && r.other_packs.empty());
+  if (r.games.size() != 3) return;
+  const auto in = [&](const char* folder) -> const cc::FoundGame& {
+    for (const cc::FoundGame& g : r.games)
+      if (g.source == (root / folder).generic_string()) return g;
+    return r.games[0];
+  };
+  const cc::FoundGame& two = in("a/Doom II");
+  CHECK(two.sound() && two.edition == cc::Edition::full && two.release == "Doom II");
+  CHECK(in("b").sound() && in("b").edition == cc::Edition::demo);
+  CHECK(!in("c").sound() && in("c").edition == cc::Edition::incomplete);
+  CHECK(!in("c").files.empty() && !in("c").files[0].problem.empty());
+  const fs::path data = fresh("disk_data");
+  cc::ImportReport took;
+  std::string why;
+  CHECK_MSG(cc::import_found(two, data.string(), &took, &why), why);
+  CHECK(took.copied == std::vector<std::string>{"doom2.wad"} &&
+        played(data / "doom") == "doom2.wad");
 }
 
 TEST(an_install_opens_with_no_base_folder_and_is_refused_without_an_archive) {

@@ -14,6 +14,7 @@
 #include "core/parallel.hpp"
 #include "shooters_edge/classic/content/find_games_internal.hpp"
 #include "shooters_edge/classic/content/import_internal.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 
 namespace ge::classic::content {
 
@@ -116,6 +117,7 @@ std::vector<FoundGame> sort_folder(const std::string& dir, std::vector<RawPack*>
     r->file.game = p;
     r->file.folder = folder;
     r->file.name = name_in(*r, *p);
+    if (r->file.archive == nullptr) r->file.archive = archive_of(*p, r->file.name);
     place_file(&game_of(p, folder), r->file);
   };
   std::vector<RawPack*> left;
@@ -130,6 +132,8 @@ std::vector<FoundGame> sort_folder(const std::string& dir, std::vector<RawPack*>
       const Profile* p = find_profile(part->game);
       const bool pack = find_pack(*p, part->folder) != nullptr;
       take(r, p, std::string(pack ? part->folder : p->base_dir));
+    } else if (const Profile* p = archive_game(r->name); p != nullptr) {
+      take(r, p, std::string(p->base_dir));
     } else {
       left.push_back(r);
     }

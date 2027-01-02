@@ -16,6 +16,7 @@
 #include "assets/sha256.hpp"
 #include "shooters_edge/classic/content/find_games_internal.hpp"
 #include "shooters_edge/classic/content/import_internal.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -64,6 +65,12 @@ std::string unread_words(const vfs::BytesAt& at, uint64_t size) {
              std::to_string(end);
     return "its list of files is damaged";
   }
+  if (game_archive_head(head)) {
+    vfs::LumpDirectory lumps;
+    std::string why;
+    vfs::read_lumps_in(at, size, &lumps, &why);
+    return why;
+  }
   if (std::memcmp(head.data(), "PK\x03\x04", 4) == 0)
     return "it is cut short or its end is damaged: the list of files a zip ends with is not there";
   return "its first bytes are not a pack's";
@@ -73,6 +80,7 @@ struct Listed {
   bool zip = false;
   std::vector<vfs::PakEntry> pak;
   std::vector<vfs::ZipEntry> entries;
+  vfs::LumpDirectory lumps;
 };
 
 bool list(const vfs::BytesAt& at, uint64_t size, Listed* out) {
@@ -82,6 +90,10 @@ bool list(const vfs::BytesAt& at, uint64_t size, Listed* out) {
     out->pak = std::move(pak.entries);
     return true;
   }
+  std::array<uint8_t, 4> head{};
+  if (size >= head.size() && at(0, head) &&
+      vfs::lump_archive_kind(head) != vfs::LumpArchiveKind::none)
+    return vfs::read_lumps_in(at, size, &out->lumps, &why);
   out->zip = true;
   return vfs::list_zip_in(at, size, "the pack", &out->entries, &why);
 }
@@ -208,6 +220,8 @@ void identify(RawPack* raw, Sources* sources, bool quick) {
   files.reserve(l.pak.size() + l.entries.size());
   for (const vfs::PakEntry& e : l.pak) files.push_back(tidy(e.path));
   for (const vfs::ZipEntry& e : l.entries) files.push_back(tidy(e.name));
+  if (const Profile* p = archive_game(raw->name); p != nullptr)
+    f.archive = archive_by_maps(*p, archive_of(*p, raw->name), l.lumps);
   f.maps = held_names(files);
   if (f.known == nullptr) f.parts = parts_of(files);
 }
@@ -259,7 +273,34 @@ void check_pack(DataFile* f, Sources* sources) {
   }
 }
 
+namespace {
+
+// A game of named archives: the first that reads, in the game's own order, is what is played.
+void weigh_archives(FoundGame* g) {
+  g->missing.clear();
+  g->notes.clear();
+  const DataFile* best = nullptr;
+  for (const GameArchive& a : g->game->archives)
+    for (const DataFile& f : g->files)
+      if (best == nullptr && f.archive == &a && usable(f)) best = &f;
+  if (best == nullptr) {
+    g->edition = Edition::incomplete;
+    g->release.clear();
+    return;
+  }
+  g->edition = best->archive->full ? Edition::full : Edition::demo;
+  g->release = archive_words(*best->archive, *g->game);
+  for (const DataFile& f : g->files) {
+    if (&f == best) continue;
+    g->notes.push_back(usable(f) ? "it holds " + f.name + " too"
+                                 : "it plays without " + f.name + ", which is left out");
+  }
+}
+
+}  // namespace
+
 void weigh(FoundGame* g, const std::string& re_release) {
+  if (!g->game->archives.empty()) return weigh_archives(g);
   const std::string folder(g->pack != nullptr ? g->pack->folder : g->game->base_dir);
   g->missing.clear();
   g->notes.clear();

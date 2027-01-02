@@ -20,7 +20,7 @@ namespace {
 
 bool is_pack(std::string_view path) {
   const std::string e = ext_of(path);
-  return e == ".pak" || e == ".pk3";
+  return e == ".pak" || e == ".pk3" || e == ".wad";
 }
 
 // What an install keeps beside its base folder and goes with the game.
@@ -33,6 +33,7 @@ bool goes_along(const Profile& p, std::string_view name) {
 // left out (they are put in by name).
 bool lay_out(const FoundGame& found, Tree* out, std::string* error) {
   const Profile& p = *found.game;
+  if (!p.archives.empty()) return true;  // its archives are all there is of it
   const std::string folder(found.pack != nullptr ? found.pack->folder : p.base_dir);
   const std::string own = found.inside.empty()
                               ? lower(fs::path(found.source).filename().generic_string())
@@ -106,7 +107,8 @@ bool import_found(const FoundGame& found, const std::string& data_root, ImportRe
     std::map<std::string, std::shared_ptr<Tree>> archives;  // those packs come out of
     for (const DataFile& f : found.files) {
       if (!f.problem.empty() && !FoundGame::needs(f)) continue;
-      const std::string path = f.folder + "/" + f.name;
+      // A named archive stands at the top of its game's folder.
+      const std::string path = (f.archive != nullptr ? "" : f.folder + "/") + f.name;
       if (f.inside.empty()) {
         const fs::path file(f.source);
         tree->files.push_back(

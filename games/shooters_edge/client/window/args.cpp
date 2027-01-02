@@ -166,6 +166,12 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
     a.tv = argv[++i];
     return Took::flag;
   }
+  // Every word up to the next flag or console line, as the lump-archive games take them.
+  if (!has_value && name == "file" && i + 1 < argc) {
+    while (i + 1 < argc && !flag_like(argv[i + 1]) && argv[i + 1][0] != '+')
+      a.added.push_back(expand_home(argv[++i]));
+    if (!a.added.empty()) return Took::flag;
+  }
   if (name == "game" && (has_value || i + 1 < argc)) {
     a.game = has_value ? value : std::string(argv[++i]);
     a.game_set = true;

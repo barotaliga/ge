@@ -506,8 +506,9 @@ int cmd_files(gc::Ctx& ctx) {
              !key.starts_with("screenshots/") && !key.starts_with("saves/");
     };
     const size_t n = folder ? size_t(std::ranges::count_if(s.files, loose))
-                     : s.kind == vfs::SourceKind::pack ? s.pak.entries.size()
-                                                       : s.zip.entries.size();
+                     : s.kind == vfs::SourceKind::pack  ? s.pak.entries.size()
+                     : s.kind == vfs::SourceKind::lumps ? s.lumps.lumps.size()
+                                                        : s.zip.entries.size();
     sources.push_back(json_obj({{"path", json_str(s.path)},
                                 {"kind", json_str(folder ? "folder" : "archive")},
                                 {"folder", json_str(s.game)},

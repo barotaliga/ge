@@ -81,6 +81,12 @@ constexpr KnownPack kKnownPacks[] = {
      "8defe8227bd345c485bac98f8c1191c2360d0c784953e9c38a81d245eb1901b9"},
     {"rtcw", "main", "mp_bin.pk3", "the 1.41 update", 760207,
      "bb6ee2302de55cd35a3145b790e43958fa92a98d3494b9fa96b457d030b0c05d"},
+    {"doom", "doom", "doom1.wad", "the shareware, 1.9", 4196020,
+     "1d7d43be501e67d927e415e0b8f3e29c3bf33075e859721816f652a526cac771"},
+    {"doom", "doom", "freedoom1.wad", "Freedoom 0.13.0", 28795076,
+     "7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d"},
+    {"doom", "doom", "freedoom2.wad", "Freedoom 0.13.0", 28787748,
+     "a8772e088847032510d97ba2312406a6998f21cbab44d4ff10696faa9c0ecd4b"},
 };
 
 constexpr DataPart kDataParts[] = {

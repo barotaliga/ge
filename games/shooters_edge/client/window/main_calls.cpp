@@ -198,6 +198,7 @@ bool mount_program(MainRun& r, bool multiplayer) {
   cl::SearchPath fresh;
   fresh.groups = files.groups;  // the player's own map groups and links go on
   fresh.links = files.links;
+  fresh.added = files.added;
   if (std::string why; !cl::open_game_dir(r.args.basedir, r.args.game, fresh, why, content,
                                           multiplayer)) {  // what is mounted plays on, said once
     r.early.console.print("The game's files could not be opened again: " + why);

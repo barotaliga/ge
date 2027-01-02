@@ -91,13 +91,13 @@ LoadOrder rtcw(bool multiplayer) {
   return o;
 }
 
-// Doom: its archive, then the archives the player adds, each over the ones before it, mounted by
-// its module (named_archive.hpp); its folder holds no pack of ours to rank. It reads no config of
-// the console's language, so the window's own is the only one.
+// Doom: its archive (named_archive.hpp), then its folder's and a mod folder's own, by name, then
+// the ones the player adds (`-file`), each over the ones before it. It reads no config of the
+// console's language, so the window's own is the only one.
 LoadOrder doom() {
   LoadOrder o;
   o.layout.archives_over_loose = true;
-  o.layout.zip_endings = {};
+  o.layout.zip_endings = {".wad"};
   o.layout.pk3dir = false;
   o.main_where = MainWhere::game_folders;
   o.main_files = {"", ""};

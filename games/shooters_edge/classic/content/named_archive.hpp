@@ -8,12 +8,14 @@
 //   in below that (`kArchiveFolders`). The list's order comes first, then the folders'.
 // - **The folder an environment variable names** (`archive_env`: `DOOMWADDIR`) is looked in too.
 //
-// An archive is told by its name and by its first four bytes, so another file of the name is not
-// taken for a game. What it holds is read by engine/vfs and the game's kit, not here.
+// An archive is told by its name, by its first four bytes, so another file of the name is not taken
+// for a game, and by the maps its directory lists (engine/vfs/lumps.hpp): a copy called by another
+// release's name is the one whose maps it holds. One whose directory does not read says why
+// (`problem`). What is in it is read by the game's kit, not here.
 //
 // ge:summary The games whose files lie in one named archive: the archives of an install, in order
 // ge:keywords named-archive game-archive iwad wad doom doom2 freedoom doomwaddir shareware
-// ge:keywords find_archives archive_of is_game_archive archive-folders environment_folder
+// ge:keywords archive_by_maps find_archives archive_of is_game_archive archive-folders environment_folder
 // ge:skill classic
 // ge:test tests/classic_named_archive_test.cpp
 #pragma once
@@ -26,6 +28,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/episode_maps.hpp"
+#include "vfs/lumps.hpp"
 
 namespace ge::classic::content {
 
@@ -44,17 +47,24 @@ struct GameArchive {
 struct FoundArchive {
   const GameArchive* archive = nullptr;
   std::filesystem::path path;
+  std::string problem;  // why its directory does not read, for people; "" it does
 };
 
 // Where an archive lies under an install's folder, in the order they are looked in: the folder
 // itself, then the stores' own folders for the original files and for their newer copy.
 inline constexpr std::string_view kArchiveFolders[] = {"", "base", "rerelease"};
 
+// The game played from an archive named `name` (any letter case), or nullptr.
+const Profile* archive_game(std::string_view name);
 // The archive of `content` named `name` (any letter case), or nullptr.
 const GameArchive* archive_of(const Profile& content, std::string_view name);
 
 // Whether `head`, a file's first bytes, begins as a game's archive does: whole, no patch of one.
 bool game_archive_head(std::span<const uint8_t> head);
+// The archive of `content` whose maps are those `lumps` lists: `named`, the one its file name says,
+// when it has them or when none has.
+const GameArchive* archive_by_maps(const Profile& content, const GameArchive* named,
+                                   const ge::vfs::LumpDirectory& lumps);
 // Whether the file at `path` begins as a game's archive does.
 bool is_game_archive(const std::filesystem::path& path);
 

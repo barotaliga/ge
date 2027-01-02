@@ -100,18 +100,20 @@ bool open_in_order(const std::string& basedir, const std::string& game, SearchPa
   const LoadOrder& order = load_order_of(content, multiplayer);
   std::shared_ptr<MapGroups> groups = std::move(out.groups);
   std::shared_ptr<FileLinks> links = std::move(out.links);
+  std::vector<std::string> added = std::move(out.added);
   out = SearchPath{};
   if (groups) out.groups = std::move(groups);
   if (links) out.links = std::move(links);
+  out.added = std::move(added);
   out.multiplayer = multiplayer && two_programs(content);
   out.tga_from_bottom = content.tga_from_bottom;
   const fs::path root = basedir.empty() ? "." : basedir;
   const std::string base(content.base_dir);
   std::error_code ec;
-  // A game of one named archive has no base folder: what of its own things is kept elsewhere is
-  // all there is to add (the archive opens here with docs/goals/M61h.md).
+  // A game of one named archive needs no base folder: the archive lies under everything.
   const bool named = game == base && !content.archives.empty();
-  if (named && find_archives(content, root).empty()) {
+  const std::vector<FoundArchive> archives = find_archives(content, root);
+  if (!content.archives.empty() && archives.empty()) {
     error = "the folder " + root.string() + " holds none of " + std::string(content.what) +
             "'s games. Point the game at the folder that holds " + archive_names(content) + ".";
     return false;
@@ -137,6 +139,12 @@ bool open_in_order(const std::string& basedir, const std::string& game, SearchPa
   };
   out.layout = order.layout;
   out.loose_first = !order.layout.archives_over_loose;
+  if (!archives.empty()) {
+    if (!ge::vfs::add_archive_file(&out.vfs, archives[0].path.string(), base, &why)) {
+      error = why + ". Copy the file again from your own install, or move it out of the folder.";
+      return false;
+    }
+  }
   // The archive at the install's root, under everything (Quake II's rerelease keeps one).
   if (const fs::path at = root / std::string(order.root_archive);
       !order.root_archive.empty() && fs::is_regular_file(at, ec)) {
@@ -179,6 +187,12 @@ bool open_in_order(const std::string& basedir, const std::string& game, SearchPa
     return false;
   }
   rank_archives(out);
+  for (const std::string& at : out.added) {
+    if (!ge::vfs::add_archive_file(&out.vfs, at, game, &why)) {
+      error = why + ". Check the file named after -file, or start without it.";
+      return false;
+    }
+  }
   // Packs kept from servers that play another version of one (map_version_name.hpp) are passed over
   // until such a server is joined.
   std::vector<bool> shut(out.vfs.sources.size());
@@ -670,6 +684,8 @@ std::string search_path_text(const SearchPath& path, bool totals) {
     if (it->kind == ge::vfs::SourceKind::pack) {
       out += " (" + std::to_string(it->pak.entries.size()) + " files)";
       packs += it->pak.entries.size();
+    } else if (it->kind == ge::vfs::SourceKind::lumps) {
+      out += " (" + std::to_string(it->lumps.lumps.size()) + " files)";
     } else if (it->kind == ge::vfs::SourceKind::zip) {
       out += " (" + std::to_string(it->zip.entries.size()) + " files)";
       zips += it->zip.entries.size();

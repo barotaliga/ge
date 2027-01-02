@@ -149,7 +149,7 @@ KnownPictures known_pictures(const SearchPath& files, const Profile& content) {
       for (size_t i = 0; i < source.pak.entries.size(); ++i) each(i, source.pak.entries[i].path);
     else if (source.kind == vfs::SourceKind::zip)
       for (size_t i = 0; i < source.zip.entries.size(); ++i) each(i, source.zip.entries[i].name);
-    else
+    else if (folder)  // a lump archive names no picture by an ending
       for (size_t i = 0; i < source.files.size(); ++i) each(i, source.files[i]);
   }
   return out;

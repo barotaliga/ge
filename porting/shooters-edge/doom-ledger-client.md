@@ -53,10 +53,10 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | file.endoom | the closing text screen | `ENDOOM`, 80 by 25 coloured letters shown by the DOS game as it quits (not by this source) | module | M61t | missing | rank 2 |
 | file.maps | a map's ten lumps | things, lines, sides, corners, wall pieces, rooms' pieces, the tree, rooms, the sight table, the grid | gen1 | M61g | missing | rank 1 |
 | file.check | every count and number checked | a map lump whose size or whose numbers do not fit is refused with the lump, the record and the field (the original trusts them) | gen1 | M61g | missing | rank 1 |
-| file.install | which game an install is | told by the archive's file name: `doom1` shareware, `doom` registered, `doomu` four episodes, `doom2`, `plutonia`, `tnt`, `doom2f` French; ours looks inside as well (`E4M1`, `MAP01`) | module | M61f | missing | rank 1 |
-| file.install.find | the install is found | the folders the stores use, a folder the player names, and the shareware archive | classic | M61f | missing | rank 1 |
+| file.install | which game an install is | told by the archive's file name: `doom1` shareware, `doom` registered, `doomu` four episodes, `doom2`, `plutonia`, `tnt`, `doom2f` French; ours looks inside as well (`E4M1`, `MAP01`) | classic | M61f | done | `classic/content/named_archive.cpp`: by name, then by the maps its directory lists; rank 1 |
+| file.install.find | the install is found | the folders the stores use, a folder the player names, and the shareware archive | classic | M61f | done | `client/content/install_search.cpp` (the stores' folders, `DOOMWADDIR`), `classic/content/find_games*.cpp` (a disk searched); rank 1 |
 | file.install.order | which wins when several are there | French Doom II, Doom II, Plutonia, TNT, four episodes, registered, shareware | module | M61f | done | `kDoomArchives` in `classic/content/profile.hpp`, over `classic/content/named_archive.cpp`; rank 1 |
-| file.install.modified | a changed game told | adding a file prints a notice that the game is modified and waits for a key | module | M61f | missing | rank 1; ours prints the line and goes on |
+| file.install.modified | a changed game told | adding a file prints a notice that the game is modified and waits for a key | module | M61f | done | `client/window/main_setup.cpp` `tell_game_opened`; rank 1; ours prints the line and goes on |
 | file.shareware.file | shareware refuses `-file` | the original stops with a line that asks the player to register; the registered game also checks that the archive is really registered | none | none | not-taken | our design: free levels may be opened on any archive that has what they use |
 | file.freedoom | Freedoom's two archives | free archives of the same form, for the tests and for a player with no copy | module | M61f | done | both are rows of `kDoomArchives`, after every archive of the player's own; rank 1 |
 | file.content | the content row | name, folders, archives, load order, limits, the words a player reads | classic | M61f | done | the `doom` row of `classic/content/profile.hpp`; an archive's limits are its kit's; rank 1 |
@@ -185,7 +185,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
 | arg.iwad | the game's folder from `DOOMWADDIR` | where the archive is looked for | classic | M61f | done | `Profile::archive_env`; `client/content/install_search.cpp` `environment_folders`; rank 1 |
-| arg.file | `-file` | archives added | classic | M61f | missing | rank 1 |
+| arg.file | `-file` | archives added | classic | M61f | done | `client/window/args.cpp`, `SearchPath::added`; rank 1 |
 | arg.warp | `-warp`, `-episode`, `-skill` | straight into a map at a skill | classic | M61o | missing | rank 1 |
 | arg.wart | `-wart` | a loose map file opened | none | none | not-taken | a level builder's help; `map` opens a loose file |
 | arg.nomonsters | `-nomonsters` | no monsters | module | M61o | missing | rank 1 |

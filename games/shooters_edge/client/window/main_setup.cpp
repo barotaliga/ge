@@ -671,6 +671,12 @@ bool tell_game_opened(MainEarly& early, bool opened) {
   } else {
     out::status("shooters_edge: " + std::to_string(cl::archive_paths(files).size()) +
                 " archives on the search path of " + files.folder);
+    if (!files.added.empty()) {
+      std::string names;
+      for (const std::string& at : files.added)
+        names += (names.empty() ? "" : ", ") + std::filesystem::path(at).filename().string();
+      early.console.print("This game is modified: " + names + " added.");
+    }
   }
   return true;
 }

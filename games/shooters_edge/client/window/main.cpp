@@ -467,6 +467,7 @@ int run_main(int argc, char** argv) {
   remote.snap_grab = [&shots](int w, int h, int q) { return shots.grab(w, h, q); };  // snap
   remote.snap_take = [&shots](std::vector<uint8_t>& out) { return shots.take_grab(out); };
   // No packs: the menu over the title; only `+map arena` starts the arena (the tests' fixture).
+  files.added = args.added;
   const bool opened = cl::open_game_dir(args.basedir, args.game, files, error,
                                         sp::content_of(sp::game_or_home(args.profile)));
   files.own = own_files;

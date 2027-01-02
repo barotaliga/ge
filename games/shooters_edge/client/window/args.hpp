@@ -31,7 +31,8 @@ struct Args {
   std::string basedir = ".";
   // The game folder played over the install (`-game <folder>`; else the profile's own).
   std::string game{profiles::content_of(profiles::home_game()).base_dir};
-  bool game_set = false;  // `-game` given on the command line (not the default)
+  bool game_set = false;           // `-game` given on the command line (not the default)
+  std::vector<std::string> added;  // archives over the game's (`-file <archive>...`), the last wins
   // Set by `choose_folder` when the game `fs_basegame` names (`profile`) has no install set that
   // still checks: the window asks for the folder it is installed in and checks it is that game.
   bool ask_install = false;
@@ -86,6 +87,7 @@ struct Flag {
 };
 inline constexpr Flag kFlags[] = {
     {"-game", "<folder>", "Play a mod: its folder over the game's own.", "--game="},
+    {"-file", "<archive>...", "Put these archives over the game's own, the last one winning."},
     {"-progs", "<file>", "Run a mod's progs file in place of the game's own rules."},
     {"-models", "<dir>", "Take the held weapons from this folder."},
     {"-timedemo", "<demo>", "Play a demo as fast as it draws, print the frame rates, then quit."},

@@ -57,10 +57,11 @@ struct DataFile {
   std::string inside;  // its path in that archive or image; "" when `source` is the pack itself
   uint64_t size = 0;
   const Profile* game = nullptr;
-  std::string folder, name;            // "id1", "pak0.pak"
-  const KnownPack* known = nullptr;    // the released pack it has the size of
-  std::vector<const DataPart*> parts;  // what of the game it is (none: an extra pack)
-  std::vector<std::string> maps;       // the maps it lists, by name ("e1m1"); none when known good
+  std::string folder, name;              // "id1", "pak0.pak"
+  const GameArchive* archive = nullptr;  // which of its game's named archives it is
+  const KnownPack* known = nullptr;      // the released pack it has the size of
+  std::vector<const DataPart*> parts;    // what of the game it is (none: an extra pack)
+  std::vector<std::string> maps;  // the maps it lists, by name ("e1m1"); none when known good
   PackState state = PackState::unchecked;
   std::string problem;           // what is wrong, for people; "" nothing
   std::vector<std::string> bad;  // the files in it that are bad, where the pack can tell

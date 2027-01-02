@@ -103,6 +103,8 @@ std::vector<std::string> every_file(const SearchPath& path, const std::string& f
       for (const ge::vfs::PakEntry& e : src->pak.entries) take(e.path);
     else if (src->kind == ge::vfs::SourceKind::zip)
       for (const ge::vfs::ZipEntry& e : src->zip.entries) take(e.name);
+    else if (src->kind == ge::vfs::SourceKind::lumps)
+      for (const ge::vfs::Lump& e : src->lumps.lumps) take(e.name);
     else {
       std::vector<std::string> found;
       walk(src->path, folder, deep ? kDeepest : 0, found);
@@ -187,6 +189,12 @@ int look(const SearchPath& path, const std::string& p, bool all, std::string& ou
             size = e.size;
             hit = true;
             break;
+          }
+      } else if (src->kind == ge::vfs::SourceKind::lumps) {
+        for (const ge::vfs::Lump& e : src->lumps.lumps)  // the last of a name is the one read
+          if (same(e.name, p)) {
+            size = e.size;
+            hit = true;
           }
       } else if (const ge::vfs::ZipEntry* e = ge::vfs::zip_find(src->zip, p)) {
         size = e->size;

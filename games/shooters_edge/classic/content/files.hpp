@@ -101,6 +101,9 @@ struct SearchPath {
   std::shared_ptr<MapGroups> groups = std::make_shared<MapGroups>();
   // The links (above), kept when the path is opened again (`fs_restart`); copies share them.
   std::shared_ptr<FileLinks> links = std::make_shared<FileLinks>();
+  // Archives added over the game's by the player (`-file`, paths on disk), the last winning; kept
+  // when the path is opened again, and each refused by name when it does not read.
+  std::vector<std::string> added;
   // The map pack open now; dropped when the path is opened again.
   std::shared_ptr<OpenMapPack> map_pack = std::make_shared<OpenMapPack>();
   // The player's own pictures and texture packs in those folders (own_pictures.hpp), listed when

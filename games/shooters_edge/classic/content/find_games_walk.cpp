@@ -13,6 +13,7 @@
 
 #include "shooters_edge/classic/content/find_games_internal.hpp"
 #include "shooters_edge/classic/content/import_internal.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 
 namespace ge::classic::content::detail::find {
 
@@ -26,7 +27,12 @@ constexpr int kDeepest = 32;                           // below where the search
 constexpr int kDeepestLink = 4;                        // below a link that leads out of it
 constexpr size_t kMostArchives = 2000;
 
-bool pack_ending(std::string_view name) { return name.ends_with(".pak") || name.ends_with(".pk3"); }
+// A pack by its ending; a lump archive only when a game is played from one of its name, as a
+// player's disk holds many of a level or two.
+bool pack_ending(std::string_view name) {
+  return name.ends_with(".pak") || name.ends_with(".pk3") ||
+         (name.ends_with(".wad") && archive_game(name) != nullptr);
+}
 
 bool numbered_of_any(std::string_view name) {
   return std::ranges::any_of(kProfiles, [&](const Profile& p) { return game_pack(p, name); });
