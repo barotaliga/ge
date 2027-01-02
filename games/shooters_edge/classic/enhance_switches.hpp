@@ -60,6 +60,12 @@ struct Switches {
   bool sounds = true, acoustics = true;
 };
 
+// Whether anything is drawn or heard with files classic enhance makes ahead (the living light reads
+// no rebaked one): none of them is looked at in the game as first made.
+inline bool reads_made_files(const Switches& s) {
+  return s.textures || s.pictures || s.models || s.weapons || s.sounds;
+}
+
 struct SwitchSpec {
   std::string_view id;     // the cvar's name: r_decals, s_upscale
   std::string_view group;  // the menu's page

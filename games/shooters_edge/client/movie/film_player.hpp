@@ -34,6 +34,7 @@ namespace shooters_edge::client {
 struct FilmGame {
   ReelGame reel = {};
   ge::gpu::Device* device = nullptr;
+  int rounds = 0;  // moves when the files it is drawn with were made again (enhance/queue.hpp)
 };
 
 struct FilmSeat {
@@ -89,6 +90,7 @@ class FilmPlayer {
   void left();
 
   FilmSeat seat_;
+  int rounds_ = 0;      // the game's when the reel last read it
   std::string opened_;  // the game and folder the reel reads from
   std::unique_ptr<MovieReel> reel_;
   std::vector<std::filesystem::path> unpacked_;  // a pack's recordings, written out to be read

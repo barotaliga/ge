@@ -177,6 +177,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // The run, null before the first.
   const ge::enhance::EnhanceJob* job() const { return enhancing_->job(); }
 #endif
+  // Whether the install, or what it borrows, is still being enhanced, and how often that ended with
+  // something new for the world (enhance/queue.hpp); never in a build without classic enhance.
+  bool enhancing() const;
+  int enhanced_rounds() const;
   // What was made since the last call, asked each frame; nothing in a build without classic
   // enhance.
   std::optional<Enhanced> take_enhanced();
