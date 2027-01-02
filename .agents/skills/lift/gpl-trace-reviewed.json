@@ -390,6 +390,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "names: the paths of pictures, models and sounds inside the player's own game files, which a hub sends to a page so a match can be drawn and heard. The game's content fixes them: a file asked for by another name is not found. Lists of strings apart from any code; struct 0.00, no routine is shared"
+    },
+    {
+      "file": "games/shooters_edge/games/rtcw/client/rtcw_poles.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: kRows, the frames of the flagpole's model at which its cloth rises, flies, turns and comes down, and the 66 ms a frame lasts. The model file in the player's packs fixes the frames: a row that begins elsewhere shows another side's flag or none. Rows of data in our own Row type, read by our own functions; struct 0.00, no routine is shared"
     }
   ]
 }
