@@ -257,6 +257,7 @@ bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h,
   gr::create_terrain(d, s.pipelines, s.terrain, src, s.layout);
   if (!gr::create_sprites(d, s.pipelines, s.sprites, s.layout, frames)) return false;
   gr::set_sprite_shadow(d, s.sprites, fg::shadow_look());
+  fg::set_colours(d, s.sprites);
   gr::bind_sprite_targets(d, s.sprites, w, h);
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   if (!s.pipelines.finish(d)) return false;

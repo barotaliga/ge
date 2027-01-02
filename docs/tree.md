@@ -93,6 +93,7 @@ characters.
 | `kits/gen1/` | The first engine generation's file forms (`ge::gen1`, M61): maps of flat rooms, pictures in columns, wall pictures of patches, sounds, refused when damaged; fixture writers | `gen1` |
 | `kits/gen3/` | The third engine generation's shared technology (`ge::gen3`, M114): text, the wire, the entity space, the bot library, module hosting, recordings and TV; `app/` models drawn as meshes | `gen3` |
 | `kits/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
+| `kits/sectors/` | Rooms and walls in one neutral form (`ge::sectors`, M61al), for every game of flat rooms: lines, sides, rooms, hanging pictures, its check, and the news of what changes in play | `sectors` |
 | `kits/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `genres/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
 | `genres/shooter/app/` | What a shooter draws that other games would not (`ge_shooter_app`, with the GPU): powerups that show what they do, on the item, its carrier and the weapon in his hands | `shooter`, `render` |

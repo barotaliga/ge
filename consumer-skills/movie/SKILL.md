@@ -210,7 +210,7 @@ Good kills: begin 2 to 4 seconds before, so one sees what they are up against; s
 last half second; end a second after. Show the victim's side once. Not every kill needs slow motion.
 
 `with <how> [<seconds>]` at the end of a `scene` or `page` line is how it follows the one before:
-`dissolve`, `black`, `white`, `flash`, `wipe left` (or `right`, `up`, `down`); a cut without it. Most
+`dissolve`, `black`, `white`, `flash`, `melt`, `wipe left` (or `right`, `up`, `down`); a cut without it. Most
 should be cuts; a dissolve says time or place changed.
 
 ## Actors
@@ -303,6 +303,7 @@ scene "The same run, three times"
 
 - Any figure of any game does it, on any map. What was ground is set on the ground that is there; a jump keeps
   its height and length, so give it room. `movie_map` shows where it goes, and a way through a wall is said.
+- The legs run on through the air in a running jump, unless the figure has a jump animation of its own.
 - On another map than it was made on, say where with `at`.
 - The next line waits until it is done. What they hold is the film's: a `holds` line before it.
 - `run.motion` is text, a line a moment: seconds, the place, the way they look and how far up, then `air`,

@@ -14,17 +14,18 @@ namespace ge::lab::sprite_figure {
 namespace {
 
 namespace libm = core::libm;
+using vfs::HoledPicture;
 
 struct Ball {
   double right, up, forward, radius;  // texels, from the figure's foot
   uint8_t ramp;
 };
 
-Numbers blank(uint32_t w, uint32_t h, float ox, float oy) {
-  Numbers n;
-  n.width = w;
-  n.height = h;
-  n.numbers.assign(size_t{w} * h, 0);
+HoledPicture blank(uint32_t w, uint32_t h, float ox, float oy) {
+  HoledPicture n;
+  n.picture.width = static_cast<int>(w);
+  n.picture.height = static_cast<int>(h);
+  n.picture.indices.assign(size_t{w} * h, 0);
   n.there.assign(size_t{w} * h, 0);
   n.origin[0] = ox;
   n.origin[1] = oy;
@@ -32,24 +33,26 @@ Numbers blank(uint32_t w, uint32_t h, float ox, float oy) {
 }
 
 // The balls seen from `way` radians round the figure's right hand, lit from above and the left.
-void splat(Numbers& n, const std::vector<Ball>& balls, double way) {
+void splat(HoledPicture& n, const std::vector<Ball>& balls, double way) {
   const double s = libm::sin(way), c = libm::cos(way);
-  std::vector<double> near(n.numbers.size(), -1e9);
+  const auto w = static_cast<uint32_t>(n.picture.width),
+             h = static_cast<uint32_t>(n.picture.height);
+  std::vector<double> near(n.picture.indices.size(), -1e9);
   for (const Ball& b : balls) {
     const double x = -b.right * c + b.forward * s + n.origin[0];
     const double y = n.origin[1] - b.up, depth = b.right * s + b.forward * c;
-    for (uint32_t ty = 0; ty < n.height; ++ty) {
-      for (uint32_t tx = 0; tx < n.width; ++tx) {
+    for (uint32_t ty = 0; ty < h; ++ty) {
+      for (uint32_t tx = 0; tx < w; ++tx) {
         const double dx = (tx + 0.5 - x) / b.radius, dy = (ty + 0.5 - y) / b.radius;
         const double rr = dx * dx + dy * dy;
         if (rr > 1) continue;
         const double out = std::sqrt(1 - rr), at = depth + out * b.radius;
-        const size_t i = size_t{ty} * n.width + tx;
+        const size_t i = size_t{ty} * w + tx;
         if (at <= near[i]) continue;
         near[i] = at;
         const double light = 0.35 + 0.45 * out - 0.25 * dy - 0.15 * dx;
         const double shade = light < 0 ? 0 : light > 0.999 ? 0.999 : light;
-        n.numbers[i] = static_cast<uint8_t>(b.ramp * 16 + static_cast<int>(shade * 16));
+        n.picture.indices[i] = static_cast<uint8_t>(b.ramp * 16 + static_cast<int>(shade * 16));
         n.there[i] = 1;
       }
     }
@@ -93,8 +96,8 @@ std::vector<uint8_t> shirt_table(uint8_t ramp) {
   return t;
 }
 
-std::vector<Numbers> walker() {
-  std::vector<Numbers> out;
+std::vector<vfs::HoledPicture> walker() {
+  std::vector<HoledPicture> out;
   for (uint32_t step = 0; step < kSteps; ++step) {
     // One foot forward, the arms against it, the same both ways round so its mirrors hold.
     const double reach = step == 0 ? 0 : 4;
@@ -115,7 +118,7 @@ std::vector<Numbers> walker() {
                                      {0, 33, 6, 1.4, kSkin},
                                      {0, 22, -7, 5, kLeather}};
     for (uint32_t side = 0; side < kDrawnSides; ++side) {
-      Numbers n = blank(28, 44, 14, 44);
+      HoledPicture n = blank(28, 44, 14, 44);
       splat(n, balls, side * 0.7853981633974483);
       out.push_back(std::move(n));
     }
@@ -137,8 +140,8 @@ render::SpriteSet walker_set(uint32_t first) {
   return set;
 }
 
-Numbers lantern(bool lit) {
-  Numbers n = blank(64, 72, 32, 72);
+vfs::HoledPicture lantern(bool lit) {
+  HoledPicture n = blank(64, 72, 32, 72);
   if (lit) {
     splat(n, {{0, 46, 0, 13, kFlame}, {0, 50, 2, 8, kFlame}}, 0);
     return n;
@@ -154,11 +157,6 @@ Numbers lantern(bool lit) {
          {0, 65, 4, 3, 10}},
         0);
   return n;
-}
-
-render::SpriteFrame coloured(const Numbers& n, const std::vector<uint8_t>& palette,
-                             const std::vector<uint8_t>& table) {
-  return render::colour_picture(n.width, n.height, n.numbers, n.there, palette, table, n.origin);
 }
 
 }  // namespace ge::lab::sprite_figure

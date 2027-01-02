@@ -1046,12 +1046,53 @@ drawing is the same pass.
   over the whole picture (320 by 200, say), drawn last, in the order given, under the same light,
   blends and shadow look. A held weapon and its flash are two of them; a 2D game's figures need
   nothing else.
-- **Recoloured**: `colour_picture` makes a frame of a picture of palette numbers through a table that
-  maps numbers to others.
+- **Recoloured**: a frame may hold palette numbers (`number_frame`, off a `vfs::HoledPicture`), coloured
+  as it is drawn by the palette and the tables `set_sprite_colours` hands in, one picture for every
+  team. `colour_picture` does the same once, on the CPU.
 
 The `gpu-sprites` lab's `sides`, `recoloured`, `shadow` and `stage` shots show each, and it times
 1000 figures with and without shadows among them. `tests/render_sprite_set_test.cpp` holds the sides,
 the gaps and the recolouring.
+
+### Palette pictures
+
+A game with one palette of 256 colours draws a whole frame of numbers and colours it last. The palette
+frame (`render/palette_frame.hpp`) does that on the GPU, in place of the lit frame.
+
+- **The pictures** are `vfs::HoledPicture`: numbers, which texels are there, and an origin. No number is
+  given up for see-through. They live in the sprites' atlas, so walls, floors and figures share one.
+- **Into it** go flat faces (`PaletteSurfaces`: vertices, and the surfaces they name, whose light, picture
+  and shift are written again when they change) and the same sprite draws the lit picture takes, the
+  shadow look and the stage among them.
+- **The light** (`render/palette_light.hpp`): a light table of any number of rows, each the 256 numbers
+  drawn in place of the picture's own, and up to four rules. A rule is a table too: the row for each
+  level of light and each step of distance, filled by the game or by `sloped_rule`, so nothing is
+  rounded on the GPU that the game rounded otherwise. The distance is along the way the eye looks, for
+  a sprite its own one distance. One row may be fixed for a surface, a sprite or the whole view. A
+  fixed row of the view wins over a sprite's own.
+- **Shown** (`encode_palette_show`) in the palette picked that frame; a tint is another palette.
+
+The CPU's `light_row` and `lit_number` are the shader's twins. The `gpu-palette` lab draws a hall with
+figures, a shadow and a lantern before the eye, and holds every pixel to a twin drawn by rays; a pixel
+within 1/512 of a pixel of an edge is counted apart, since there a GPU's own rounding may pick the
+neighbour.
+
+### A low stage
+
+`render/low_stage.hpp` holds a picture of a game's own small size, drawn into as any target is, and
+enlarges it into the window with no smoothing. The game hands in a pixel's shape (1.2 for 320 by 200 on
+a screen of four to three), and asks for whole multiples or doubled columns. `fit_stage` says where it
+lies and `stage_pixel` which pixel is under the mouse, both in whole numbers.
+
+- **Runs of pictures** (`loop/picture_run.hpp`): a list of pictures, each held so many ticks, that loops,
+  stops or goes on to another run. The picture at a tick is a pure function, for walls, floors, sprites,
+  a held weapon and a 2D game's figures. Places on one clock move in step.
+- **The melt** (`ui/melt.hpp`): the old picture runs down off the new one in strips, by a strip's width,
+  the strips' waits and their falls. It is put on the 2D layer's list, so a level's end, a menu and a
+  film (`with melt`) share it.
+
+The `gpu-low-stage` lab draws a 2D yard in three windows, moves it at 35 and at 60 ticks a second and
+melts day into night, each picture byte for byte its CPU twin.
 
 **Made frames** (`render/sprite_shapes.hpp`): the pictures a game draws in place of a pack's flat
 effect sprites, made once at load, pure functions of their size. `flare_frame` is a light's glow,

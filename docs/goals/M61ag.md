@@ -1,8 +1,7 @@
-Status: open
+Status: done
 Milestone: **Palette pictures and their light**: pictures kept as palette numbers, with holes, coloured through a light table for each pixel
 Exit: A room and a sprite of palette numbers drawn through a light table in bands, equal byte for byte to a CPU twin; the palette changed for the whole screen from one frame to the next; older games' pictures unchanged
-Labs: `gpu-palette` (planned)
-Priority: 25
+Labs: `gpu-palette`
 Phase: 1.5
 
 Asked for by the owner on 2027-01-02: what another game needs goes in the engine, and sprite drawing is the
@@ -25,3 +24,7 @@ and not the game's ledger in `porting/`.
 - **Written in:** engine; the thread works under MPL-2.0.
 - **Starts after:** M61af (both change the sprite pass; one thread does one after the other).
 - **Can run beside:** M61d to M61g, M61ai, M61ak.
+
+Done: `render/palette_frame.hpp` (faces and sprites as numbers), `render/palette_light.hpp` (rules and
+their CPU twins), `vfs/holed_picture.hpp`, and frames of numbers in the sprite pass
+(`number_frame`, `set_sprite_colours`). docs/rendering.md § Palette pictures.

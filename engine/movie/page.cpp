@@ -114,7 +114,8 @@ void join_at(const Plan& plan, double t, Moment& m) {
       default:
         if (after >= 0 && after < j.seconds) {
           const double u = after / j.seconds;
-          m.join = {j.turn, j.turn == Turn::dissolve ? u : u * u * (3 - 2 * u)};
+          const bool even = j.turn == Turn::dissolve || j.turn == Turn::melt;
+          m.join = {j.turn, even ? u : u * u * (3 - 2 * u)};
         }
         break;
     }

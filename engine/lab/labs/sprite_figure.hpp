@@ -13,15 +13,9 @@
 #include <vector>
 
 #include "render/sprite_set.hpp"
+#include "vfs/holed_picture.hpp"
 
 namespace ge::lab::sprite_figure {
-
-// A picture of palette numbers: `there` is 0 in its holes.
-struct Numbers {
-  uint32_t width = 0, height = 0;
-  std::vector<uint8_t> numbers, there;
-  float origin[2] = {0, 0};
-};
 
 // Sixteen ramps of sixteen shades, dark to light: 0 greys, kShirt green, then red, blue and gold
 // (the other shirts), skin, leather, flame.
@@ -32,13 +26,10 @@ std::vector<uint8_t> shirt_table(uint8_t ramp);
 
 inline constexpr uint32_t kSteps = 2, kDrawnSides = 5;
 // The figure's pictures: step 0's five sides from its front round to its back, then step 1's.
-std::vector<Numbers> walker();
+std::vector<vfs::HoledPicture> walker();
 // Its set, its first picture at `first` in the atlas's list.
 render::SpriteSet walker_set(uint32_t first);
 // A lantern in a hand, seen from behind, its origin at the bottom middle; `lit` its flash alone.
-Numbers lantern(bool lit);
-
-render::SpriteFrame coloured(const Numbers& n, const std::vector<uint8_t>& palette,
-                             const std::vector<uint8_t>& table);
+vfs::HoledPicture lantern(bool lit);
 
 }  // namespace ge::lab::sprite_figure

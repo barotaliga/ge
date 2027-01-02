@@ -124,21 +124,26 @@ void find_legs(std::vector<Step>& steps, const Figure* figure) {
   const double walk = figure && figure->walk.speed > 0 ? figure->walk.speed : 90;
   const double run = figure && figure->run.speed > 0 ? figure->run.speed : 220;
   const double runs = std::min((walk + run) / 2, walk * 1.6);
+  // One with no jump of its own runs on through the air, as far as it goes anywhere up there.
+  const bool jumps = figure && figure->clip(figure->air) >= 0;
+  const auto flies = [&](const Step& s) { return s.air && jumps; };
   std::vector<double> gone(steps.size(), 0);  // over the ground to the next
   bool back = false;  // as it was until it clearly is not: a strafe is neither
   for (size_t i = 0; i < steps.size(); i++) {
     Step& s = steps[i];
-    s.legs = s.air ? Step::Legs::air : Step::Legs::stand;
+    s.legs = flies(s) ? Step::Legs::air : Step::Legs::stand;
     if (i + 1 == steps.size() || steps[i + 1].leaps) continue;
     const Step& next = steps[i + 1];
     const double x = next.pos.x - s.pos.x, z = next.pos.z - s.pos.z, far = core::hypot(x, z);
     const double ahead = x * core::libm::sin(s.yaw) + z * core::libm::cos(s.yaw);
     if (far > 0.5) back = ahead < far * (back ? -0.3 : -0.75);
-    gone[i] = back ? -far : far;
-    const double speed = far / std::max(1e-6, next.at_s - s.at_s);
-    if (!s.air && speed > kStill) s.legs = speed > runs ? Step::Legs::run : Step::Legs::walk;
+    const double took = next.at_s - s.at_s, speed = far / std::max(1e-6, took);
+    // No floor pulls the feet along up there: at most the pace it runs at.
+    const double trod = s.air ? std::min(far, run * took) : far;
+    gone[i] = back ? -trod : trod;
+    if (!flies(s) && speed > kStill) s.legs = speed > runs ? Step::Legs::run : Step::Legs::walk;
   }
-  if (const size_t n = steps.size(); n > 1 && !steps.back().air && !steps[n - 2].air)
+  if (const size_t n = steps.size(); n > 1 && !flies(steps.back()) && !flies(steps[n - 2]))
     steps.back().legs = steps[n - 2].legs;
   // A beat too short to see is what comes before it, or after a landing or a stand what follows; a
   // jump shows however short.

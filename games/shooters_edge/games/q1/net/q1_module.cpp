@@ -16,6 +16,7 @@
 
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/demos/match_name.hpp"
+#include "shooters_edge/games/q1/defs/q1_hub_maps.hpp"
 #include "shooters_edge/games/q1/defs/q1_masters.hpp"
 #include "shooters_edge/games/q1/net/q1_join.hpp"
 #include "shooters_edge/games/q1/net/q1_tv.hpp"
@@ -187,6 +188,8 @@ const NetModule q1_net_module{
              .silent_port = kPortNetQuake,
              .install_masters = &qw_install_masters,
              .shipped = q1::kShippedMasters},
+    .popular_maps = q1::kPopularMaps,
+    .built_in_maps = q1::kBuiltInMaps,
     .remote_fetching = &q1_remote_fetching,
     .listen = {.options = &listen, .commands = &add_admin_commands, .seats_host = true},
     .forward = {.port = kForwardPort,

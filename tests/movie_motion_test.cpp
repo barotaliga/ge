@@ -148,6 +148,38 @@ TEST(a_movement_is_text_that_reads_back) {
         error.find("controls film") != error.npos);
 }
 
+// A running jump: one with no jump of its own runs on through it, at most at its own pace.
+TEST(legs_run_on_through_the_air) {
+  mv::Figure f;
+  f.clips = {{.name = "stand", .seconds = 1}, {.name = "run", .seconds = 0.6}};
+  f.idle = "stand";
+  f.walk = {.clip = "run", .stride = 100, .speed = 100};
+  f.run = {.clip = "run", .stride = 150, .speed = 300};
+  const auto made = [&](double speed) {
+    std::vector<mv::Step> steps;
+    for (int i = 0; i <= 20; i++) {
+      mv::Step s;
+      s.at_s = i * 0.1;
+      s.pos = {0, 0, i * 0.1 * speed};
+      s.air = i >= 5 && i < 15;
+      steps.push_back(s);
+    }
+    mv::find_legs(steps, &f);
+    return steps;
+  };
+  std::vector<mv::Step> steps = made(300);
+  for (const mv::Step& s : steps) CHECK(s.legs == mv::Step::Legs::run);
+  CHECK(std::fabs(steps[15].rounds - steps[5].rounds - 2) < 1e-6);
+  steps = made(600);  // twice as fast, and the legs go no faster up there
+  CHECK(std::fabs(steps[15].rounds - steps[5].rounds - 2) < 1e-6);
+  steps = made(0);  // straight up
+  CHECK(steps[10].legs == mv::Step::Legs::stand);
+  f.clips.push_back({.name = "jump", .seconds = 0.5});
+  f.air = "jump";
+  steps = made(300);
+  CHECK(steps[10].legs == mv::Step::Legs::air && steps[2].legs == mv::Step::Legs::run);
+}
+
 TEST(an_actor_does_it_where_it_was_made) {
   mv::Plan p;
   std::string says;

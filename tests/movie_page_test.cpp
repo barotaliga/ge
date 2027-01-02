@@ -140,6 +140,10 @@ TEST(a_dissolve_and_a_wipe_keep_what_was) {
   CHECK(half.rgba[0] > 60 && half.rgba[0] < 200);
   const ge::lab::Picture wipe = drawn(mv::Turn::wipe_left, 0.5);  // its edge runs to the left
   CHECK(wipe.rgba[size_t(4) * 10] == 255 && wipe.rgba[size_t(4) * 50] == 0);
+  const ge::lab::Picture melt = drawn(mv::Turn::melt, 0.6);  // gone from the top, left at the foot
+  const size_t foot = melt.rgba.size() - size_t(4) * 10;
+  CHECK(melt.rgba[size_t(4) * 10] == 0 && melt.rgba[foot] == 255);
+  CHECK(drawn(mv::Turn::melt, 0).rgba[size_t(4) * 10] == 255);
 }
 
 TEST(a_still_in_the_middle_of_a_dissolve_shows_both) {

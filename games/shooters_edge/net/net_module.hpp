@@ -200,6 +200,10 @@ struct NetModule {
   // What a program asks its servers (net/server_asks.hpp): the server list's query, routes, LAN
   // ports, master's port, the remote console.
   ServerAsks asks{};
+  // Its maps in the order the hub's Play page shows them (`HubGame::popular_maps`): the ones played
+  // most, the most played first, then the ones that came with the game. Lower case, a table in its
+  // `defs/`. Both empty: the page lists its maps by name.
+  std::span<const char* const> popular_maps, built_in_maps;
   // Its joined game's own settings bound in `b` to its state on `r` (its prediction's and its
   // net's settings: cvar_layers.hpp's GameBindings). Null: it has none.
   void (*remote_bindings)(Remote& r, client::GameBindings& b) = nullptr;
