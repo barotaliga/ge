@@ -240,6 +240,10 @@ TEST(the_demos_section_and_its_search) {
   CHECK(has(page, "/relay-demo?at=relay.test%3A28000&amp;name=300_4on4_dm3_red-blue.mvd"));
   CHECK(has(page, "http://relay.test:28000/demos/300_4on4_dm3_red-blue.mvd"));
   CHECK(has(page, "red vs blue"));
+  // A phone hides the archive table's third and fifth columns; here those are the map and Watch.
+  CHECK(has(page, "class=\"demos relayed\"") && has(page, "own local time"));
+  CHECK(has(hub_stylesheet(),
+            "table.demos:not(.relayed) :is(th,td):is(:nth-child(3),:nth-child(5))"));
   CHECK(has(page, "Relays whose list did not come") && has(page, "down.test:28000</code>"));
   page = demos_page(site, s, "/demos?mode=duel&map=E1");
   CHECK(has(page, "carol vs dave") && !has(page, "alice vs bob") && !has(page, "red vs blue"));
