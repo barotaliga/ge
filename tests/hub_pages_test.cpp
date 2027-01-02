@@ -98,7 +98,10 @@ TEST(an_empty_server_has_the_ways_in) {
   const std::string h = servers_page(sample(), spec(), "", 0);
   const std::string rest = h.substr(at(h, "Empty Hall"));
   CHECK(has(rest, "test-game://join/") && has(rest, "test-game://spectate/"));
-  CHECK(has(h, "Join or Spectate does nothing?") && !has(h, "<script"));
+  // The mark stands on what opens the game, and the page says so where it helps with a dead link.
+  CHECK(has(rest, "class=\"btn opens\" href=\"test-game://join/"));
+  CHECK(has(rest, "class=\"btn opens\" href=\"test-game://spectate/"));
+  CHECK(has(h, "A button marked <i class=\"opens\"></i> does nothing?") && !has(h, "<script"));
 }
 
 TEST(routes_answer_pages_api_css_and_404) {
