@@ -226,6 +226,19 @@ const Material* MaterialBook::find_part_read(std::string_view name) const {
   return named(part_read_, name);
 }
 
+void MaterialBook::stand_sky(std::string_view box) {
+  for (Material& m : materials_) {
+    if (!m.sky && (m.refused() || (m.surface_flags & kSkyFlag) == 0)) continue;
+    m.sky = true;
+    m.sort = sort_class::kSky;
+    m.sky_outer = box;
+    m.sky_inner.clear();
+    m.cloud_height = 0;
+    m.stages.clear();
+    m.sun_material.clear();
+  }
+}
+
 void MaterialBook::fill_in(MaterialBook under) {
   const auto by_name = [](const Material& a, const Material& b) { return a.name < b.name; };
   // The part-read first: a refused definition goes with the book its name is found in.

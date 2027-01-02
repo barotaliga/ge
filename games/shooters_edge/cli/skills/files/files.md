@@ -97,7 +97,8 @@ se -recipes -config /tmp/look.cfg +set fs_basegame q1 +set fs_enhance_auto 0 +se
 ```
 
 The game says where the picture is; take it out of the user's folder when you have shown it. `sleep` is in seconds: a slow
-computer needs more.
+computer needs more. Quake III and Wolfenstein load their map only between two `sleep`s: write `sleep 5`, `echo` and
+`sleep 5` on lines of their own, as many as it takes, in place of one long `sleep`.
 
 ## Any other thing: models, sounds, music, status bar, maps
 
@@ -136,7 +137,7 @@ which, and the words people use (`textures`, `charset`, `weapons`) work too.
 
 Six pictures, `<name>` and `rt lf ft bk up dn` (`sunset_rt.png` or `sunsetrt.png`). `add` knows them for a sky and puts
 them in. Under the name of a map's own sky (`secli files list quake2 skies`) they are drawn where that one was. In
-Quake, whose skies have no such pictures, and for one sky on every map in Quake II, name it: `r_skyname sunset`, and
+Quake, whose skies have no such pictures, and for one sky on every map in any game, name it: `r_skyname sunset`, and
 keep that in the user's config:
 
 ```sh

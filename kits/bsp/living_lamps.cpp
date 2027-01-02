@@ -22,7 +22,6 @@ namespace ge::bsp {
 
 namespace {
 
-constexpr uint32_t kSkyFlag = 0x4;  // the surface flag a sky's faces carry (`surfaceparm sky`)
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kPanelShown = 128.0;  // a lightmap byte's worth of the bake's unit
 constexpr double kLampWide = 0.25;     // m: a lamp's half width at most, for its shadows' edges
