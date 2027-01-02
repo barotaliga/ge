@@ -46,6 +46,7 @@ constexpr OldNames kOldNames[] = {
     {"r_fog", "gl_fog gl_fogenable"},
     {"r_bloom", "gl_bloom r_flares"},
     {"r_blood", "com_blood cg_gibs cl_gibs violence"},
+    {"cl_deadbodyfilter", "cl_gibfilter cg_gibs cl_gibs com_blood violence"},
     {"r_explosions", "r_explosiontype r_rockettrail cg_oldrocket cl_explosions"},
     {"r_hits", "cg_marks r_decal_bullets"},
     {"r_shells", "cg_brasstime"},

@@ -178,6 +178,7 @@ edges of a window. Reset leaves the screen as it is.
 | Name | Values | Setting | Mode |
 |---|---|---|---|
 | Blood | Off, Original, Low, Normal, High | `r_blood`, `r_blood_amount` | S C |
+| Bodies and Gibs | Off, On | `cl_deadbodyfilter`, `cl_gibfilter` | S |
 | Ragdolls | Off, On | `v_ragdoll` | S C |
 | Explosions | Original, New | `r_explosions`, `r_trails` | S C |
 | Bullet Hits | Original, New | `r_hits`, `r_decals` | A C |

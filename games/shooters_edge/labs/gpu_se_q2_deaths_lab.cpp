@@ -32,6 +32,7 @@
 #include "bsp/trace.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
+#include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -479,6 +480,9 @@ void run(gl::Lab& lab) {
     s.remix = &remix;
   }
   for (int v = 0; v < kLooks; ++v) {
+    ge::console::Console con;  // the runner's --cvars, on both looks
+    shooters_edge::look::add_picture_cvars(con, s.looks[v]);
+    con.execute(lab.cvars());
     s.looks[v].classic = false;
     s.looks[v].living = 0;  // the lamps' own light takes minutes to work out in software
     s.looks[v].ce.ragdolls = v == 1;

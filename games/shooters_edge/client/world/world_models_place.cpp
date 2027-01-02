@@ -703,6 +703,11 @@ std::span<const Placed> filtered_models(const WorldModels& m, const ModelFilters
       kept.push_back(p);
       continue;
     }
+    if (p.fallen >= 0 && size_t(p.fallen) < m.fallen.bodies.bodies.size()) {  // limp (v_ragdoll)
+      const Fallen& b = m.fallen.bodies.bodies[size_t(p.fallen)];
+      if (!fallen_hidden(f, b.burst, m.fallen.bodies.t - b.born_t)) kept.push_back(p);
+      continue;
+    }
     const ModelKind& k = m.kinds[size_t(p.modelindex)];
     const bool flame = k.bare != ModelKind::kNone || k.effect.starts_with("fire");
     const uint32_t flags = k.flags | (p.bleeds ? effects::kTrailGib : 0u);  // Quake II's pieces

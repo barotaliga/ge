@@ -52,6 +52,20 @@ PageSettings::PageSettings(hud::Hud& hud) {
                                   "(9 the default)",
                         .related = "vid_classic"},
                        &quality_);
+  console.cvars().bind({.name = "cl_deadbodyfilter",
+                        .flags = ge::console::kArchive,
+                        .help = "Whether the dead are hidden once they have fallen.",
+                        .kind = ge::console::CvarKind::boolean,
+                        .values = "0: they lie where they fell (the default); 1: they are gone",
+                        .related = "cl_gibfilter"},
+                       &bodies_hidden_);
+  console.cvars().bind({.name = "cl_gibfilter",
+                        .flags = ge::console::kArchive,
+                        .help = "Whether the pieces a body bursts into are hidden.",
+                        .kind = ge::console::CvarKind::boolean,
+                        .values = "0: they fly and lie about (the default); 1: none is drawn",
+                        .related = "cl_deadbodyfilter"},
+                       &gibs_hidden_);
   menu::add_classic(console);  // last: it holds what is registered above
   const auto moved = [this](const ge::console::Cvar&) {
     const ge::console::Cvar* c = console.cvars().find("vid_classic");

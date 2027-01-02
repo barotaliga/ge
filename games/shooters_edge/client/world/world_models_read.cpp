@@ -638,11 +638,12 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           k.frame_names.push_back(fr.name);
         }
       k.figure = name.starts_with("players/") && name.ends_with("/tris.md2");
-      if (k.player || k.figure) {  // where a body lies still (cl_deadbodyfilter)
+      {  // where a body lies still (cl_deadbodyfilter), a player's or a monster's
         std::vector<std::string> frame_names;
         frame_names.reserve(model.frames.size());
         for (const mo::Frame& fr : model.frames) frame_names.push_back(fr.name);
         k.resting = models::resting_frames(frame_names);
+        if (std::ranges::find(k.resting, true) == k.resting.end()) k.resting.clear();
       }
       if (name.size() > 1 && name[0] == '#') k.carried = name.substr(1);
       if (wears_own) {
