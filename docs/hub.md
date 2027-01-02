@@ -60,6 +60,8 @@ team's score is the sum of its players'. What differs by game is only words and 
 - **Modes**: a game names its modes (Shooter's Edge: 1on1, 2on2, 4on4, ffa, ctf, coop, race;
   Fall Line: race, free ride, duel) and derives one from its settings in a function of the
   `HubSpec`. The hub's filter buttons are that list.
+  A server's own word for a mode is filed under the game's: Quake III Arena's tournament and a QuakeWorld `duel` are
+  1on1 (`board_mode`, `hub/plays.cpp`), so a filter finds a match whatever its server calls it.
 - **The score's column**: frags, a time, a points total or a lap; how it reads and sorts.
 - **Interest**: the order of the cards. A generic rule: full matches first, more players first,
   then the mode's weight the game gives (a 4on4 above an ffa), divided down by the share of bots,

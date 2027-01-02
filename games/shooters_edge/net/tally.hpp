@@ -18,6 +18,7 @@
 //   tally_frame(t, world, counting, accounts)   once a frame, after the rules
 //   tally_end(t, world, facts, out) -> false    when nothing was counted
 //   match_mode(teamplay, coop, seats)      "1on1", "ffa", "2on2", "4on4" or "coop"
+//   board_mode(word, seats)                the same words for a server's own word ("duel": "1on1")
 //   status_teams(status)                   the sides of a match that is on, from its players
 //
 // ge:summary A match's tally on any game's server (frags, deaths, suicides, team kills)
@@ -30,6 +31,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "net/report.hpp"
@@ -85,6 +87,10 @@ struct TallyFacts {
 };
 
 const char* match_mode(bool teamplay, bool coop, int seats);
+// The mode the boards and the hub's filters name for a server's own word of `seats` places:
+// "duel", "tournament" and "1on1-midair" are "1on1"; "team" and "tdm" are "2on2" of four places and
+// "4on4" of eight, and stay as they are of any other number; a word they do not know stays whole.
+std::string board_mode(std::string_view word, int seats);
 // The teams of a status record off its players' own (`StatusPlayer::team`), each with its players'
 // scores together, in the order they are met; who watches is on none.
 void status_teams(ge::net::Status& st);

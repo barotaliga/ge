@@ -100,6 +100,34 @@ TEST(each_later_games_servers_are_marked_as_theirs) {
   }
 }
 
+// Each game's servers have words of their own for a duel; the hub's 1on1 filter finds them all, and
+// a server that says it is a free for all stays one with two players on it.
+TEST(a_duel_is_found_under_1on1_whatever_its_server_calls_it) {
+  const std::string qw("\xff\xff\xff\xffn", 5), q2("\xff\xff\xff\xffprint\n"),
+      q3("\xff\xff\xff\xffstatusResponse\n");
+  const std::string two = "\n1 25 9 20 \"anna\" \"\" 4 4\n2 9 9 30 \"bo\" \"\" 13 13\n";
+  const std::string words[][3] = {
+      {"q1", qw + "\\deathmatch\\3\\maxclients\\2\\status\\4 min left" + two, "1on1"},
+      {"q1", qw + "\\deathmatch\\3\\maxclients\\8\\mode\\1on1-midair" + two, "1on1"},
+      {"q1", qw + "\\deathmatch\\3\\maxclients\\26\\serverdemo\\duel_a_vs_b[dm6].mvd" + two,
+       "1on1"},
+      {"q1", qw + "\\deathmatch\\3\\maxclients\\20\\mode\\ffa\\status\\Standby" + two, "ffa"},
+      {"q1", qw + "\\deathmatch\\1\\teamplay\\2\\maxclients\\8\n", "4on4"},
+      {"q2", q2 + "\\deathmatch\\1\\maxclients\\2\n", "1on1"},
+      {"q2", q2 + "\\deathmatch\\1\\maxclients\\20\\match_type\\Duel\n", "1on1"},
+      {"q2", q2 + "\\deathmatch\\1\\maxclients\\20\n", "ffa"},
+      {"q3", q3 + "\\g_gametype\\1\\sv_maxclients\\16\n", "1on1"},
+      {"q3", q3 + "\\g_gametype\\0\\sv_maxclients\\16\n", "ffa"}};
+  for (const auto& [id, answer, mode] : words) {
+    const ge::net::ServerQuery q = sh::hub_browse_query(id);
+    if (q.read_status == nullptr) continue;  // left out of this build
+    ge::net::ServerInfo info;
+    CHECK_MSG(q.read_status(reinterpret_cast<const uint8_t*>(answer.data()), answer.size(), info),
+              answer);
+    CHECK_MSG(ge::hub::status_of(info).mode == mode, answer + " is " + info.mode);
+  }
+}
+
 // Our TV sits on a server it watches as a spectator, and Quake II's and Quake III Arena's answers
 // list it like a player with the followed player's score: on the hub it is one who watches.
 TEST(our_tvs_seat_on_a_watched_server_is_no_player) {
