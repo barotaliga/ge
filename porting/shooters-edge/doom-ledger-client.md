@@ -212,10 +212,10 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | frame.tic | 35 tics a second | the whole game moves in steps of 1/35 second | module | M61l | missing | rank 1 |
 | frame.rate | one picture a tic | never more than 35 pictures a second | classic | M61i | missing | rank 1; quality 0 with the original's steps; smooth between steps above it, by the setting every game has |
 | frame.stop | the world stops in a menu | in a single player game, with a menu open or paused | classic | M61r | missing | rank 2 |
-| frame.order | the order of a tic | players think, then every thing in the order it was made, then lines and lights, then monsters and items due back | gen1 | M61l | missing | rank 1 |
-| frame.random | two random counters | one table of 256 numbers walked by two counters: the game's, and the one for looks and sounds | gen1 | M61l | missing | rank 1 |
+| frame.order | the order of a tic | players think, then every thing in the order it was made, then lines and lights, then monsters and items due back | gen1 | M61l | done | rank 1; `gen1/order.hpp`; the module fills the list |
+| frame.random | two random counters | one table of 256 numbers walked by two counters: the game's, and the one for looks and sounds | gen1 | M61l | done | rank 1; `gen1/numbers.hpp` (`Chance`) |
 | frame.fixed | whole-number arithmetic | places and speeds in 16.16 steps, angles in 32 bits, sines from a table | engine | M61ai | missing | rank 1; the numbers it is used on are the game's |
-| frame.table | the sine and angle tables | 8192 steps a turn; made by our own code, held to the original's values by a check | gen1 | M61l | missing | rank 1 |
+| frame.table | the sine and angle tables | 8192 steps a turn; made by our own code, held to the original's values by a check | gen1 | M61l | done | rank 1; `gen1/numbers.cpp`; digests in `gen1_numbers_test` |
 | frame.wipe | the melt | 160 strips slide down at a changing start, when the kind of screen changes | engine | M61ah | missing | rank 1; the game hands in its numbers |
 | frame.wipe.fade | a colour fade | written and never used | none | none | not-taken | the original never shows it |
 | frame.disk | the disk picture | a small disk while the DOS game reads | none | none | not-taken | nothing waits on a disk |

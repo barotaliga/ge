@@ -11,6 +11,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
 | Layer | File | What it gives |
 | --- | --- | --- |
 | Engine | `kits/move/` | The mover for any genre: knobs and presets (`classic_arena`, `strafe_arena`, ...), the step over a trace callback (`docs/movement.md`) |
+| Kit | `kits/gen1/step.hpp`, `fit.hpp`, `level.hpp` | The move of the first engine generation, in whole numbers at a tic of its own: bodies as squares on the map's own lines, steps of 24, the slide, falling |
 | Shooter kit | `genres/shooter/pmove.hpp`, `framemove.hpp`, `slide.hpp`, `vec.hpp` | Quake's move in 32-bit floats over clip hulls, every move type; the original frame move; the slide and step |
 | Shooter kit | `genres/shooter/collision.hpp`, `collision_sets.hpp`, `slide_legs.hpp` | The collision seam every body is carried over: a game's set (how a blocked slide turns, its steps, the ground under the feet, its trace's rules on brushes), the three games' sets by id and number, the slide's legs with the turning rule the set's own |
 | Shooter kit | `genres/shooter/ladder.hpp` | The ladder of a version 38 map (a brush with the ladder bit): taking hold, the wish on the rungs, holding on; one rule both moves run, so Quake's move climbs Quake II's ladders in remix |
@@ -33,7 +34,7 @@ move". The move's knobs for any genre are `docs/movement.md`.
 
 | | Quake | Quake II | Quake III Arena | Next: the sector family |
 | --- | --- | --- | --- | --- |
-| Move | `pmove.hpp` (floats, hulls, split commands) | `q2_move.hpp` (integers in eighths, brushes, never split) | `q3_move.hpp` (floats, a world callback, split at 66 ms, velocity rounded each command) | its own (2D with heights), plus the converted map played by Quake's move |
+| Move | `pmove.hpp` (floats, hulls, split commands) | `q2_move.hpp` (integers in eighths, brushes, never split) | `q3_move.hpp` (floats, a world callback, split at 66 ms, velocity rounded each command) | `kits/gen1/step.hpp` (whole numbers, squares on the map's lines), its push and friction its own; plus the converted map played by Quake's move |
 | Prediction | `predict.hpp` | `q2_predict.hpp`, bit for bit on our server | its own | its own |
 | View | the engine's camera (`v_bob` and kin) | its rules' view (`q2_view.hpp`), eased between 10 Hz frames | its own client half | its own bob |
 | Settings | `sv_` and `pm_` (`settings.hpp`) | gravity and air acceleration only, plus ours by `move-feel` | its own | none but ours |
