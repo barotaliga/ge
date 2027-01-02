@@ -21,6 +21,7 @@
 #include "cli/game/gamecli.hpp"
 #include "core/json_read.hpp"
 #include "net/file_server.hpp"
+#include "shooters_edge/cli/no_boxes.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "temp_dir.hpp"
 
@@ -75,6 +76,7 @@ struct Desk {
   std::string out;
   ge::core::FlatJson j;
   explicit Desk(const std::string& name) : root(fs::temp_directory_path() / name) {
+    shooters_edge::cli::no_program_boxes();  // as `secli` itself does: some start no program
     ge::test::clear_dir(root);
     fs::create_directories(root / "q1" / "id1" / "maps");
     fs::create_directories(root / "bin");

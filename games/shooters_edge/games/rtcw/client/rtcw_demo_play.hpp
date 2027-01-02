@@ -124,6 +124,7 @@ struct RtcwDemoView final : DemoModuleView {
   int32_t own_steps = 0;                   // how many of his footsteps have sounded so far
   // The other game whose weapons the players hold (the server's `sv_wear`); null: none.
   const ge::classic::RtcwWorn* worn = nullptr;
+  std::vector<RtcwPole> poles;
   RtcwScene scene;
   RtcwHeldSway sway;
   hud::RtcwHudMemory hud;

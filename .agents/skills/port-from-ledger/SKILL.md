@@ -37,7 +37,7 @@ bound for GPL-2.0-or-later code, and for a reference no tier can take (Quake 4's
 | Quake II, capture the flag | `porting/shooters-edge/q2-ctf-ledger.md` |
 | The mission packs (Scourge of Armagon, Dissolution of Eternity, The Reckoning, Ground Zero) | `porting/shooters-edge/mission-packs-ledger.md` (rows `imp`, `hip`, `rog1`, `xat`, `gz`) |
 | Quake III Arena: the client engine, the client's game and the menus, the game rules, the server and common layer | `porting/shooters-edge/q3-ledger-client.md`, `q3-ledger-cgame-ui.md`, `q3-ledger-game.md`, `q3-ledger-server.md` |
-| Doom and Doom II: files, picture, sound and settings; the flat screens; lines, rooms and levels; movement, fights and things; matches and remix; every hook and shared feature | `porting/shooters-edge/doom-ledger-client.md`, `doom-ledger-cgame-ui.md`, `doom-ledger-world.md`, `doom-ledger-game.md`, `doom-ledger-server.md`, `doom-ledger-shared.md` (each row says its home and its M61 row); facts `sector-family.md` |
+| Doom and Doom II: files, picture, sound and settings; the flat screens; lines, rooms and levels; movement, fights and things; matches and remix; every hook and shared feature | `porting/shooters-edge/doom-ledger-client.md`, `doom-ledger-cgame-ui.md`, `doom-ledger-world.md`, `doom-ledger-game.md`, `doom-ledger-server.md`, `doom-ledger-shared.md`, `doom-ledger-levels.md` (Final Doom and level packs) (each row says its home and its M61 row); facts `sector-family.md` |
 | A game with no ledger yet | write it first: § 5 |
 
 The row ids are stable (`cmd.give`, `cvar.sv_gravity`, `ent.func_door`, `msg.obit.rocket`,

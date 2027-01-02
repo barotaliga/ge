@@ -140,6 +140,7 @@ TEST(both_programs_people_are_read_with_their_own_paces) {
   CHECK(static_cast<int>(ss->walk_frame) == c.clip("strolls"));
   CHECK(static_cast<int>(ss->run_frame) == c.clip("runs"));
   CHECK(ss->run > ss->walk && ss->walk > 0);
+  CHECK(ss->lo.z == -24 && ss->hi.z == 48);  // as tall as in the game, so a page shows him whole
   CHECK(c.figure("axis_medic") != nullptr && c.figure("allied_lieutenant") != nullptr);
 }
 

@@ -56,6 +56,7 @@ enum class Type : uint8_t {
   kEmitter = 15,
   kAlarm = 16,
   kGlow = 17,
+  kPole = 18,
   kModel = 19,
   kLocker = 20,
   kMountedGun = 22,
@@ -612,6 +613,19 @@ void add_standing(Told& t) {
   m.axes = g3::figure_axes(turned);
 }
 
+// A match's flag on its pole. The campaign's things of this number are in none of its levels.
+void add_pole(Told& t) {
+  if (t.book.release != RtcwRelease::kMulti) return;
+  const size_t before = t.out.models.size();
+  add_model(t, t.s.model, g3::figure_axes(t.angles), false, false);
+  if (t.out.models.size() == before) return;
+  RtcwSceneModel& m = t.out.models.back();
+  const RtcwPosed p =
+      rtcw_pole_posed(t.s.frame, t.in.time_ms - rtcw_pole_from(t.in.poles, t.s.number));
+  m.frame = p.frame, m.before = p.before, m.back = p.part;
+  m.casts = true;
+}
+
 // Its box off the solid word: half its width, how far down and, 32 more than that, how far up.
 void add_body(Told& t) {
   const int32_t solid = t.s.solid;
@@ -1102,6 +1116,9 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
         break;
       case Type::kGlow:
         add_glow(t);
+        break;
+      case Type::kPole:
+        add_pole(t);
         break;
       case Type::kCoil:
         add_coil(t);

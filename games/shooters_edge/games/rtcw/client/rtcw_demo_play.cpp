@@ -154,7 +154,8 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .between = between,
           .wire = v.release == gc::RtcwRelease::kMulti,
           .worn = v.worn,
-          .tags = v.tags.get()};
+          .tags = v.tags.get(),
+          .poles = v.poles};
 }
 
 // A file's number in the shared list, put there when it is new; 0: none.
@@ -681,6 +682,8 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
     view->sprinted = was->sprints;
   }
   view->own_steps = p.own_steps;
+  if (p.release == gc::RtcwRelease::kMulti) rtcw_poles_seen(view->entities, p.time_ms, p.poles);
+  view->poles = p.poles;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
   guns_heard(s, p, *view);

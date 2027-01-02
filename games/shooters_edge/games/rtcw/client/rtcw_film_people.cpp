@@ -144,6 +144,14 @@ void add_person(const std::string& name, std::shared_ptr<RtcwFilmPerson> p, Read
   f.walk = pace.walk, f.run = pace.run;
   f.eyes = kRtcwFilmEyes;
   f.holds = rtcw_film_holds(*p);
+  // His box, as tall as he stands: a page is sized by it, and his pieces start in it.
+  f.lo = {-18, -18, -24}, f.hi = {18, 18, 48};
+  if (const auto c = static_cast<gc::RtcwCastCharacter>(p->character);
+      c != gc::RtcwCastCharacter::kNone) {
+    float lo[3], hi[3];
+    gc::rtcw_cast_box(c, lo, hi);
+    f.lo = {lo[0], lo[1], lo[2]}, f.hi = {hi[0], hi[1], hi[2]};
+  }
   f.upper_free = true;
   // Clips of a table share frames, so each is told by its place in it.
   f.walk_frame = static_cast<float>(p->walk), f.run_frame = static_cast<float>(p->run);
