@@ -16,6 +16,7 @@
 
 #include "camera/pose.hpp"
 #include "hud/crosshair.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
@@ -190,6 +191,12 @@ void RtcwGameScreen::follow_program(bool of_match) {
   if (has || had) opened_ = false;
 }
 
+bool rtcw_sound_there(const SearchPath& files, const SearchPath* worn, std::string_view name) {
+  std::vector<uint8_t> store;
+  return !ge::classic::content::find_sound(files, name, store).empty() ||
+         (worn != nullptr && !ge::classic::content::find_sound(*worn, name, store).empty());
+}
+
 void RtcwGameScreen::open_files() {
   if (opened_ || files_ == nullptr) return;
   opened_ = true;
@@ -208,9 +215,7 @@ void RtcwGameScreen::open_files() {
     return !bytes.empty();
   };
   files->has = [from = shown, worn = guest_files(guests_)](const std::string& name) {
-    std::vector<uint8_t> store;
-    return !find_file(from, name, store).empty() ||
-           (worn && !find_file(*worn, name, store).empty());
+    return rtcw_sound_there(from, worn.get(), name);
   };
   files->tags = std::make_shared<RtcwTagModels>(files->open);
   files->words = art.words;

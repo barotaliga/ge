@@ -72,11 +72,11 @@ void place_file(FoundGame* g, DataFile f) {
   g->files.push_back(std::move(f));
 }
 
-// The name a pack goes by in its game: the release's, else its own when it is a numbered one, else
-// the name of the part it is.
+// The name a pack goes by in its game: the release's, else its own when the game has such a pack,
+// else the name of the part it is.
 std::string name_in(const RawPack& r, const Profile& p) {
   if (r.file.known != nullptr) return std::string(r.file.known->name);
-  if (numbered(p, r.name)) return r.name;
+  if (game_pack(p, r.name)) return r.name;
   return r.file.parts.empty() ? r.name : std::string(r.file.parts[0]->name);
 }
 
@@ -86,7 +86,7 @@ std::pair<const Profile*, std::string> by_folder(const RawPack& r, const std::st
   const std::string folder = lower(last_part(in.empty() ? dir_source(dir) : in));
   std::pair<const Profile*, std::string> found{nullptr, ""};
   for (const Profile& p : kProfiles) {
-    if (!numbered(p, r.name)) continue;
+    if (!game_pack(p, r.name)) continue;
     if (folder == p.base_dir) return {&p, folder};
     if (find_pack(p, folder) == nullptr) continue;
     if (found.first != nullptr) return {nullptr, ""};  // two games name a pack's folder alike
@@ -137,7 +137,7 @@ std::vector<FoundGame> sort_folder(const std::string& dir, std::vector<RawPack*>
   for (RawPack* r : left) {
     auto [p, folder] = by_folder(*r, dir);
     // Beside the packs of one game: a numbered pack of its kind whose place is free is its too.
-    if (p == nullptr && out.size() == 1 && numbered(*out[0].game, r->name) &&
+    if (p == nullptr && out.size() == 1 && game_pack(*out[0].game, r->name) &&
         std::ranges::none_of(out[0].files, [&](const DataFile& f) { return f.name == r->name; })) {
       p = out[0].game;
       folder = out[0].pack != nullptr ? out[0].pack->folder : p->base_dir;

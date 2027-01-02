@@ -663,6 +663,9 @@ void GameMenu::set_borrowed(std::vector<BorrowedGame> borrowed) {
   if (!game_.empty() && enhancing_->played() == game_) enhancing_->borrow(lent_by(borrowed_));
 }
 
+bool GameMenu::enhancing() const { return enhancing_->working(); }
+int GameMenu::enhanced_rounds() const { return enhancing_->rounds(); }
+
 std::optional<Enhanced> GameMenu::take_enhanced() {
   const std::optional<ce::EnhanceQueue::News> news = enhancing_->poll();
   if (!news) return std::nullopt;
@@ -684,6 +687,8 @@ bool GameMenu::enhance_game(std::string* error) {
 
 void GameMenu::set_borrowed(std::vector<BorrowedGame> borrowed) { borrowed_ = std::move(borrowed); }
 
+bool GameMenu::enhancing() const { return false; }
+int GameMenu::enhanced_rounds() const { return 0; }
 std::optional<Enhanced> GameMenu::take_enhanced() { return std::nullopt; }
 #endif
 

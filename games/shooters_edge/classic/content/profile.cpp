@@ -64,6 +64,21 @@ std::string profile_ids() {
   return out;
 }
 
+bool game_pack(const Profile& p, std::string_view name) {
+  if (std::ranges::any_of(p.releases, [&](const ReleasePack& r) { return r.name == name; }))
+    return true;
+  const size_t dot = name.rfind('.');
+  if (dot == std::string_view::npos) return false;
+  const std::string_view ending = name.substr(dot);
+  if (ending != p.pack_ext && ending != p.zip_ext) return false;
+  const auto by = [&](std::string_view stem) {
+    return name.starts_with(stem) && dot > stem.size() &&
+           std::ranges::all_of(name.substr(stem.size(), dot - stem.size()),
+                               [](char c) { return c >= '0' && c <= '9'; });
+  };
+  return by(p.pack_stem) || std::ranges::any_of(p.more_stems, by);
+}
+
 std::string pack_name(const Profile& p, int n) {
   return std::string(p.pack_stem) + std::to_string(n) + std::string(p.pack_ext);
 }

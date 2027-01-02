@@ -37,7 +37,7 @@
 #include <utility>
 #include <vector>
 
-#include "audio/wav.hpp"
+#include "audio/sound_file.hpp"
 #include "gen3/screen_parts.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
@@ -98,12 +98,16 @@ bool open_heard(const GameAdapter& self, const SearchPath& files, const std::str
   const std::string_view worn = rtcw_guest_sound_file(name);
   if (worn.empty()) return parts::open_sound(self, files, name, out, error);
   const std::string path = std::string("sound/").append(worn);
-  const std::optional<ge::vfs::FileRef> theirs =
-      ge::vfs::find_below(files.vfs, path, files.guest_sources);
+  // Under any ending a sound may have: the one mounted last, and the name asked for first.
+  std::optional<ge::vfs::FileRef> theirs;
+  for (const std::string& name_kept : ge::audio::sound_names(path))
+    if (const auto at = ge::vfs::find_below(files.vfs, name_kept, files.guest_sources);
+        at && (!theirs || at->source > theirs->source))
+      theirs = at;
   if (!theirs) return parts::open_sound(self, files, std::string(worn), out, error);
   std::vector<uint8_t> bytes;
   return ge::vfs::read(files.vfs, *theirs, &bytes, &error) &&
-         ge::audio::read_wav(bytes, path, &out, &error);
+         ge::audio::read_sound_mono(bytes, path, &out, &error);
 }
 
 ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bool enhance,

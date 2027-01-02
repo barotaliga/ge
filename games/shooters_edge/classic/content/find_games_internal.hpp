@@ -48,9 +48,6 @@ struct Walked {
 };
 Walked walk(const std::vector<std::string>& roots, const FindOptions& opts, FindReport* report);
 
-// Whether `name` (lower case) is a numbered pack of `p` ("pak0.pak", "sp_pak1.pk3").
-bool numbered(const Profile& p, std::string_view name);
-
 // `raw`'s size and directory read: `known`, `parts`, `maps`, `reads`, and `problem` when it cannot
 // be read. With `quick` a pack inside an archive goes by its size and name alone.
 void identify(RawPack* raw, Sources* sources, bool quick);

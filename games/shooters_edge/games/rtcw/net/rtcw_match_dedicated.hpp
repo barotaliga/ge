@@ -36,6 +36,8 @@ namespace shooters_edge::net {
 const ge::server::ServerGame& rtcw_match_game();
 // The served match behind a game `rtcw_match_game().create` made (a test's and a lab's look).
 RtcwMpServe& rtcw_match_serve(void* game);
+// The matches as `sesv --scale` serves them (rtcw_scale.cpp).
+ge::server::ScaleEntry rtcw_scale();
 // The settings a match's server has, made with no match, as the manual's entries in `layer`.
 std::vector<ge::console::ManualEntry> rtcw_match_manual(std::string_view layer);
 

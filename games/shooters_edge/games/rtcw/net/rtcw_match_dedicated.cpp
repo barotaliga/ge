@@ -426,6 +426,16 @@ void frame(void* game) {
 
 int people(const void* game) { return rtcw_people(of(game).serve); }
 
+// Those of them that are bots: a program that joined from elsewhere and says so in its info.
+int bots_from_elsewhere(const void* game) {
+  const RtcwMpServe& serve = of(game).serve;
+  const auto& slots = serve.host.end.slots;
+  int n = 0;
+  for (size_t slot = 0; slot < std::min(slots.size(), serve.rules.seats.size()); ++slot)
+    if (slots[slot].state >= g3::SlotState::connected && rtcw_is_a_bot(serve, slot)) ++n;
+  return n;
+}
+
 int seated(const void* game) {
   const Game& g = of(game);
   int n = 0;
@@ -620,6 +630,7 @@ gs::ServerGame made() {
   s.frame = frame;
   s.seated = seated;
   s.people = people;
+  s.joined_bots = bots_from_elsewhere;
   s.rest = [](void* game, bool resting) { of(game).serve.resting = resting; };
   s.hash = hash;
   s.phase = [](const void* game) { return of(game).serve.serve_phase(); };

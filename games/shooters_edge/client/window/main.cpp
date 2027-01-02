@@ -313,6 +313,7 @@ int run_main(int argc, char** argv) {
   const auto installs = cl::installs_near({cl::placed_folder(ge::platform::app_dir())});  // `games`
   const std::string copy_first =  // taken in (bar)
       main_window::start_folders(data, args, prefs, installs, series, base);
+  remote.files_coming = !copy_first.empty();  // a `+connect` waits for the copy (remote.hpp)
   shooters_edge::net::set_shared_data(
       cl::shared_data_of(data.folders, args.basedir));  // the masters every program shares
   const cl::BaseGame chosen = cl::bind_base_game(console.cvars(), &base);  // set again below

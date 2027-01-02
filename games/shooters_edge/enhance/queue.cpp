@@ -96,7 +96,7 @@ std::optional<EnhanceQueue::News> EnhanceQueue::poll() {
     if (s == Stage::pictures)
       news.pictures = true;
     else
-      news.world = true;
+      news.world = fresh_world_ = true;
   }
   if (!ended) {
     if (fresh) give_way_to_the_next();  // borrowed while this run was at its pictures
@@ -111,6 +111,7 @@ std::optional<EnhanceQueue::News> EnhanceQueue::poll() {
     failed_.insert(leg_.install);
   }
   news.done = !go_on();
+  if (news.done && std::exchange(fresh_world_, false)) rounds_++;
   return news;
 }
 

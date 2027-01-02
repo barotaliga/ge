@@ -224,7 +224,11 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::optional<std::string> observed;
   JoinGame join_game;     // which game that server plays, asked beside the join (join_game.hpp)
   std::string ask_again;  // `asked`, to run next frame in the game just opened (remote_leave_game)
-  std::string why;        // why it dropped
+  // The game's files are on their way in (the window's: a first run copying them, the game opening
+  // next). A join asked for meanwhile would prove itself to the server without them and be dropped:
+  // it waits in `ask_again` until they are there.
+  bool files_coming = false;
+  std::string why;  // why it dropped
   // Why the level's map was nowhere to be had, and what he can do ("": it was, or nobody looked):
   // said when the window finds no map to draw (map_sites.hpp).
   std::string map_nowhere;
