@@ -183,7 +183,7 @@ The original's lockstep network play is not ported.
 
 | Risk | Weight | What answers it |
 | --- | --- | --- |
-| Demos playing back as recorded need every rule exact to the bit, bugs included | High | Its own move, auto-aim and monsters match the original, in 16.16 fixed point over the map's own lines and not over the 3D map, and staged runs are compared tic by tic from the first row on. Whether the recordings must play to their end is asked of the owner (`docs/goals/M61.md`) |
+| Demos playing back as recorded need every rule exact to the bit, bugs included | High | Its own move, auto-aim and monsters match the original, in 16.16 fixed point over the map's own lines and not over the 3D map, and staged runs are compared tic by tic from the first row on. The game's own recordings must play to their end (the owner, 2027-01-02) |
 | Converting real maps: broken sectors and tricks | Medium | The converter's rules, a lab that converts every map of the player's own files and reports each failure by line |
 | Moving sectors as brush models where several sectors share a move or a special changes a sector's floor texture | Medium | The sector machine owns the heights; brush models follow; a texture change swaps the slab's material |
 | Maps played with jumps and free aim break their intended routes | Medium | Clip brushes over sky areas; accepted as remix |
