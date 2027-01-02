@@ -415,6 +415,13 @@ void answer_connect(ServerEnd<G>& end, const ge::net::Address& from, std::string
   ServerChallenge* held = nullptr;
   for (ServerChallenge& c : end.challenges)
     if (c.ms >= 0 && c.address == from && c.challenge == challenge) held = &c;
+  const bool seated = index >= 0 && end.slots[size_t(index)].state != SlotState::zombie;
+  if (!held && !seated && end.vouched && end.vouched(from)) {
+    held = &*std::min_element(
+        end.challenges.begin(), end.challenges.end(),
+        [](const ServerChallenge& a, const ServerChallenge& b) { return a.ms < b.ms; });
+    *held = {from, challenge, now_ms, true};  // no round trip of ours to hold it to
+  }
   if (!held) {
     refuse(end, from, "No or bad challenge for address.");
     return;

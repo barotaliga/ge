@@ -28,6 +28,7 @@ namespace shooters_edge::client {
 void rtcw_demo_board(const DemoState& s, DemoBoard& b);  // rtcw_demo_board.cpp
 bool rtcw_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
                std::vector<uint8_t>& out, std::string& error);  // rtcw_trim.cpp
+void rtcw_still_player(DemoState& s);                           // rtcw_still_player.cpp
 
 namespace {
 
@@ -65,6 +66,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .film_cast = &rtcw_film_cast,
                                       .sky_rows = &rtcw_sky_rows,
                                       .window_rows = &rtcw_window_rows,
+                                      .still_player = &rtcw_still_player,
                                       .demo_weapon = &rtcw_demo_weapon,
                                       .heard_as = &rtcw_heard_as,
                                       .voice_standing = &rtcw_voice_standing,

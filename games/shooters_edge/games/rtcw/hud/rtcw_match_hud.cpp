@@ -309,10 +309,10 @@ void draw_objective(const RtcwHudInput& in, RtcwHudOps& out) {
 }
 
 void draw_follow(const RtcwHudInput& in, RtcwHudOps& out) {
-  if (!follows(in)) return;
+  if (!follows(in) && !in.on.named) return;
   constexpr float kLeft = 42;
   const std::string& name = name_of(in, in.player->client);
-  if (!in_limbo(in)) {
+  if (!in_limbo(in) || !follows(in)) {
     put_text(out, kLeft, 68, kRtcwSmallShaded, rtcw_say("following"), kRtcwWhite);
     put_text(out, 120, 68, kRtcwBigShaded, name, kRtcwWhite);
     return;
@@ -555,7 +555,7 @@ void draw_watcher_help(const RtcwHudInput& in, RtcwHudOps& out) {
 // Dead, and not yet in the queue for the next wave. Told to him alone: who watches him can press no
 // jump for him, and reads whom he follows in the same place.
 void draw_waiting(const RtcwHudInput& in, RtcwHudOps& out) {
-  if (alive(in) || in_limbo(in) || follows(in) || !fights(side_of(in))) return;
+  if (alive(in) || in_limbo(in) || follows(in) || in.on.named || !fights(side_of(in))) return;
   constexpr float kLeft = 42;
   const RtcwTint tint{1, 1, 1, in.on.alpha};
   put_text(out, kLeft, 68, kRtcwSmall, rtcw_say("You are wounded and waiting for a medic."), tint);

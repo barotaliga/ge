@@ -194,6 +194,11 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
       const auto b = static_cast<uint8_t>(ch);
       return b < 32 || b > 127;
     });
+  if (native_front_vouches(s.tunnel.get(), from) &&
+      std::none_of(std::begin(s.clients), std::end(s.clients), [&](const QwClient& c) {
+        return c.state != ConnState::free && c.address == from;
+      }))
+    ge::classic::challenge_learn(s.challenges, from, challenge);
   // By the host and the number: a port that moved between the two asks still finds it.
   const ge::classic::ChallengeCheck check =
       ge::classic::challenge_check(s.challenges, from, challenge);

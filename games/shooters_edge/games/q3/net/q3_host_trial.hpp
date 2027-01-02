@@ -24,11 +24,12 @@
 namespace shooters_edge::net {
 
 struct Q3HostTrialOptions {
-  std::string preset = "lan";  // engine/net's conditions by name
-  std::string protocol;        // sv_protocol's word ("" is hybrid)
-  int native_clients = 2;      // ask for the link
-  int classic_clients = 2;     // ask plainly
-  int other_version = 0;       // of the native ones, how many ask with another version
+  std::string preset = "lan";   // engine/net's conditions by name
+  std::string protocol;         // sv_protocol's word ("" is hybrid)
+  int native_clients = 2;       // ask for the link
+  int classic_clients = 2;      // ask plainly
+  int other_version = 0;        // of the native ones, how many ask with another version
+  bool forget_numbers = false;  // the server knows none of the challenges its clients were given
   double seconds = 8;
   uint32_t seed = 1;
 };
