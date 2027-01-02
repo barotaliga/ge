@@ -362,7 +362,8 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   multiplayer client's folder (its player skins, its multiplayer program), that folder is
   played over `id1` unless `-game` names another. **`-game <folder>`**
   plays a mod: its folder is mounted over `id1`, so the mod's files win and everything it does
-  not ship comes from the base game (saves go to the mod's folder). **`-progs <file>`** runs a mod's progs in place of the
+  not ship comes from the base game (saves go to the mod's folder). **`-file <archive>...`** puts archives over the
+  game's own, the last one winning (Doom's level packs: `-file mylevels.wad`). **`-progs <file>`** runs a mod's progs in place of the
   baseline mod (§ Running your own mod), and **`-models <dir>`** names the held weapons' folder
   (by default the tree's `games/shooters_edge/content/models/view`). Each folder's packs are read in number order (`pak0.pak`, `pak1.pak`,
   ...; any case), then its other packs (a mod's `misc.pak`), zips (`*.pk3`) and unpacked zips (`*.pk3dir`), and a loose file in the

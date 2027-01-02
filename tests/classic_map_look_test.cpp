@@ -28,6 +28,9 @@ TEST(a_map_finds_its_games_row_by_its_family_and_version) {
 // for the same maps.
 TEST(every_games_content_has_a_map_row) {
   for (const cl::content::Profile& p : cl::content::kProfiles) {
+    // A game whose maps are no files of the brush families has its row once they are turned into
+    // one (docs/goals/M61h.md).
+    if (!p.archives.empty()) continue;
     int rows = 0;
     for (const cl::MapLook& row : cl::map_looks()) rows += row.game == p.id;
     CHECK_MSG(rows == 1, std::string(p.id));

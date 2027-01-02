@@ -14,8 +14,8 @@
 // (`problem`). What is in it is read by the game's kit, not here.
 //
 // ge:summary The games whose files lie in one named archive: the archives of an install, in order
-// ge:keywords named-archive game-archive iwad wad doom doom2 freedoom doomwaddir shareware
-// ge:keywords archive_by_maps find_archives archive_of is_game_archive archive-folders environment_folder
+// ge:keywords named-archive game-archive archive_by_maps iwad wad doom doom2 freedoom shareware
+// ge:keywords find_archives archive_of is_game_archive environment_folder
 // ge:skill classic
 // ge:test tests/classic_named_archive_test.cpp
 #pragma once
