@@ -593,3 +593,4 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
 11. **Guests** for other games' films (Shooter's Edge's `client/movie/film_guests.hpp`): nothing where its figures are
     one model each. A game whose figures are several models hands in `FilmCast::lend`, which says how one is put together
     away from home; a game whose files name a thing another game has too is read by its own search path (`guest_file`).
+    Each of its `FilmFigure`s says its box (`lo`, `hi`) where it is not a player's: a title page is sized by it.

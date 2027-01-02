@@ -12,7 +12,9 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/client/content/map_load.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 
 namespace cl = shooters_edge::client;
 
@@ -42,4 +44,22 @@ TEST(a_world_made_again_behind_the_drawn_one_is_made_at_once_for_a_newcomer) {
   const std::vector<std::string> named = {"sarge/default", ""};
   CHECK(!cl::figures_moment(named, s));
   CHECK(cl::figures_moment(named, s, true));
+}
+
+TEST(a_figure_its_world_was_not_read_with_is_missing_before_any_picture) {
+  cl::ClientModule module;
+  module.frame_things = [](const cl::DemoState&) { return cl::FrameThings{}; };
+  cl::DemoState s;
+  s.module = &module;
+  s.figures = {"sarge", "", "guest"};
+  s.skins = {"default", "", ""};
+  s.figure_keys = {"", "", "quake:player"};
+  cl::MapLoad load;
+  CHECK(cl::figures_missing(load, s));
+  load.figures = {"sarge/default", "", "quake:player"};
+  CHECK(!cl::figures_missing(load, s));
+  load.figures = {"sarge/default"};  // an earlier film's people
+  CHECK(cl::figures_missing(load, s));
+  s.figures = s.skins = s.figure_keys = {"", ""};
+  CHECK(!cl::figures_missing(load, s));
 }

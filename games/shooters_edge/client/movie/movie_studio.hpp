@@ -26,7 +26,7 @@ std::unique_ptr<LoadedMap> page_map(ge::bsp::Family family, const std::string& n
 
 // A standing model's lowest and highest point about its place, units.
 struct ModelSpan {
-  float low = -24, high = 32;  // a player's box
+  float low = -24, high = 32;  // a player's box, where nothing says
   float tall() const { return high - low; }
 };
 
