@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "audio/sound_file.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_anim_words.hpp"
 
@@ -138,7 +139,7 @@ std::string_view rtcw_sound_pick(RtcwSoundScript& script, int32_t now_ms) {
 }
 
 bool rtcw_sound_is_file(std::string_view name) {
-  return name.find(".wav") != std::string_view::npos;
+  return name.find(".wav") != std::string_view::npos || ge::audio::is_sound_name(name);
 }
 
 }  // namespace shooters_edge::client

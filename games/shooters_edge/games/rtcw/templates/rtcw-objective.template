@@ -1,0 +1,20 @@
+topic: rtcw-objective
+title: Wolfenstein, objectives
+about: The game as most play it: one side attacks, the other defends, for anybody who comes.
+game: rtcw
+kind: rtcw
+source: The game's own defaults for its multiplayer servers
+note: Nobody is asked to be ready: the match goes on as people come and go.
+---
+sv_hostname "Wolfenstein, objectives"  // the name in the server list
+sv_maxclients 20                       // who plays and who watches
+sv_map mp_beach                        // the first map
+sv_maprotation "mp_beach mp_village mp_base mp_assault mp_castle mp_depot mp_sub"  // the maps after it, in turn
+g_gametype 5                           // 5: the objectives of each map
+g_maxgameclients 0                     // everybody may play
+g_friendlyfire 1                       // a shot at your own side hurts it
+g_warmup 20                            // the seconds counted down before a round
+g_teamforcebalance 1                   // nobody joins the larger side
+g_complaintlimit 3                     // so many complaints over shots at his own side, and a player is out
+g_inactivity 180                       // the seconds a player may stand still before the place is somebody else's
+g_antilag 1                            // shots judged where the shooter saw the others

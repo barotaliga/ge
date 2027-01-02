@@ -16,6 +16,8 @@
 
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
+#include "audio/sound_file.hpp"
+#include "audio/wav.hpp"
 #include "check.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -24,6 +26,9 @@
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_game_screen.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_sound_scripts.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_looks.hpp"
 #include "shooters_edge/games/rtcw/menu/rtcw_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "vfs/zip.hpp"
@@ -59,6 +64,39 @@ TEST(the_window_asks_the_game_for_its_sounds_as_another_s) {
   if (m == nullptr) return;
   CHECK(m->heard_as != nullptr && m->voice_standing != nullptr);
   if (m->heard_as != nullptr) CHECK(m->heard_as("*jump1.wav", "q3") == "player/sarge/jump1.wav");
+}
+
+// A player's sounds may be FLAC, OGG or MP3: the game and the weapons worn from another play them
+// under the name of the WAV, and know that they are there.
+TEST(a_compressed_sound_plays_by_the_name_of_its_wav) {
+  const std::vector<float> beat(4000, 0.25f);
+  const std::vector<uint8_t> wav = ge::audio::wav_bytes(beat, 1, 22050);
+  const std::vector<uint8_t> flac = ge::audio::wav_as_flac(wav);
+  CHECK(!flac.empty());
+  const std::string click = "sound/weapons/change.wav";
+  cl::SearchPath files =
+      packs_of({{"sound/weapons/change.flac", flac}, {"scripts/a.txt", {'a', 'b'}}});
+  files.guest_sources = 1;  // the worn weapons' own packs, under the game's
+  std::string error;
+  CHECK_MSG(ge::classic::content::add_archive(
+                files, "pak1.pk3",
+                ge::vfs::write_stored_zip(Files{{"sound/player/own/falling1.flac", flac}}), error),
+            error);
+  const cl::GameAdapter& a = cl::rtcw_adapter();
+  for (const std::string& name : {std::string("player/own/falling1.wav"),
+                                  std::string("weapons/change.wav"), cl::rtcw_guest_sound(click)}) {
+    ge::audio::Pcm heard;
+    CHECK_MSG(a.open_sound(a, files, name, heard, error), name);
+    CHECK_MSG(heard.samples.size() == beat.size() && heard.rate == 22050, name);
+  }
+  ge::audio::Pcm none;
+  CHECK(!a.open_sound(a, files, cl::rtcw_guest_sound("sound/weapons/none.wav"), none, error));
+
+  const cl::SearchPath worn = packs_of({{"sound/worn/shot.ogg", {'O'}}});
+  CHECK(cl::rtcw_sound_there(files, nullptr, "sound/player/own/falling1.wav"));
+  CHECK(!cl::rtcw_sound_there(files, nullptr, "sound/worn/shot.wav"));
+  CHECK(cl::rtcw_sound_there(files, &worn, "sound/worn/shot.wav"));
+  CHECK(cl::rtcw_sound_is_file("sound/world/door.ogg") && !cl::rtcw_sound_is_file("teslaZap"));
 }
 
 TEST(the_game_has_a_row_and_its_adapter_answers_every_call) {
