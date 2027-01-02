@@ -7,7 +7,7 @@
 // channel table keeps the nearest sounds. One scene stands under three games' rules. The bench
 // times the pool full of voices, measured.
 //
-// ge:summary Lab: sampled voices resampled, pitched, looped, a fly-by, the channel limit, a game's rules
+// ge:summary Lab: sampled voices resampled, pitched, looped, a fly-by, the limit, a game's rules
 // ge:keywords lab audio sample sampled-voice resample pitch loop cue fly-by spatial pan
 // ge:keywords sound-rules channels steal limit bench realtime
 // ge:skill audio labs

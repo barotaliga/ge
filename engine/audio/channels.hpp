@@ -28,23 +28,7 @@
 // STEREO SEPARATION (`set_width`, `s_separation`) is the pan's width: 0 is mono, 1 a source to the
 // right only in the right ear.
 //
-// RULES OF A GAME'S OWN (`SoundRules`, `set_rules`; with none handed in everything is as above):
-//
-//   * one law of loudness by distance for every sound: full within `near`, down in a line to
-//     silence at `far`. It takes the place of each sound's own attenuation;
-//   * `least`: a share of its volume no sound falls under, however far it is;
-//   * `side`: how far to one side a sound may go, on top of the player's own separation;
-//   * who gives way when every slot is taken: the quietest, or BY IMPORTANCE (`Emit::importance`):
-//     the first slot, in the table's order, whose sound matters no more than the new one, however
-//     loud either is and even if a later slot matters less. The new sound is refused when every
-//     sounding one matters more. A free slot is taken in the same order;
-//   * `far_ends`: a sound that falls silent by distance ends, and is not heard again when the
-//     listener comes back; otherwise it goes on unheard;
-//   * `law`: when near, far, least and side are not how the game hears, a function of its own that
-//     answers for every sound instead of them, the listener's own (at his place) included. It can
-//     hold a measured table, a distance that is not the straight one, steps of loudness, a louder
-//     level; `heard_by_ears` makes its answer from the two ears' levels. The player's separation
-//     still narrows what it says.
+// A GAME'S OWN RULES in place of these: `SoundRules`, below.
 //
 // A sound can be in the middle wherever it is (`Emit::middle`), and its pitch can wander from play
 // to play: `wander_pitch(range, chance)`, with the chance drawn by the game, so that a recording
@@ -97,7 +81,26 @@ enum class GiveWay : uint8_t { quietest, importance };
 using HearLaw = Heard (*)(const void* self, const Listener& listener, core::Vec3 at, float volume,
                           float attenuation);
 
-// How a game's world sounds (see the header). As it stands: no rules of its own.
+// RULES OF A GAME'S OWN (`Channels::set_rules`; with none handed in everything is as the header
+// says):
+//
+//   * one law of loudness by distance for every sound: full within `near`, down in a line to
+//     silence at `far`. It takes the place of each sound's own attenuation;
+//   * `least`: a share of its volume no sound falls under, however far it is;
+//   * `side`: how far to one side a sound may go, on top of the player's own separation;
+//   * who gives way when every slot is taken: the quietest, or BY IMPORTANCE (`Emit::importance`):
+//     the first slot, in the table's order, whose sound matters no more than the new one, however
+//     loud either is and even if a later slot matters less. The new sound is refused when every
+//     sounding one matters more. A free slot is taken in the same order;
+//   * `far_ends`: a sound that falls silent by distance ends, and is not heard again when the
+//     listener comes back; otherwise it goes on unheard;
+//   * `law`: when near, far, least and side are not how the game hears, a function of its own that
+//     answers for every sound instead of them, the listener's own (at his place) included. It can
+//     hold a measured table, a distance that is not the straight one, steps of loudness, a louder
+//     level; `heard_by_ears` makes its answer from the two ears' levels. The player's separation
+//     still narrows what it says.
+//
+// As it stands: no rules of its own.
 struct SoundRules {
   float near = 0;   // world units: full volume to here
   float far = 0;    // world units: silent from here; 0: each sound falls by its own attenuation
