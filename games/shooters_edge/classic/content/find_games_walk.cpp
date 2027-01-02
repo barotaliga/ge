@@ -29,7 +29,7 @@ constexpr size_t kMostArchives = 2000;
 bool pack_ending(std::string_view name) { return name.ends_with(".pak") || name.ends_with(".pk3"); }
 
 bool numbered_of_any(std::string_view name) {
-  return std::ranges::any_of(kProfiles, [&](const Profile& p) { return numbered(p, name); });
+  return std::ranges::any_of(kProfiles, [&](const Profile& p) { return game_pack(p, name); });
 }
 
 bool installer(std::string_view name) {

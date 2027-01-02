@@ -230,11 +230,19 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     if (!cfg.prx.empty()) r.server_name = address;  // reconnect: the server, through the chain
     c.print(remote_status(r));
   };
+  // A join asked for before the game's files are all there waits for them (`files_coming`); the
+  // last one asked for is the one that is joined.
+  const auto waits = [&r](Con& c, const std::string& address, std::string line) {
+    if (!r.files_coming) return false;
+    r.ask_again = std::move(line);
+    c.print("Joining " + address + " as soon as your game is ready.");
+    return true;
+  };
   con.add_command(
       "connect",
       "connect <host>[:port]: Joins a server. The port is 27500 when none is given, 27910 in Quake "
       "II; port 26000 is a server of Quake's own protocol.",
-      [join, &r](Con& c, const Args& a) {
+      [join, waits, &r](Con& c, const Args& a) {
         if (a.size() < 2) {
           c.print("connect: name a server (connect 192.168.1.20)");
           return;
@@ -243,6 +251,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
           c.print(m->connect_second);
         else if (a.size() > 2)
           c.print("Second argument to connect is ignored.");
+        if (waits(c, a[1], "connect " + a[1])) return;
         r.observed.reset();
         join(c, a[1]);
       });
@@ -252,13 +261,14 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       "observe",
       "observe <host>[:port]: Joins a server as a spectator, to watch. Alone, while you are on a "
       "server, it asks that server to let you watch.",
-      [join, &r](Con& c, const Args& a) {
+      [join, waits, &r](Con& c, const Args& a) {
         if (a.size() < 2) {  // the server's own word: a TV's viewer, a player who steps aside
           if (c.unknown() && c.unknown()(a)) return;
           if (r.active && !r.watch) return remote_command(r, a.raw);
           c.print("observe: name a server (observe 192.168.1.20)");
           return;
         }
+        if (waits(c, a[1], "observe " + a[1])) return;
         // A plain 0 is unset here, so that a 0 set later is seen as the player's new choice.
         const ge::console::Cvar* v = c.cvars().find("spectator");
         if (v != nullptr && v->value == "0")
@@ -270,11 +280,12 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
   con.add_command(
       "watch",
       "watch <host>:<port> [password]: Watches a broadcast: a server's stream port or a TV relay.",
-      [&r](Con& c, const Args& a) {
+      [waits, &r](Con& c, const Args& a) {
         if (a.size() < 2) {
           c.print("watch: name a broadcast (watch 192.168.1.20:28000)");
           return;
         }
+        if (waits(c, a[1], "watch " + a.rest(0))) return;
         const ge::console::Cvar* v = c.cvars().find("name");
         const std::string name = v != nullptr && !v->value.empty() ? v->value : "viewer";
         std::string error;
@@ -355,15 +366,20 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
   con.add_command("version", "version: Prints the game's version.",
                   [](Con& c, const Args&) { c.print(std::string("Version ") + kProgramVersion); });
   con.add_command("reconnect", "reconnect: Joins the last server again.",
-                  [&r, join](Con& c, const Args&) {
+                  [&r, join, waits](Con& c, const Args&) {
                     if (r.server_name.empty())
                       c.print("reconnect: you haven't joined a server yet (use connect <host>)");
-                    else
+                    else if (!waits(c, r.server_name, "reconnect"))
                       join(c, r.server_name);
                   });
   con.set_command_related("reconnect", "connect disconnect rerecord");
   con.add_command("disconnect", "disconnect: Leaves the server and goes back to your own game.",
                   [&r, own_recording_ends](Con& c, const Args&) {
+                    if (!r.active && !r.ask_again.empty()) {  // a join still waiting (`waits`)
+                      r.ask_again.clear();
+                      c.print("Not joining any more.");
+                      return;
+                    }
                     if (!r.active) {
                       c.print("disconnect: not connected");
                       return;
