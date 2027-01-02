@@ -331,7 +331,7 @@ struct SleepTalk {
 };
 
 // One of the games a program serves when it starts servers as they are needed (`--scale`,
-// scale_config.hpp): its id in scaling.cfg, its name for a person, the port it always answers on
+// scale_config.hpp): its id in scaling.cfg, its name for a person, the first of its ports
 // and the words that make the program serve it ("+set fs_basegame q2"), split by spaces. None: the
 // program serves its one game, under its base folder's name on its default port.
 struct ScaleEntry {
@@ -339,8 +339,8 @@ struct ScaleEntry {
   const char* title;
   uint16_t port;
   const char* args;
-  // How the port answers while no server of the game runs (scale_sleep.hpp). Null: it cannot, so
-  // one server of it always does.
+  // How a port answers while no server of the game runs (scale_sleep.hpp). Null: it cannot, so
+  // the empty server it shows always runs.
   const SleepTalk* sleep = nullptr;
   // The programs that stand beside its servers when scaling.cfg gives them ports: a name next to
   // this program's and its words, `{server}` the address they serve, `{port}` their own, `{web}`
@@ -350,6 +350,9 @@ struct ScaleEntry {
   // A game whose TV reads its own port instead of a spectator's place: the server's words for
   // it, "+set sv_tvport {feed}", and {server} above is then that port.
   const char* tv_feed = nullptr;
+  // A game whose servers can be read by TV RELAYS over TCP (a QuakeWorld QTV): the server's words
+  // for it, `{port}` the TCP port, the same number as the one its players join.
+  const char* stream = nullptr;   // "+set tv_streamport {port}"
   const char* forward = nullptr;  // "sefwd --server={server} --port={port}"
   const char* proxy = nullptr;    // "seproxy far --server={server} --port={port}"
 };

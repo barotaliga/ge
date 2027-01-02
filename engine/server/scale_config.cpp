@@ -29,7 +29,7 @@ namespace {
 constexpr const char* kHelpGames = "The games served, by name, a space between. \"\": every one.";
 constexpr const char* kHelpServers =
     "The most servers running at once, every game's together. In a game's scope: the most of that "
-    "game's (0: only the limit for all).";
+    "game's (0: as many as it has ports).";
 constexpr const char* kHelpPlayers =
     "The most places for players, every running server's together. A server counts with all the "
     "places it offers, taken or not: a duel with 2, a 4on4 with 8. In a game's scope: for that "
@@ -40,11 +40,19 @@ constexpr const char* kHelpMemory =
     "The most memory the servers may use, in megabytes. 0: half of what is free when they start.";
 constexpr const char* kHelpClose = "How many seconds a server stays open with nobody on it.";
 constexpr const char* kHelpWarm =
-    "1: one server of each game always runs, so the first player does not wait for it to start. "
-    "0: none runs until somebody joins; its port answers all the same.";
+    "1: the empty server each game shows runs too, so nobody waits for it to start. "
+    "0: it sleeps until somebody joins; its port answers all the same.";
 constexpr const char* kHelpIp = "The address the ports are opened on. \"\": every one.";
+constexpr const char* kHelpOpen =
+    "1: the home router is asked to let players in from the internet on every port named in this "
+    "file, and to stop when this program ends, so nothing has to be set up in the router by hand. "
+    "It needs UPnP or NAT-PMP switched on there. 0: the router is left alone.";
+constexpr const char* kHelpGateway =
+    "The router's own address at home, such as 192.168.1.1. \"\": found by itself.";
 constexpr const char* kHelpPort =
-    "The one port this game is played on, however many servers it has.";
+    "This game's ports, the first and the last: \"27500-27507\". Each is always the same server: "
+    "the "
+    "lists show every one in use and one empty one, for whoever wants a new game.";
 constexpr const char* kHelpArgs =
     "More words for this game's servers' command line, such as +set sv_maxclients 8. Never a "
     "password: put that in server.cfg.";
@@ -72,6 +80,10 @@ constexpr const char* kHelpTvWeb =
 constexpr const char* kHelpTvArgs =
     "More words for the TVs' command line, such as a file with the passwords. Never a password "
     "itself: every user of the machine can read a command line.";
+constexpr const char* kHelpStream =
+    "1: TV relays elsewhere, such as a QTV, can show this game's matches: each server answers them "
+    "over TCP on the same port number its players join. Nothing is there to show while it sleeps. "
+    "0: none.";
 constexpr const char* kHelpForward =
     "The port a forwarder holds for this game, for players whose own way here is bad. 0: none.";
 constexpr const char* kHelpProxy =
@@ -115,11 +127,13 @@ void bind_host(cn::Console& con, ScaleSettings& s) {
   integer(con, "scale_demo_tv_web_port", &s.demo_tv_web_port, 0, 65535, kHelpDemoTvWeb);
   text(con, "scale_demo_tv_args", &s.demo_tv_args, kHelpDemoTvArgs);
   text(con, "scale_ip", &s.ip, kHelpIp);
+  integer(con, "scale_open_ports", &s.open_ports, 0, 1, kHelpOpen);
+  text(con, "scale_gateway", &s.gateway, kHelpGateway);
 }
 
 // What a game's servers take; in its scope, or outside every scope for all the games.
 void bind_game(cn::Console& con, ScaleGameSettings& g) {
-  integer(con, "scale_port", &g.port, 0, 65535, kHelpPort);
+  text(con, "scale_port", &g.ports, kHelpPort);
   text(con, "scale_args", &g.args, kHelpArgs);
   integer(con, "scale_keep_warm", &g.keep_warm, 0, 1, kHelpWarm);
 }
@@ -147,6 +161,7 @@ constexpr GamePort kHopPorts[] = {
 };
 void bind_beside(cn::Console& con, ScaleGameSettings& g) {
   for (const GamePort& hop : kHopPorts) integer(con, hop.name, &(g.*hop.field), 0, 65535, hop.help);
+  integer(con, "scale_stream", &g.stream_on, 0, 1, kHelpStream);
   for (const GameWords& tv : kTvWords) text(con, tv.name, &(g.*tv.field), tv.help);
   integer(con, "scale_max_servers", &g.most, 0, 256, kHelpServers);
   integer(con, "scale_max_players", &g.most_players, 0, 65536, kHelpPlayers);
@@ -166,6 +181,21 @@ bool range_of(const std::string& range, int& from, int& to) {
   return from > 0 && to >= from && to <= 65535;
 }
 
+// The game's first port and how many it has, read from `ports`; false when that is no range.
+constexpr int kMostPorts = 256;
+bool read_ports(ScaleGameSettings& g) {
+  int from = 0, to = 0;
+  g.port = g.count = 0;
+  if (g.ports.empty()) return true;
+  if (!range_of(g.ports, from, to) || to - from >= kMostPorts) return false;
+  g.port = from;
+  g.count = to - from + 1;
+  return true;
+}
+std::string range_text(int from, int count) {
+  return std::to_string(from) + (count > 1 ? "-" + std::to_string(from + count - 1) : "");
+}
+
 // What is wrong with the programs a game asks for beside its servers; "" when nothing is.
 std::string wrong_beside(const ScaleGameSettings& g) {
   for (const auto& [name, range] :
@@ -182,6 +212,7 @@ std::string wrong_beside(const ScaleGameSettings& g) {
                : std::string();
   };
   if (std::string s = lacks(!g.tv_ports.empty(), g.tv, "scale_tv_ports"); !s.empty()) return s;
+  if (std::string s = lacks(g.stream_on != 0, g.stream, "scale_stream"); !s.empty()) return s;
   if (std::string s = lacks(g.forward_port != 0, g.forward, "scale_forward_port"); !s.empty())
     return s;
   if (std::string s = lacks(g.proxy_port != 0, g.proxy, "scale_proxy_port"); !s.empty()) return s;
@@ -197,7 +228,8 @@ struct Taken {
   bool tcp = false;
 };
 std::vector<Taken> taken(const ScaleGameSettings& g) {
-  std::vector<Taken> out{{"scale_port", g.port, g.port}};
+  std::vector<Taken> out{{"scale_port", g.port, g.port + g.count - 1}};
+  if (g.stream_on != 0) out.push_back({"scale_port", g.port, g.port + g.count - 1, true});
   int from = 0, to = 0;
   if (range_of(g.tv_ports, from, to)) out.push_back({"scale_tv_ports", from, to});
   if (range_of(g.tv_web_ports, from, to)) out.push_back({"scale_tv_web_ports", from, to, true});
@@ -295,16 +327,25 @@ ScaleSettings scale_defaults(const ServerGame& game) {
   s.demo_tv = game.scale_demo_tv;
   for (int i = 0; i < game.scale_count; i++) {
     const ScaleEntry& e = game.scale_games[i];
-    ScaleGameSettings g{.id = e.id, .title = e.title, .own_args = e.args, .port = e.port};
+    ScaleGameSettings g{.id = e.id, .title = e.title, .own_args = e.args};
+    // Its usual port and those after it, up to the next game's.
+    int count = kScalePorts;
+    for (int k = 0; k < game.scale_count; k++)
+      if (const int gap = game.scale_games[k].port - e.port; gap > 0) count = std::min(count, gap);
+    g.ports = range_text(e.port, count);
     g.talk = e.sleep;
     g.tv = e.tv;
     g.tv_feed = e.tv_feed;
+    g.stream = e.stream;
     g.forward = e.forward;
     g.proxy = e.proxy;
     s.all.push_back(std::move(g));
   }
   if (s.all.empty())
-    s.all.push_back({.id = game.base_dir, .title = game.title, .port = game.default_port});
+    s.all.push_back({.id = game.base_dir,
+                     .title = game.title,
+                     .ports = range_text(game.default_port, kScalePorts)});
+  for (ScaleGameSettings& g : s.all) read_ports(g);
   return s;
 }
 
@@ -345,7 +386,7 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
     ScaleGameSettings own;
     if (const ScaleGameSettings* base = kind_of(next, id, kind); base != nullptr) {
       own = *base;
-      own.port = 0;
+      own.ports.clear();
       own.title = base->title + " " + kind;
       own.own_args = base->own_args + " --cfg=servers/" + kind;
     }
@@ -356,7 +397,7 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
   if (const std::string why = wrong_scope(next, path, text); !why.empty()) return refuse(why);
 
   for (ScaleGameSettings& g : next.all) {
-    if (shared.port != 0) g.port = shared.port;
+    if (!shared.ports.empty()) g.ports = shared.ports;
     g.args = shared.args;
     g.keep_warm = shared.keep_warm;
     cn::Console con(false);
@@ -371,8 +412,12 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
       return refuse(
           why +
           ". In a scope stand only scale_port, scale_max_servers, scale_max_players, scale_args, "
-          "scale_keep_warm, scale_tv_ports, scale_tv_web_ports, scale_tv_args, "
+          "scale_keep_warm, scale_stream, scale_tv_ports, scale_tv_web_ports, scale_tv_args, "
           "scale_forward_port and scale_proxy_port");
+    if (!read_ports(g))
+      return refuse(path + ": scale_port of " + g.id + " is '" + g.ports +
+                    "': write the first and the last port, such as 27500-27507 (at most " +
+                    std::to_string(kMostPorts) + ")");
     if (why = wrong_beside(g); !why.empty()) return refuse(why.insert(0, path + ": "));
   }
   std::vector<const ScaleGameSettings*> served;
@@ -395,8 +440,8 @@ bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>&
       if (g.id == id && std::find(out.begin(), out.end(), &g) == out.end()) out.push_back(&g);
   for (size_t i = 0; i < out.size(); i++) {
     if (out[i]->port == 0) {
-      error = "scale_games names " + out[i]->id + ", which has no port: give it one, scope " +
-              out[i]->id + " { scale_port <number> }";
+      error = "scale_games names " + out[i]->id + ", which has no port: give it some, scope " +
+              out[i]->id + " { scale_port <first>-<last> }";
       return false;
     }
     for (size_t k = 0; k <= i; k++) {
@@ -408,7 +453,7 @@ bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>&
           error = "the " + std::string(theirs[t].what) + " of " + out[k]->id + " and the " +
                   mine[m].what + " of " + out[i]->id + " are both " +
                   std::to_string(std::max(mine[m].from, theirs[t].from)) +
-                  ": give each its own port";
+                  ": give each its own ports";
           return false;
         }
     }
@@ -454,6 +499,23 @@ bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>&
   return true;
 }
 
+std::vector<ScalePort> scale_ports(const ScaleSettings& s) {
+  std::vector<ScalePort> out;
+  std::vector<const ScaleGameSettings*> served;
+  std::string error;
+  if (!scale_served(s, served, error)) return out;
+  for (const ScaleGameSettings* g : served)
+    for (const Taken& t : taken(*g))
+      for (int port = t.from; port <= t.to; port++)
+        out.push_back({static_cast<uint16_t>(port), t.tcp});
+  if (s.hub != nullptr && s.hub_on != 0) out.push_back({static_cast<uint16_t>(s.hub_port), true});
+  if (s.demo_tv != nullptr && s.demo_tv_port != 0)
+    out.push_back({static_cast<uint16_t>(s.demo_tv_port), false});
+  if (s.demo_tv != nullptr && s.demo_tv_web_port != 0)
+    out.push_back({static_cast<uint16_t>(s.demo_tv_web_port), true});
+  return out;
+}
+
 ScaleLimits scale_limits(const ScaleSettings& s, const MachineSize& machine) {
   ScaleLimits l;
   l.most = s.max_servers;
@@ -477,18 +539,18 @@ std::string scale_cfg_path(const ServerGame& game) {
 std::string scale_cfg_text(const ServerGame& game) {
   const ScaleSettings s = scale_defaults(game);
   std::string out =
-      "// Servers that start when they are needed. Every game below has one port that always\n"
-      "// answers, in the server lists too, with no server running. The first player to join "
-      "starts\n"
-      "// one, more are started as they fill, and each ends when nobody has been on it for a "
-      "while.\n"
+      "// Servers that start when they are needed. Every game below has a range of ports, and "
+      "each\n"
+      "// is always the same server. The server lists show those in use and one empty one, which\n"
+      "// sleeps until somebody joins it; then the next one is shown. Each ends when nobody has\n"
+      "// been on it for a while.\n"
       "// What a game plays (its name, its maps, its password) is set in its own server.cfg, as "
       "for\n"
       "// any server.\n"
       "//\n"
       "// What stands outside a scope is for the whole machine, or for every game. What stands in\n"
       "// a game's scope is for that game. A game may be served twice: qw_duel is qw again with\n"
-      "// servers/duel.cfg read over its server.cfg; name it in scale_games and give it a port.\n"
+      "// servers/duel.cfg read over its server.cfg; name it in scale_games and give it ports.\n"
       "//\n"
       "// A change to this file is taken while the servers run, and nobody is thrown out.\n\n";
   const auto line = [&out](const std::string& name, const std::string& value,
@@ -510,6 +572,7 @@ std::string scale_cfg_text(const ServerGame& game) {
   line("scale_max_memory", "0", kHelpMemory);
   line("scale_close_after", "60", kHelpClose);
   line("scale_keep_warm", "0", kHelpWarm);
+  line("scale_open_ports", "0", kHelpOpen);
   if (s.hub != nullptr) {
     line("scale_hub", "1", kHelpHub);
     line("scale_hub_port", std::to_string(s.hub_port), kHelpHubPort);
@@ -519,7 +582,8 @@ std::string scale_cfg_text(const ServerGame& game) {
     line("scale_demo_tv_web_port", "0", kHelpDemoTvWeb);
   }
   out +=
-      "// Each game: its one port, the most servers it may have (0: only the limit for all), and\n"
+      "// Each game: its ports, the most of its servers running at once (0: one on each port), "
+      "and\n"
       "// more words for its servers' command line (never a password).\n";
   const auto any = [&s](const char* ScaleGameSettings::*of) {
     return std::any_of(s.all.begin(), s.all.end(),
@@ -530,15 +594,21 @@ std::string scale_cfg_text(const ServerGame& game) {
         "// scale_tv_ports: a TV for each of its servers, so many can watch: the first port and "
         "the\n"
         "// last, \"27950-27953\"; scale_tv_web_ports the same for watching in a browser.\n";
+  if (any(&ScaleGameSettings::stream))
+    out +=
+        "// scale_stream 1: TV relays elsewhere (a QTV) can show its matches, over TCP on the "
+        "same\n"
+        "// ports.\n";
   if (any(&ScaleGameSettings::forward) || any(&ScaleGameSettings::proxy))
     out +=
         "// scale_forward_port: a forwarder, for players whose own way here is bad.\n"
         "// scale_proxy_port: the far end of a proxy, for a slow or lossy line.\n";
   for (const ScaleGameSettings& g : s.all) {
     out += "scope " + g.id + " {  // " + g.title + "\n";
-    out += "  scale_port " + std::to_string(g.port) + "\n";
+    out += "  scale_port \"" + g.ports + "\"\n";
     out += "  scale_max_servers 0\n  scale_args \"\"\n";
     if (g.tv != nullptr) out += "  scale_tv_ports \"\"\n  scale_tv_web_ports \"\"\n";
+    if (g.stream != nullptr) out += "  scale_stream 0\n";
     if (g.forward != nullptr) out += "  scale_forward_port 0\n";
     if (g.proxy != nullptr) out += "  scale_proxy_port 0\n";
     out += "}\n";

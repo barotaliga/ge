@@ -1,12 +1,12 @@
-// A server behind a front (`--scale`, scale_run.hpp): one of several of its game that share one
-// public port. It is a server like any other; what differs is here: its socket is the front link
+// A server behind a front (`--scale`, scale_run.hpp): one of its game's range of public
+// ports. It is a server like any other; what differs is here: its socket is the front link
 // (net/front_link.hpp), its number is in its name, what two servers of one machine cannot share is
 // moved apart, and it says once a second who is on it.
 //
 // WHAT IS MOVED APART, for the second server and on: its TV's port and its web files' port go up
 // by one a server, its logs' names end in its number, and what only one of them can do stays with
-// the first: the LAN's discovery port, the forward asked of the router, an account service of its
-// own.
+// the first: the LAN's discovery port, an account service of its own. None asks a router for a
+// forward: that is the front's (scale_router.hpp).
 //
 // ge:summary A server behind a front: its number, what is moved apart, its reports
 // ge:keywords server front-link scaling behind-front slot report sv_tvport sv_http_port hostname
@@ -35,16 +35,16 @@ void ServerRun::front_settings() {
     return;
   }
   front = std::move(link);
-  const int slot = front->place.slot;
-  if (slot == 1) return;
   const auto set = [this](const char* name, const std::string& value) {
     if (con.cvars().find(name) != nullptr) con.cvars().set(name, value, console::Source::code);
   };
+  set("sv_open_port", "0");
+  const int slot = front->place.slot;
+  if (slot == 1) return;
   const std::string number = std::to_string(slot);
   set("sv_hostname", c.hostname + " #" + number);
   set("con_logfile_name", c.con_logfile_name + "-" + number);
   set("net_log_name", c.net_log_name + "-" + number);
-  set("sv_open_port", "0");
   if (c.tv_port != 0) set("sv_tvport", std::to_string(c.tv_port + slot - 1));
   if (const console::Cvar* web = con.cvars().find("sv_http_port")) {
     const int port = std::atoi(web->value.c_str());

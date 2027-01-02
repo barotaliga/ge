@@ -98,8 +98,7 @@ struct World {
     gn::open_sim_transport(front->back, net, kBack);
     gn::open_sim_transport(ann, net, ann_at);
     gn::open_sim_transport(master, net, kMaster);
-    front_begin(*front, 77, 5);
-    front->servers.resize(4);
+    front_begin(*front, 1, 77, 5);
     front->sleep.talk = &kTalk;
   }
   void start(int number) {
@@ -110,14 +109,14 @@ struct World {
     gn::open_pipe_transport(server->game, gn::front_link_pipe(server->link));
   }
   void stop() {
-    front_drop(*front, 1);
+    front_drop(*front);
     gn::close_transport(server->link.link);
     server.reset();
   }
-  // A moment passes; `open`: the server takes strangers.
+  // A moment passes; `open`: the server that is up, if one is, was not asked to end.
   void step(bool open, int64_t us = 50 * kMs) {
     now += us;
-    if (front->open != (open ? 1 : 0)) front_open(*front, open ? 1 : 0);
+    front->ending = !open && server != nullptr;
     for (int k = 0; k < 4; k++) {
       gn::sim_advance(net, now);
       if (server) server->step(now);
@@ -195,6 +194,61 @@ TEST(sleep_masters_hear_of_the_port_and_its_goodbye_waits) {
   front_farewell(*w.front, w.now);
   w.step(false);
   CHECK(heard() == OOB "gone");
+}
+
+// A port that is not on show says nothing to browsers and tells the masters goodbye, but whoever
+// was given its address gets in; on show again, it is as before.
+TEST(sleep_a_port_not_on_show_takes_a_join_and_nothing_else) {
+  World w;
+  w.learn();
+  read(w.master, w.now);
+  front_show(*w.front, false, w.now);
+  w.step(false);
+  const auto heard = [&] {
+    std::string all;
+    for (const auto& [from, v] : read(w.master, w.now)) all += v;
+    return all;
+  };
+  CHECK(heard() == OOB "gone");
+  w.step(false, kBeatUs + kS);
+  CHECK(heard().empty());
+  CHECK(w.told(OOB "status\n").empty());
+  w.told(connect(w.number()));
+  CHECK(sleep_wanted(w.front->sleep));
+  front_show(*w.front, true, w.now);
+  CHECK(w.told(OOB "status\n") == OOB "n\\map\\dm4");
+  w.step(false);
+  CHECK(heard() == OOB "alive");
+  // The same with a server up that nobody is on.
+  w.start(5);
+  front_show(*w.front, false, w.now);
+  for (int i = 0; i < 3; i++) w.step(true);
+  read(w.ann, w.now);
+  CHECK(w.told(OOB "status\n", true).empty());
+  CHECK(w.told(OOB "getnumber\n", true) == OOB "number 5");
+  send(w.server->game, gn::sim_address(8, 27000), OOB "alive", w.now);
+  w.step(true);
+  CHECK(!w.front->listed);
+}
+
+// Two servers of one game answer alike but for the number that ends their name.
+TEST(sleep_a_port_borrows_the_answers_of_another) {
+  Sleeper one, three, back;
+  one.talk = &kTalk;
+  one.known.has_status = true;
+  one.known.status.name = "Home";
+  const std::string control("\x80\x00\x00\x0b\x83Home\x00\x08", 11);
+  one.known.said = {{OOB "host\\Homer\\name\\Home\\map\\Home"}, {control}};
+  one.beats = {{kMaster, OOB "alive\nHome", kS}};
+  one.farewell = {{kMaster, OOB "gone", kS}};
+  one.learned = true;
+  sleep_borrow(three, 3, one, 1);
+  CHECK(three.learned && three.rounds == 0 && three.known.status.name == "Home #3");
+  CHECK(three.known.said[0][0] == OOB "host\\Homer\\name\\Home #3\\map\\Home");
+  CHECK(three.known.said[1][0] == std::string("\x80\x00\x00\x0e\x83Home #3\x00\x08", 14));
+  CHECK(three.beats[0].bytes == OOB "alive\nHome #3" && three.farewell[0].bytes == OOB "gone");
+  sleep_borrow(back, 1, three, 3);
+  CHECK(back.known.said == one.known.said && back.known.status.name == "Home");
 }
 
 TEST(sleep_only_the_owner_of_an_address_wakes_a_server) {

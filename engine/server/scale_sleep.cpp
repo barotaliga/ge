@@ -7,6 +7,7 @@
 #include "server/scale_sleep.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <string_view>
 
@@ -271,6 +272,23 @@ void sleep_take_fresh(Sleeper& s) {
   s.fresh = {};
 }
 
+std::string numbered(const std::string& name, int slot) {
+  return slot > 1 ? name + " #" + std::to_string(slot) : name;
+}
+
+// The first `was` in `text` that is no part of a longer word become `is`.
+void rename_in(std::string& text, const std::string& was, const std::string& is) {
+  const auto letter = [&](size_t i) {
+    return i < text.size() && std::isalnum(static_cast<unsigned char>(text[i])) != 0;
+  };
+  for (size_t at = text.find(was); at != std::string::npos; at = text.find(was, at + 1)) {
+    if ((at > 0 && letter(at - 1)) || letter(at + was.size())) continue;
+    text.replace(at, was.size(), is);
+    fix_length(text);
+    return;
+  }
+}
+
 }  // namespace
 
 gn::Address sleep_probe_address() {
@@ -286,6 +304,32 @@ bool sleep_join(const Sleeper& s, const uint8_t* data, size_t size) {
   if (!s.talk->join.empty() && view(data, size).starts_with(s.talk->join)) return true;
   return s.talk->protocol != 0 && size == gn::kMaxPacket &&
          static_cast<gn::PacketType>(data[4]) == gn::PacketType::response;
+}
+
+bool sleep_asks(const Sleeper& s, const uint8_t* data, size_t size) {
+  if (s.talk == nullptr) return false;
+  if (gn::is_status_ask(data, size)) return true;
+  std::string_view word;
+  return std::any_of(s.talk->asks.begin(), s.talk->asks.end(),
+                     [&](const SleepAsk& a) { return asks(view(data, size), a, word); });
+}
+
+void sleep_borrow(Sleeper& s, int slot, const Sleeper& from, int from_slot) {
+  s.known = from.known;
+  s.beats = from.beats;
+  s.farewell = from.farewell;
+  s.learned = true;
+  for (Sleeper::Beat& b : s.beats) b.sent_us = -kBeatUs;
+  std::string name = from.known.status.name;
+  const std::string end = numbered("", from_slot);
+  if (!name.ends_with(end) || name.size() < end.size() + 2) return;  // no name to tell apart
+  name.resize(name.size() - end.size());
+  const std::string was = numbered(name, from_slot), is = numbered(name, slot);
+  s.known.status.name = is;
+  for (auto& answer : s.known.said)
+    for (std::string& part : answer) rename_in(part, was, is);
+  for (auto* list : {&s.beats, &s.farewell})
+    for (Sleeper::Beat& b : *list) rename_in(b.bytes, was, is);
 }
 
 void sleep_forget(Sleeper& s) {

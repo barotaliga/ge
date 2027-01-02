@@ -30,8 +30,15 @@ void ip_of(const Address& a, uint8_t ip[4]) {
   }
 }
 
+// This machine as the router sees it. A socket bound to every address does not know its own: the
+// one it reaches the router from is asked of the system.
 Address local_of(const Portmap& pm) {
-  return pm.config.local.family != Family::none ? pm.config.local : pm.transport->local;
+  if (pm.config.local.family != Family::none) return pm.config.local;
+  Address own;
+  if (pm.transport->kind == TransportKind::udp &&
+      udp_route(pm.step >= kDescribe ? pm.http_host : pm.config.gateway, own))
+    return own;
+  return pm.transport->local;
 }
 
 uint16_t wanted_port(const Portmap& pm) {
@@ -65,6 +72,7 @@ void send_step(Portmap& pm, int64_t now_us) {
     case kPcp: {
       PcpMap m;
       m.lifetime_s = lifetime;
+      m.protocol = pm.config.tcp ? kProtoTcp : kProtoUdp;
       ip_of(local_of(pm), m.client_ip);
       std::memcpy(m.nonce, pm.nonce, 12);
       m.internal_port = pm.config.internal_port;
@@ -80,6 +88,7 @@ void send_step(Portmap& pm, int64_t now_us) {
         send_bytes(pm, pm.config.gateway, out, natpmp_external_request(out), now_us);
       if (!pm.have_port) {
         NatpmpMap m;
+        m.tcp = pm.config.tcp;
         m.internal_port = pm.config.internal_port;
         m.external_port = closing(pm) ? 0 : (pm.external.port ? pm.external.port : wanted_port(pm));
         m.lifetime_s = lifetime;
@@ -115,6 +124,7 @@ void begin(Portmap& pm, int step, int64_t now_us) {
   if (step == kNatpmp) pm.have_port = false;
   if (step == kAdd) {
     UpnpAdd a;
+    a.tcp = pm.config.tcp;
     a.external_port = pm.external.port ? pm.external.port : wanted_port(pm);
     a.internal_port = pm.config.internal_port;
     ip_of(local_of(pm), a.internal_ip);
@@ -126,7 +136,8 @@ void begin(Portmap& pm, int step, int64_t now_us) {
   } else if (step == kExternalIp) {
     pm.request = soap_external_ip(pm.http_host, pm.control_path, pm.service);
   } else if (step == kDelete) {
-    pm.request = soap_delete(pm.http_host, pm.control_path, pm.service, pm.external.port);
+    pm.request =
+        soap_delete(pm.http_host, pm.control_path, pm.service, pm.external.port, pm.config.tcp);
   }
   send_step(pm, now_us);
 }
@@ -139,6 +150,12 @@ bool allowed(const Portmap& pm, PortmapProto p) {
 // The next protocol after the one that just failed, or `failed` when none is left.
 void next_proto(Portmap& pm, PortmapWhy why, int64_t now_us) {
   tcp_close(pm.stream);
+  if (pm.like) {  // the router is there: another way in would not change its mind
+    pm.state = PortmapState::failed;
+    pm.why = why;
+    pm.step = kNone;
+    return;
+  }
   for (int p = static_cast<int>(pm.proto) + 1; p <= static_cast<int>(PortmapProto::upnp); p++) {
     const auto proto = static_cast<PortmapProto>(p);
     if (!allowed(pm, proto)) continue;
@@ -240,7 +257,8 @@ void on_natpmp(Portmap& pm, const uint8_t* data, size_t size, int64_t now_us) {
     pm.have_ip = true;
     const uint16_t port = pm.external.port;
     pm.external = ipv4_or_sim(a.ip, port);
-  } else if (a.op == kOpMapUdp && a.map.internal_port == pm.config.internal_port) {
+  } else if (a.op == (pm.config.tcp ? kOpMapTcp : kOpMapUdp) &&
+             a.map.internal_port == pm.config.internal_port) {
     if (closing(pm)) {
       closed(pm);
       return;
@@ -272,8 +290,8 @@ void on_http(Portmap& pm, int status, std::string_view body, int64_t now_us) {
       return;
     }
     pm.external.port = pm.external.port ? pm.external.port : wanted_port(pm);
-    if (pm.renewing) {
-      mapped(pm, pm.lease_s, now_us);
+    if (pm.renewing || pm.have_ip) {
+      mapped(pm, pm.permanent ? 0 : pm.config.lifetime_s, now_us);
       return;
     }
     begin(pm, kExternalIp, now_us);
@@ -370,9 +388,34 @@ void portmap_start(Portmap& pm, int64_t now_us) {
   pm.why = PortmapWhy::none;
   pm.proto = PortmapProto::none;
   pm.external = Address{};
-  pm.permanent = pm.renewing = false;
+  pm.permanent = pm.renewing = pm.like = pm.have_ip = false;
   pm.started_us = now_us;
   next_proto(pm, PortmapWhy::no_router, now_us);
+}
+
+void portmap_start_like(Portmap& pm, const Portmap& known, int64_t now_us) {
+  tcp_close(pm.stream);
+  pm.state = PortmapState::asking;
+  pm.why = PortmapWhy::none;
+  pm.proto = known.proto;
+  pm.external = known.external;
+  pm.external.port = 0;
+  pm.http_host = known.http_host;
+  pm.control_path = known.control_path;
+  pm.service = known.service;
+  pm.permanent = known.permanent;
+  pm.renewing = false;
+  pm.like = pm.have_ip = true;
+  pm.started_us = now_us;
+  begin(pm,
+        pm.proto == PortmapProto::pcp      ? kPcp
+        : pm.proto == PortmapProto::natpmp ? kNatpmp
+                                           : kAdd,
+        now_us);
+}
+
+bool portmap_due(const Portmap& pm, int64_t now_us) {
+  return pm.step != kNone || (pm.state == PortmapState::mapped && now_us >= pm.renew_at_us);
 }
 
 void portmap_update(Portmap& pm, int64_t now_us) {

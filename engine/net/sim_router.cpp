@@ -6,6 +6,7 @@
 // ge:test tests/net_portmap_test.cpp
 #include "net/sim_router.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -43,12 +44,16 @@ void reply(Transport& t, const Address& to, const void* data, size_t size, int64
   transport_send(t, to, static_cast<const uint8_t*>(data), size, now_us);
 }
 
+std::vector<SimNat::Forward>& forwards(SimRouter& r, bool tcp) {
+  return tcp ? r.tcp : nat_of(r).forwards;
+}
+
 // A forward for `inside` on `port` (or near it, when `elsewhere` lets it move): the port given,
 // 0 when none could be.
-uint16_t grant(SimRouter& r, const Address& inside, uint16_t port, int64_t until_us,
-               bool elsewhere) {
-  SimNat& nat = nat_of(r);
-  for (SimNat::Forward& f : nat.forwards) {
+uint16_t grant(SimRouter& r, const Address& inside, uint16_t port, int64_t until_us, bool elsewhere,
+               bool tcp) {
+  std::erase_if(r.tcp, [&](const auto& f) { return f.until_us <= r.net->now_us; });
+  for (SimNat::Forward& f : forwards(r, tcp)) {
     // A mapping this address already holds is renewed where it is (RFC 6886 § 3.3).
     if (f.inside == inside && f.until_us > r.net->now_us) {
       f.until_us = until_us;
@@ -58,23 +63,34 @@ uint16_t grant(SimRouter& r, const Address& inside, uint16_t port, int64_t until
   for (int i = 0; i < (elsewhere ? 64 : 1); i++) {
     const auto p = static_cast<uint16_t>(port + i);
     if (p == 0) continue;
-    if (sim_nat_forward(*r.net, r.config.nat, inside, p, until_us)) {
-      r.stats.mapped++;
-      return p;
+    if (tcp) {
+      if (std::any_of(r.tcp.begin(), r.tcp.end(), [p](const auto& f) { return f.port == p; }))
+        continue;
+      r.tcp.push_back({p, inside, until_us});
+    } else if (!sim_nat_forward(*r.net, r.config.nat, inside, p, until_us)) {
+      continue;
     }
+    r.stats.mapped++;
+    return p;
   }
   return 0;
 }
 
-bool take_down(SimRouter& r, const Address& inside) {
-  for (const SimNat::Forward& f : nat_of(r).forwards) {
-    if (f.inside == inside) {
-      sim_nat_unforward(*r.net, r.config.nat, f.port);
-      r.stats.deleted++;
-      return true;
-    }
-  }
-  return false;
+// The forward `is` names taken down.
+template <class Is>
+bool take_down(SimRouter& r, bool tcp, Is is) {
+  std::vector<SimNat::Forward>& all = forwards(r, tcp);
+  const auto it = std::find_if(all.begin(), all.end(), is);
+  if (it == all.end()) return false;
+  if (tcp)
+    all.erase(it);
+  else
+    sim_nat_unforward(*r.net, r.config.nat, it->port);
+  r.stats.deleted++;
+  return true;
+}
+bool take_down(SimRouter& r, bool tcp, const Address& inside) {
+  return take_down(r, tcp, [&](const SimNat::Forward& f) { return f.inside == inside; });
 }
 
 int64_t until(uint32_t lifetime_s, int64_t now_us) {
@@ -92,18 +108,19 @@ void on_natpmp(SimRouter& r, const Address& from, const uint8_t* data, size_t si
   r.stats.natpmp++;
   if (op == kOpExternal) {
     external_ip(r, a.ip);
-  } else if (op != kOpMapUdp) {
+  } else if (op != kOpMapUdp && op != kOpMapTcp) {
     a.result = kNatpmpUnsupportedOpcode;
   } else {
     const Address inside = sim_address(sim_node(from), m.internal_port);
+    a.map.tcp = m.tcp;
     a.map.internal_port = m.internal_port;
     if (m.lifetime_s == 0) {
-      take_down(r, inside);  // a delete of nothing succeeds too (RFC 6886 § 3.4)
+      take_down(r, m.tcp, inside);  // a delete of nothing succeeds too (RFC 6886 § 3.4)
     } else {
       const uint32_t life =
           m.lifetime_s < r.config.max_lifetime_s ? m.lifetime_s : r.config.max_lifetime_s;
       const uint16_t want = m.external_port ? m.external_port : m.internal_port;
-      a.map.external_port = grant(r, inside, want, until(life, now_us), true);
+      a.map.external_port = grant(r, inside, want, until(life, now_us), true, m.tcp);
       a.map.lifetime_s = life;
       if (!a.map.external_port) {
         a.result = kNatpmpNoResources;
@@ -127,18 +144,19 @@ void on_pcp(SimRouter& r, const Address& from, const uint8_t* data, size_t size,
   sim_to_ipv4(from, seen);
   if (std::memcmp(seen, m.client_ip, 4) != 0) {
     a.result = kPcpAddressMismatch;  // another NAT between it and us
-  } else if (m.protocol != kProtoUdp) {
+  } else if (m.protocol != kProtoUdp && m.protocol != kProtoTcp) {
     a.result = kPcpUnsupportedProtocol;
   } else {
     const Address inside = sim_address(sim_node(from), m.internal_port);
     if (m.lifetime_s == 0) {
-      take_down(r, inside);
+      take_down(r, m.protocol == kProtoTcp, inside);
       a.external_port = 0;
     } else {
       a.lifetime_s =
           m.lifetime_s < r.config.max_lifetime_s ? m.lifetime_s : r.config.max_lifetime_s;
       const uint16_t want = m.external_port ? m.external_port : m.internal_port;
-      a.external_port = grant(r, inside, want, until(a.lifetime_s, now_us), true);
+      a.external_port =
+          grant(r, inside, want, until(a.lifetime_s, now_us), true, m.protocol == kProtoTcp);
       external_ip(r, a.external_ip);
       if (!a.external_port) a.result = kPcpNoResources;
     }
@@ -202,6 +220,7 @@ std::string on_soap(SimRouter& r, const Address& from, std::string_view request,
   const size_t at = request.find("\r\n\r\n");
   const std::string_view body = at == std::string_view::npos ? request : request.substr(at + 4);
   const std::string_view service = kIgdServices[1];
+  const std::string_view protocol = xml_value(body, "NewProtocol");
   r.stats.upnp++;
   if (action == "GetExternalIPAddress") {
     uint8_t ip[4];
@@ -217,7 +236,7 @@ std::string on_soap(SimRouter& r, const Address& from, std::string_view request,
     uint8_t client[4], seen[4];
     sim_to_ipv4(from, seen);
     if (!ok || external == 0 || external > 65535 || internal == 0 || internal > 65535 ||
-        xml_value(body, "NewProtocol") != "UDP" ||
+        (protocol != "UDP" && protocol != "TCP") ||
         !parse_ipv4(xml_value(body, "NewInternalClient"), client)) {
       r.stats.refused++;
       return soap_fault(402, "Invalid Args");
@@ -233,7 +252,8 @@ std::string on_soap(SimRouter& r, const Address& from, std::string_view request,
     const uint32_t life = lease < r.config.max_lifetime_s ? lease : r.config.max_lifetime_s;
     const Address inside = sim_address(sim_node(from), static_cast<uint16_t>(internal));
     const int64_t until_us = lease ? until(life, now_us) : INT64_MAX;
-    if (grant(r, inside, static_cast<uint16_t>(external), until_us, false) != external) {
+    if (grant(r, inside, static_cast<uint16_t>(external), until_us, false, protocol == "TCP") !=
+        external) {
       r.stats.refused++;
       return soap_fault(kUpnpConflict, "ConflictInMappingEntry");
     }
@@ -242,13 +262,10 @@ std::string on_soap(SimRouter& r, const Address& from, std::string_view request,
   if (action == "DeletePortMapping") {
     bool ok = true;
     const uint32_t external = number(body, "NewExternalPort", ok);
-    for (const SimNat::Forward& f : nat_of(r).forwards) {
-      if (ok && f.port == external && sim_node(f.inside) == sim_node(from)) {
-        sim_nat_unforward(*r.net, r.config.nat, f.port);
-        r.stats.deleted++;
-        return soap_answer(service, action, "");
-      }
-    }
+    if (ok && take_down(r, protocol == "TCP", [&](const SimNat::Forward& f) {
+          return f.port == external && sim_node(f.inside) == sim_node(from);
+        }))
+      return soap_answer(service, action, "");
     return soap_fault(kUpnpNoSuchEntry, "NoSuchEntryInArray");
   }
   return soap_fault(401, "Invalid Action");
@@ -314,6 +331,11 @@ int sim_router_forwards(const SimRouter& r, int64_t now_us) {
   for (const SimNat::Forward& f : r.net->nats[static_cast<size_t>(r.config.nat)].forwards)
     n += f.until_us > now_us ? 1 : 0;
   return n;
+}
+
+int sim_router_tcp_forwards(const SimRouter& r, int64_t now_us) {
+  return static_cast<int>(std::count_if(r.tcp.begin(), r.tcp.end(),
+                                        [now_us](const auto& f) { return f.until_us > now_us; }));
 }
 
 }  // namespace ge::net

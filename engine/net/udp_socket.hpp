@@ -37,9 +37,13 @@ bool udp_send(UdpSocket& s, const Address& to, const uint8_t* data, size_t size,
               std::string* error = nullptr);
 // The next datagram waiting: its size (0 is a valid empty datagram), or -1 when none is.
 int udp_receive(UdpSocket& s, uint8_t* buffer, size_t capacity, Address& from);
+// This machine's own address on the way to `to` (port 0), from the system's routes; nothing is
+// sent. False when there is no way there.
+bool udp_route(const Address& to, Address& own);
 // Blocks until one of `sockets` (closed ones passed by) has a datagram or `wait_ms` is over, for a
-// process with nothing else to do: true when one has.
-bool udp_wait(std::span<const UdpSocket* const> sockets, int wait_ms);
+// process with nothing else to do: true when one has. `ready`: 1 for each that has, by its place.
+bool udp_wait(std::span<const UdpSocket* const> sockets, int wait_ms,
+              std::vector<uint8_t>* ready = nullptr);
 
 // 64 bits from the OS's random source, for a real node's salts and secret.
 uint64_t os_entropy();

@@ -32,7 +32,7 @@
 // service's sv_accountport, sv_tvport, sv_http_port, a log file's name) is set per port in its
 // file. `--port`, `--offline`, `--replay`, `--record`, `--log` and `--manual` are one server's
 // and refused with `--ports`; `--explain` explains each port's values in turn.
-// SERVERS AS THEY ARE NEEDED (`--scale`, or `--scale=FILE`): one process on each game's one port,
+// SERVERS AS THEY ARE NEEDED (`--scale`, or `--scale=FILE`): one process on each game's ports,
 // servers started behind it when people come (scale_run.hpp, docs/servers.md).
 //
 // THE CONSOLE AT RUN TIME: with `--commands=PATH` the server runs each line added to that file

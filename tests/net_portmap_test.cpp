@@ -245,7 +245,7 @@ TEST(portmap_lets_a_client_reach_a_symmetric_host_directly) {
 TEST(portmap_messages_keep_their_layouts) {
   uint8_t b[pw::kPcpMapSize];
   // NAT-PMP's map request (RFC 6886 § 3.3): 12 bytes, big endian.
-  pw::NatpmpMap m{7000, 7001, 3600};
+  pw::NatpmpMap m{false, 7000, 7001, 3600};
   CHECK(pw::natpmp_map_request(b, m) == 12);
   CHECK(b[0] == 0 && b[1] == 1 && b[4] == 0x1b && b[5] == 0x58 && b[6] == 0x1b && b[7] == 0x59);
   CHECK(b[8] == 0 && b[9] == 0 && b[10] == 0x0e && b[11] == 0x10);
@@ -256,6 +256,9 @@ TEST(portmap_messages_keep_their_layouts) {
   CHECK(pw::natpmp_answer(b, a) == 16 && b[1] == 129);
   pw::NatpmpAnswer back;
   CHECK(pw::natpmp_read_answer(b, 16, back) && back.map.external_port == 7001 && back.epoch_s == 5);
+  // A TCP port is opcode 2 there and protocol 6 in PCP.
+  m.tcp = true;
+  CHECK(pw::natpmp_map_request(b, m) == 12 && b[1] == 2);
   // PCP's MAP (RFC 6887 § 11.1): 60 bytes, the client's address IPv4-mapped.
   pw::PcpMap p;
   const uint8_t ip[4] = {192, 168, 1, 20};
@@ -266,6 +269,8 @@ TEST(portmap_messages_keep_their_layouts) {
   CHECK(pw::pcp_map_write(b, p) == 60);
   CHECK(b[0] == 2 && b[1] == 1 && b[18] == 0xff && b[19] == 0xff && b[20] == 192 && b[23] == 20);
   CHECK(b[36] == 17 && b[40] == 0x1b && b[41] == 0x58);
+  p.protocol = pw::kProtoTcp;
+  CHECK(pw::pcp_map_write(b, p) == 60 && b[36] == 6);
   pw::PcpMap q;
   CHECK(pw::pcp_map_read(b, 60, q) && !q.answer && q.internal_port == 7000 && q.client_ip[3] == 20);
   // SSDP and UPnP's text.
