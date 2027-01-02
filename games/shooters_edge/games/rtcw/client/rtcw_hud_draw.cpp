@@ -4,7 +4,9 @@
 // ge:test tests/rtcw_game_screen_test.cpp
 #include "shooters_edge/games/rtcw/client/rtcw_hud_draw.hpp"
 
+#include <algorithm>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,11 +35,10 @@ g3::FieldSide side_of(Op::Side s) {
 }
 
 void draw_picture(ge::ui::DrawList& dl, g3::PictureBook& art, const g3::ScreenField& field,
-                  const Op& op) {
+                  const g3::FieldFit& fit, const Op& op) {
   const g3::NamedPicture* pic = g3::named_picture(art, op.name);
   if (pic == nullptr) return;
   const ge::ui::Rect r{op.at.x, op.at.y, op.at.w, op.at.h};
-  const g3::FieldFit fit = field.fit(r, side_of(op.side), !op.square);
   if (op.turn != 0) {
     ge::ui::Box b;
     b.rect = op.square ? field.square(fit, r) : fit(r);
@@ -93,6 +94,82 @@ void draw_letters(ge::ui::DrawList& dl, const ge::ui::Image& sheet, const g3::Fi
   }
 }
 
+bool covers(const Op& op) {  // the field from side to side, and so the screen
+  const bool text = op.kind == Op::Kind::line || op.kind == Op::Kind::letters;
+  return !text && op.at.x <= 0 && op.at.x + op.at.w >= g3::kFieldWide;
+}
+
+// What `op` takes of the field: a line of the menu's letters by its font, one of the console's by
+// the letters that show.
+ge::ui::Rect taken(const RtcwHudArt& art, const Op& op) {
+  ge::ui::Rect r{op.at.x, op.at.y, op.at.w, op.at.h};
+  if (op.kind == Op::Kind::letters) {
+    size_t shown = op.text.size();
+    for (size_t i = 0; i + 1 < op.text.size(); ++i)
+      if (op.text[i] == '^' && op.text[i + 1] != '^') shown -= 2, ++i;
+    r.w = float(shown) * op.at.w;
+  } else if (op.kind == Op::Kind::line) {
+    r.w = float(art.file.fonts.width(op.text, op.scale, op.font));
+    r.h = float(art.file.fonts.height(op.text, op.scale, op.font));
+    r.y -= r.h;  // its foot is on `at.y`
+  }
+  return r;
+}
+
+// AN UPRIGHT SCREEN'S FIELD. Things at one edge that stand row under row with no room between are a
+// block. A block's place is that of the field drawn `room.grow` times as large, against its edge
+// and the top or the foot; its size the same, or less where a long line would leave the screen.
+class TallField {
+ public:
+  TallField(const RtcwHudArt& art, std::span<const Op> ops, const RtcwHudRoom& room, float width,
+            float height)
+      : fits_(ops.size()) {
+    std::vector<ge::ui::Rect> on;
+    std::vector<size_t> rows;
+    on.reserve(ops.size());
+    for (const Op& op : ops) on.push_back(taken(art, op));
+    for (const Op::Side side : {Op::Side::left, Op::Side::middle, Op::Side::right}) {
+      rows.clear();
+      for (size_t i = 0; i < ops.size(); ++i)
+        if (ops[i].side == side && !covers(ops[i])) rows.push_back(i);
+      std::ranges::stable_sort(rows, {}, [&on](size_t i) { return on[i].y; });
+      for (size_t first = 0, end = 0; first < rows.size(); first = end) {
+        constexpr float kApart = 3, kAside = 60;
+        const float top = on[rows[first]].y;
+        float foot = top, left = g3::kFieldWide, right = 0;
+        for (end = first; end < rows.size() && (end == first || on[rows[end]].y <= foot + kApart);
+             ++end) {
+          const ge::ui::Rect& r = on[rows[end]];
+          foot = std::max(foot, r.y + r.h);
+          left = std::min(left, r.x);
+          right = std::max(right, r.x + r.w);
+        }
+        // What is held to the middle but lies to one side of it goes to that side's edge.
+        const float off = side == Op::Side::middle ? (left + right) / 2 - kMiddle : 0;
+        const bool to_left = side == Op::Side::left || off < -kAside;
+        const bool to_right = side == Op::Side::right || off > kAside;
+        const float reach = to_left    ? right
+                            : to_right ? g3::kFieldWide - left
+                                       : 2 * std::max(kMiddle - left, right - kMiddle);
+        const float unit = width / g3::kFieldWide, full = unit * room.grow;
+        const float by = std::clamp(width / std::max(reach, 1.0f), std::min(unit, full), full);
+        const float mid = (top + foot) / 2, spare = width - g3::kFieldWide * by;
+        g3::FieldFit f{.sx = by, .sy = by};
+        f.x = to_left ? 0 : to_right ? spare : spare / 2;
+        f.y = (mid > g3::kFieldHigh / 2 ? height - g3::kFieldHigh * full : room.top) +
+              mid * (full - by);
+        for (size_t i = first; i < end; ++i) fits_[rows[i]] = f;
+      }
+    }
+  }
+  // Where the list's op `i` goes; none: it covers the screen.
+  const std::optional<g3::FieldFit>& fit(size_t i) const { return fits_[i]; }
+
+ private:
+  static constexpr float kMiddle = g3::kFieldWide / 2;
+  std::vector<std::optional<g3::FieldFit>> fits_;
+};
+
 }  // namespace
 
 bool open_rtcw_hud_art(RtcwHudArt& art, const SearchPath& files, std::filesystem::path cache) {
@@ -119,13 +196,18 @@ bool open_rtcw_hud_art(RtcwHudArt& art, const SearchPath& files, std::filesystem
 }
 
 void draw_rtcw_hud(ge::ui::DrawList& dl, RtcwHudArt& art, std::span<const Op> ops, int width,
-                   int height) {
+                   int height, const RtcwHudRoom& room) {
+  std::optional<TallField> tall;
+  if (room.grow > 1) tall.emplace(art, ops, room, float(width), float(height));
   g3::ScreenField field;
   field.wide = float(width);
   field.high = float(height);
-  for (const Op& op : ops) {
+  for (size_t i = 0; i < ops.size(); ++i) {
+    const Op& op = ops[i];
     const ge::ui::Rect r{op.at.x, op.at.y, op.at.w, op.at.h};
     const g3::FieldSide side = side_of(op.side);
+    const std::optional<g3::FieldFit> own = tall ? tall->fit(i) : std::nullopt;
+    const g3::FieldFit fit = own ? *own : field.fit(r, side);
     switch (op.kind) {
       case Op::Kind::picture:
         if (op.name == hud::kRtcwStyledMark) {
@@ -134,24 +216,23 @@ void draw_rtcw_hud(ge::ui::DrawList& dl, RtcwHudArt& art, std::span<const Op> op
           tint.a = 1;  // the style's own drawing makes it as solid as set
           hud::draw_placed_crosshair(
               dl, s, s.colour.empty() ? colour_of(tint) : ge::hud::crosshair_colour(s.colour, {}),
-              field.square(field.fit(r, side), r), width, height);
+              field.square(fit, r), width, height);
           break;
         }
-        draw_picture(dl, art, field, op);
+        draw_picture(dl, art, field, own ? *own : field.fit(r, side, !op.square), op);
         break;
       case Op::Kind::fill:
-        dl.rect(field.place(r, side, true), colour_of(op.tint));
+        dl.rect(own ? fit(r) : field.place(r, side, true), colour_of(op.tint));
         break;
       case Op::Kind::muted:
-        hud::draw_mute_sign(dl, field.fit(r, side)(r), op.tint.a);
+        hud::draw_mute_sign(dl, fit(r), op.tint.a);
         break;
       case Op::Kind::line:
-        draw_line(dl, art, field.fit(r, side), op);
+        draw_line(dl, art, fit, op);
         break;
       case Op::Kind::letters:
         if (const g3::NamedPicture* sheet = g3::named_picture(
                 art, op.name.empty() ? kLetterSheet : std::string_view(op.name))) {
-          const g3::FieldFit fit = field.fit(r, side);
           if (op.shadow > 0) draw_letters(dl, sheet->image, fit, op, op.shadow, true);
           draw_letters(dl, sheet->image, fit, op, 0, false);
         }

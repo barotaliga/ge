@@ -409,6 +409,10 @@ int32_t RtcwGameScreen::frames_a_second(double t) {
 
 namespace {
 
+// On an upright video's small screen (demo_upright.hpp): the bars as large as a phone shows them
+// well, and the top's things under the seven lines the video may write in its corner.
+constexpr RtcwHudRoom kUprightRoom{.grow = 1.9f, .top = 100};
+
 constexpr size_t kClockText = 13;  // when the level's clock started, in either release
 
 // What the menu's strip offers: a joined match's sides and votes, or the campaign's saves.
@@ -498,6 +502,11 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   says_watched_ = plays && in.on.draw_2d &&
                   ((view->player.move_flags & ge::classic::kRtcwFlagFollow) != 0 ||
                    view->player.persistant[kSideKept] == hud::kRtcwWatchers);
+  // An upright video: its own lines for whose eyes these are are of no game.
+  const bool upright = aim_at.has_value();
+  in.on.named = upright && plays && in.on.draw_2d;
+  if (upright) in.on.side_list = 0;  // its room is the news's
+  says_watched_ = says_watched_ || in.on.named;
   if (plays) {
     const server::BspMap* world = shared_2d_ != nullptr ? shared_2d_->world : nullptr;
     const RtcwClearLine clear = [world](ge::shooter::Vec3f a, ge::shooter::Vec3f b) {
@@ -536,7 +545,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   hud::rtcw_hud_ops(plays ? art.match_file : art.file, in, ops);
   if (lag != nullptr && plays && !ds.intermission && in.on.draw_2d)
     draw_connection(*view, *lag, unanswered, t, width, height);
-  draw_rtcw_hud(dl, art, ops, width, height);
+  draw_rtcw_hud(dl, art, ops, width, height, upright ? kUprightRoom : RtcwHudRoom{});
   if (in.over && lent_) {
     lent_->draw_listen(dl, nullptr, guests_->files, *guests_, worn_status_.status,
                        worn_status_.status.multiplayer, nullptr, "", t, width, height);

@@ -71,12 +71,19 @@ class Names {
 // The film's figures, each as its game has it, with everything they may hold, fire and show: a few
 // small files the script may come to in any line.
 void cast_files(const gm::Script& script, const ReadCast& cast, const GameAdapter& game,
-                Names& out) {
+                const SearchPath& files, Names& out) {
   for (const gm::ActorLine& who : script.actors) {
     const FilmFigure* f = cast.cast.figure(who.figure);
     if (f == nullptr) continue;
     out.model(f->model);
     out.sound(f->torn);
+    // What he may hold, where his game keeps it beside his body ("#w_...").
+    const std::string beside = f->model.substr(0, f->model.rfind('/') + 1);
+    for (const FilmShot& shot : cast.cast.shots) {
+      if (!f->player || !shot.carried.starts_with('#')) continue;
+      const std::string file = beside + shot.carried.substr(1);
+      if (ge::vfs::find(files.vfs, file) != nullptr) out.model(file);
+    }
     if (cast.cast.pieces == nullptr) continue;
     for (uint32_t seed = 0; seed < kTornWays; seed++)
       for (const FilmPiece& piece : cast.cast.pieces(*f, seed)) out.model(piece.model);
@@ -211,7 +218,7 @@ bool film_needs(const gm::FilmFiles& film,
     }
     ReadCast cast;
     read_cast(module, game, *from->files, cast);
-    cast_files(script, cast, game, names);
+    cast_files(script, cast, game, *from->files, names);
   }
   out.names = names.sorted();
   return true;
