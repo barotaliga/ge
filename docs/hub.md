@@ -346,7 +346,9 @@ its foot what to do on a computer that does not know them.
 Watch in the game and Play in the game wear the mark that stands beside the hub's name, in front of their
 word, so they are told from Watch and Play here, which stay in the page. The mark is the look's own shape
 (`.opens`, `engine/hub/style.cpp`): a game gives nothing for it. On a phone's Demos page it stands for "in the game", which the narrow row leaves out. A new button with a link into the game is
-made by `game_button`, never written out.
+made by `game_button`, never written out. Every Watch and Play that stays in the page is a button too, with a
+browser's window before its word (`page_button`, `.inpage`). A hub that serves no viewer has none on its
+Demos page: there the demo's page is "Details".
 
 **Why a relay stopped.** The TV nodes the hub starts (`hub_relays`) each write their own log,
 `relay-<port>.log`. Every new line of it is said on the hub's terminal with the server's address

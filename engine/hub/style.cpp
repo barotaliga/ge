@@ -62,7 +62,11 @@ color:var(--ink);text-transform:uppercase;white-space:nowrap}.brand:hover{text-d
 /* the hub's mark, the look's own shape: beside its name, and on each button that opens the installed
    game (game_button, pages.cpp) in the colour of its word */
 .opens::before{content:"";display:inline-block;width:1.15em;height:1.15em;border-radius:50%;
-background:currentColor;vertical-align:-.2em}.btn.opens::before{margin-right:.55em}
+background:currentColor;vertical-align:-.2em}:is(.btn.opens,.inpage)::before{margin-right:.55em}
+/* a browser's window, on each button that watches or plays in the page (page_button) */
+.inpage::before{content:"";display:inline-block;width:1.25em;height:1.15em;background:currentColor;
+vertical-align:-.2em;--w:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath fill-rule='evenodd' d='M3 1h18a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM3.6 8.6v9.8h16.8V8.6zM4 3.7h2.4v2.4H4zM8 3.7h2.4v2.4H8z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+-webkit-mask:var(--w);mask:var(--w)}
 .brand::before{content:"";width:26px;height:26px;flex:none;border-radius:50%;
 background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 45%,#000))}
 :root[data-look=arena] :is(.brand,.opens)::before{border-radius:0;
@@ -158,9 +162,9 @@ tr.team td{font:700 17px var(--display);padding:5px 4px}
 background:var(--panel2);color:var(--ink);border:1px solid var(--line);font:600 13px/1 var(--display);
 text-transform:uppercase;letter-spacing:.08em;cursor:pointer;white-space:nowrap}
 .btn:hover{text-decoration:none;border-color:var(--accent);color:var(--accent)}
-.btn.watch,.btn.play,form.search button:where(:not(.pick)),.acct button:where(:not(.pick)){background:var(--accent);color:var(--accent-ink);
+.btn.watch,form.search button:where(:not(.pick)),.acct button:where(:not(.pick)){background:var(--accent);color:var(--accent-ink);
 border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
-.btn.watch:hover,.btn.play:hover,form.search button:where(:not(.pick)):hover,.acct button:where(:not(.pick)):hover{filter:brightness(1.08);
+.btn.watch:hover,form.search button:where(:not(.pick)):hover,.acct button:where(:not(.pick)):hover{filter:brightness(1.08);
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
 .plays,.sizes{display:flex;gap:inherit}
@@ -411,7 +415,7 @@ html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .skin p a,.skin .addr a,.skin .small a{color:var(--dim)}
 .skin .btn{border-radius:0;border-width:2px;background:rgba(0,0,0,.45);padding:8px 10px;box-shadow:none}
 .skin .btn.opens:not(.watch)::before{background:var(--ink)}
-.skin .btn.watch,.skin .btn.play{background:var(--accent);border-color:var(--accent);box-shadow:none}
+.skin .btn.watch{background:var(--accent);border-color:var(--accent);box-shadow:none}
 :root .skin .map,:root.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
 .map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}
 .skin .mapname{--gl:32px;text-shadow:none}.skin .phase{border-radius:0}.skin main.watch h2,.skin main.watch .gl{--gl:16px}

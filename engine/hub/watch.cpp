@@ -613,7 +613,7 @@ std::string own_map_form(const Site& site, const std::string& only) {
              ">" + html_escape(g.name) + "</option>";
     h += "</select>";
   }
-  return h + "<button>Play</button></form>" + free_note(site);
+  return h + "<button class=\"inpage\">Play</button></form>" + free_note(site);
 }
 
 Answer play_list(const HubSpec& spec, const Site& site, const std::string& only) {

@@ -567,6 +567,7 @@ void run(gl::Lab& lab) {
   const fs::path viewer = fs::temp_directory_path(made_ec) / "ge-hub-pages-viewer";
   fs::create_directories(viewer, made_ec);
   std::ofstream(viewer / "shooters_edge_play.js") << "// the player\n";
+  std::ofstream(viewer / "shooters_edge_viewer.js") << "// the viewer\n";
   const std::vector<GamePage> games = game_pages(index, archive, viewer);
   fs::remove_all(viewer, made_ec);
   int with_switch = 0;

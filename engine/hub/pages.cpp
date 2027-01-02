@@ -332,14 +332,17 @@ std::string game_button(const HubSpec& spec, const std::string& way, const std::
          word + "</a>";
 }
 
+std::string page_button(const std::string& href, const std::string& word) {
+  return "<a class=\"btn watch inpage\" href=\"" + href + "\" title=\"In this browser\">" + word +
+         "</a>";
+}
+
 std::string ways_in(const HubSpec& spec, const gn::Status& s, const std::string& addr,
                     bool page_forward, const GameSkin* skin) {
   const std::string at = html_escape(addr), of = link_query(spec, s);
   std::string h = game_button(spec, "join/" + at + of, letters_html(skin, "Join")) +
                   game_button(spec, "spectate/" + at + of, letters_html(skin, "Spectate"));
-  if (page_forward)
-    h += "<a class=\"btn play\" href=\"/join/" + at + "\">" + letters_html(skin, "Play here") +
-         "</a>";
+  if (page_forward) h += page_button("/join/" + at, letters_html(skin, "Play here"));
   return h;
 }
 
@@ -654,8 +657,9 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     h += "</td><td>";
     h += length;
     h += "</td><td><div class=\"act\">";
-    // The page's own viewer, when served, is the way in; the game's link is the small one. A run
-    // has no game link: Watch is its one way in.
+    // The page's own viewer, when served, is the way in, the game beside it. With none the demo's
+    // page has only its scores and pictures to show. A run has no game link: Watch is its one way
+    // in.
     std::string in_game;
     if (!r->run) {
       in_game = game_button(
@@ -664,12 +668,12 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     }
     const bool in_page = r->run || viewer;
     if (in_page) {
-      h += "<a class=\"btn watch\" href=\"/demo/" + r->sha + "\">Watch</a>" + in_game;
+      h += page_button("/demo/" + r->sha, "Watch") + in_game;
     } else {
-      h += in_game + "<a class=\"small\" href=\"/demo/" + r->sha + "\">Watch</a>";
+      h += in_game + "<a class=\"btn\" href=\"/demo/" + r->sha + "\">Details</a>";
     }
     h += save_glyph("/" + row_path(*r));
-    if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
+    if (r->radar) h += "<a class=\"btn\" href=\"/radar/" + r->sha + "\">Map</a>";
     h += "</div></td></tr>";
   }
   h += "</table>";

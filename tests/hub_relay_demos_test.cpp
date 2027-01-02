@@ -359,14 +359,16 @@ TEST(demos_page_puts_watch_first_when_the_hub_serves_a_viewer) {
   std::string page = demos_page(site, s, "/demos");
   CHECK(has(page, "<a class=\"btn opens\" href=\"test-game://demo/" + row.sha +
                       "\" title=\"Opens Test Game\">Watch<span> in the game</span></a>"));
-  CHECK(!has(page, "<a class=\"btn watch\""));
+  CHECK(!has(page, "class=\"btn watch"));  // no viewer: nothing says it plays in the page
+  CHECK(has(page, ">Details</a>"));
   const fs::path viewer = dir / "viewer";
   fs::create_directories(viewer);
   std::ofstream(viewer / "test_game_viewer.js") << "// the loader\n";
   std::ofstream(viewer / "test_game_viewer.wasm", std::ios::binary) << std::string("\0asm", 4);
   site.viewer_dir = viewer.string();
   page = demos_page(site, s, "/demos");
-  CHECK(has(page, "<a class=\"btn watch\" href=\"/demo/" + row.sha + "\">Watch</a>"));
+  CHECK(has(page, "<a class=\"btn watch inpage\" href=\"/demo/" + row.sha +
+                      "\" title=\"In this browser\">Watch</a>"));
   CHECK(has(page, "<a class=\"btn opens\" href=\"test-game://demo/" + row.sha +
                       "\" title=\"Opens Test Game\">Watch<span> in the game</span></a>"));
   ge::test::clear_dir(dir);

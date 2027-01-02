@@ -40,6 +40,9 @@ std::string link_query(const HubSpec& spec, const net::Status& s);
 // is told from one that plays in the page. `filled`: the page's main button.
 std::string game_button(const HubSpec& spec, const std::string& way, const std::string& word,
                         bool filled = false);
+// A button that watches or plays in the page itself: `href` the page, already escaped, `word` its
+// HTML, which the stylesheet puts a browser window before.
+std::string page_button(const std::string& href, const std::string& word);
 // The ways onto the server of `s` at `addr`, the same for a full one and an empty one: Join and
 // Spectate open the game on this computer (link.hpp), Play here plays in the page when a forwarder
 // reaches it (`page_forward`).
