@@ -34,7 +34,8 @@ a new game costs one description of itself, not one a neighbour.
 
 The last row is in for monsters (`classic/monster_parts.hpp`, a table a game in its `defs/`): a new
 game writes its own table and the pairing is found from it. A part a game has nobody for falls to a
-named wider part, else the map keeps its own. Weapons and items still have tables of columns.
+named wider part, else the map keeps its own. Weapons and items still have
+tables of columns for three games; M61ab makes each game lend its own rows.
 
 ## A 3D weapon in a sprite game
 
