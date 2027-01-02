@@ -63,6 +63,7 @@
 #include "shooters_edge/client/window/args.hpp"
 #include "shooters_edge/client/world/world_models.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/view/hand.hpp"
 
 namespace shooters_edge::client {
 
@@ -80,6 +81,10 @@ struct DemoVideoOptions {
   // The HUD as the player set it (its places, the frag feed and the team overlay on or off,
   // `hud_sbar`): the video's HUD starts as a copy. Null: the stock table.
   const ::shooters_edge::hud::Hud* hud_from = nullptr;
+  // The weapon in the recorded player's hand, held as these settings have the player's own
+  // (`r_viewmodel_*`; movie_hand.hpp); null: none is drawn. A game that draws it itself (Quake III
+  // Arena) does so either way.
+  const ::shooters_edge::view::ViewSettings* hand = nullptr;
   int width = 1280, height = 720;
   double fps = 30;
   std::string codec = "auto";  // capture/video.hpp: auto, h264, hevc, av1; "" uncompressed (.mkv)
@@ -208,7 +213,8 @@ std::vector<std::string> demo_video_lines(const DemoVideoOptions& o, const DemoV
 // says how far it is, and ends when the window has.
 int demo_video_main(ge::console::Console& console, const Args& args, const SearchPath& files,
                     const shooters_edge::look::Picture& picture, const DemoPlayback& playback,
-                    const ::shooters_edge::hud::Hud* hud = nullptr);
+                    const ::shooters_edge::hud::Hud* hud = nullptr,
+                    const ::shooters_edge::view::ViewSettings* hand = nullptr);
 
 // The words' type: classic-enhance's copy of the packs' glyph sheet in the packs' cache, else
 // the packs' own as `game`'s client row reads it; `from` says which ("charset" with neither:

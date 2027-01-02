@@ -118,6 +118,16 @@ TEST(the_crosshair_stands_where_the_screen_says_the_eye_looks) {
   client::draw_q3_hud(dl, art, ops, 640, 960);
   const ui::Rect at = dl.cmds()[0].box.rect;
   CHECK(at.w == 24 && at.x == 388 && at.y == 488);
+  // Told nothing: the middle of the screen, tall or wide, though a tall one holds the field's
+  // halves apart.
+  art.aim_at.reset();
+  for (const auto& [w, h] : {std::pair{640, 960}, {320, 570}, {1280, 720}}) {
+    dl.begin(w, h);
+    client::draw_q3_hud(dl, art, ops, w, h);
+    const ui::Rect mid = dl.cmds()[0].box.rect;
+    CHECK(std::abs(mid.x + mid.w / 2 - float(w) / 2) < 0.01F);
+    CHECK(std::abs(mid.y + mid.h / 2 - float(h) / 2) < 0.01F && mid.w == mid.h);
+  }
 }
 
 // crosshair_image: the player's own picture stands for every mark, over another game's too.
