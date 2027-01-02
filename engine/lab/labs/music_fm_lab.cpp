@@ -289,12 +289,12 @@ void run(gl::Lab& lab) {
   std::string error;
   ge::vfs::LumpDirectory lumps;
   if (!core::share_file(archive, bytes)) {
-    lab.fail("the archive cannot be read", "give archive= the path of an IWAD or a PWAD.");
+    lab.fail("the archive cannot be read", "next: give archive= the path of an IWAD or a PWAD.");
     return;
   }
   const std::span<const uint8_t> all{bytes.data(), bytes.size()};
   if (!ge::vfs::read_lumps(all, &lumps, &error)) {
-    lab.fail(error, "give archive= the path of an IWAD or a PWAD.");
+    lab.fail(error, "next: give archive= the path of an IWAD or a PWAD.");
     return;
   }
   const auto find = [&](const std::string& name) {
@@ -305,7 +305,7 @@ void run(gl::Lab& lab) {
   };
   auto bank = std::make_shared<FmBank>();
   if (!read_fm_bank(find(lab.arg("bank")), lab.arg("bank"), bank.get(), &error)) {
-    lab.fail(error, "give bank= the name of its instruments.");
+    lab.fail(error, "next: give bank= the name of its instruments.");
     return;
   }
   const std::string& name = lab.arg("song");
