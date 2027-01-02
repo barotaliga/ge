@@ -343,9 +343,10 @@ A page cannot tell that a link opened nothing without script, so every page with
 its foot what to do on a computer that does not know them.
 
 **The mark on a button that opens the game** (`game_button`, `engine/hub/page_parts.hpp`). Join, Spectate,
-Watch in the game and Play in the game wear the mark that stands beside the hub's name, in front of their
-word, so they are told from Watch and Play here, which stay in the page. The mark is the look's own shape
-(`.opens`, `engine/hub/style.cpp`): a game gives nothing for it. On a phone's Demos page it stands for "in the game", which the narrow row leaves out. A new button with a link into the game is
+Watch and Play wear the mark that stands beside the hub's name when they open the installed game, in front of
+one short word; the tooltip and a screen reader say "Watch in <the game>". So they are told from the Watch and
+Play that stay in the page. The mark is the look's own shape
+(`.opens`, `engine/hub/style.cpp`): a game gives nothing for it. A new button with a link into the game is
 made by `game_button`, never written out. Every Watch and Play that stays in the page is a button too, with a
 browser's window before its word (`page_button`, `.inpage`). A hub that serves no viewer has none on its
 Demos page: there the demo's page is "Details".
@@ -585,7 +586,7 @@ recording once (a second visitor joins the fetch; 64 MB at most, failed after 15
 on a page that counts the kilobytes and refreshes each second; the bytes go through the game's
 `demo_pack` into the archive tagged `relay` and the reader is sent to the demo's own page. A
 failed fetch says why with a Try again, and an ask more than 10 s later starts it again. With a
-web viewer served, every Demos row's main button is Watch in the page, "Watch in the game" the
+web viewer served, every Demos row's main button is Watch in the page, Watch with the game's mark the
 second button (`tests/hub_relay_demos_test.cpp`).
 
 MAPS THE HUB LACKS (`engine/hub/map_backends.hpp`). The content packs are made from the packs

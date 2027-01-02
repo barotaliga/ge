@@ -36,10 +36,12 @@ std::string scoreboard_html(const HubSpec& spec, const net::Status& s,
 // "".
 std::string link_query(const HubSpec& spec, const net::Status& s);
 // A button that opens the installed game, `way` the link after its scheme ("join/10.0.0.5:27500"),
-// already escaped for HTML; `word` its HTML, which the stylesheet puts the hub's mark before, so it
-// is told from one that plays in the page. `filled`: the page's main button.
-std::string game_button(const HubSpec& spec, const std::string& way, const std::string& word,
-                        bool filled = false);
+// already escaped for HTML; `word` one word ("Watch"), in `skin`'s letters when the page wears one,
+// which the stylesheet puts the hub's mark before, so it is told from one that plays in the page.
+// The tooltip and a screen reader say it whole ("Watch in <the game>"). `filled`: the page's main
+// button.
+std::string game_button(const HubSpec& spec, const std::string& way, std::string_view word,
+                        const GameSkin* skin = nullptr, bool filled = false);
 // A button that watches or plays in the page itself: `href` the page, already escaped, `word` its
 // HTML, which the stylesheet puts a browser window before.
 std::string page_button(const std::string& href, const std::string& word);

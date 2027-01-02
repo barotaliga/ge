@@ -431,7 +431,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
        game_button(spec,
                    "tv/" + html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
                        (source ? link_query(spec, source->status) : std::string()),
-                   "Watch in the game", true) +
+                   "Watch", nullptr, true) +
        "</p>";
   if (!listed.empty()) {
     h += "<p class=\"small\">This channel plays its recordings in order and everyone sees the "
@@ -530,7 +530,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     h += "<p class=\"act\">" +
          game_button(
              spec, "demo/" + r->sha + (link_host(site.host) ? "?hub=" + site.host : std::string()),
-             "Play in the game", true) +
+             "Play", nullptr, true) +
          "</p>";
   }
   std::string players = "<h3>Players</h3><ul class=\"also\">";
@@ -825,7 +825,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, in
   }
   h += "<p class=\"act\">" +
        game_button(spec, "join/" + html_escape(gn::to_string(server)) + link_query(spec, s),
-                   "Join in the game") +
+                   "Join") +
        "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
