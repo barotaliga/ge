@@ -2,6 +2,36 @@
   "about": "Units of MPL code that tools/similarity.mjs audit flags and a reviewer found to be an idiom or a coincidence, never a copy (lift skill § The audit). Each says why in words about OUR code. A unit is matched by file and name; one that rises above its listed level is flagged again. Never list a unit to make a rewrite pass.",
   "reviewed": [
     {
+      "file": "engine/mod/wasm/validate.cpp",
+      "name": "numeric",
+      "level": "warn",
+      "why": "numbers: WebAssembly opcode ranges, defined by the WebAssembly specification; a large table of numbers holds them too"
+    },
+    {
+      "file": "tests/texgen_look_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "numbers: the test's own round grey levels; a large table of numbers holds them too"
+    },
+    {
+      "file": "engine/wind/sources.cpp",
+      "name": "source_at",
+      "level": "warn",
+      "why": "struct: a short switch over our three kinds of wind source, each calling its own function, then the length of a vector"
+    },
+    {
+      "file": "engine/water/swim.cpp",
+      "name": "immersion",
+      "level": "warn",
+      "why": "struct: four plain returns, one for each of feet, waist and eyes under water"
+    },
+    {
+      "file": "games/fall_line/kits/skier/pilot.cpp",
+      "name": "lay_pilot_plan",
+      "level": "warn",
+      "why": "struct: loops over a track's points with the neighbour before and after, about a skier's line"
+    },
+    {
       "file": "engine/account/matches.cpp",
       "name": "bytes_of",
       "level": "warn",
