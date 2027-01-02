@@ -1,7 +1,8 @@
 // An upright demo video's small screens: where they stand, what is drawn on them, lines broken.
 //
 // ge:summary The upright demo video's HUD over the whole picture, its words where no site covers
-// ge:keywords upright phone demo-video status-bar crosshair view_over_bars clear-part wrap chat stand_in size-word
+// ge:keywords upright phone demo-video status-bar crosshair view_over_bars
+// ge:keywords clear-part wrap chat stand_in size-word
 // ge:skill shooter replay
 #include "capture/phone.hpp"
 #include "check.hpp"
