@@ -75,10 +75,12 @@ bool rank_archives(SearchPath& path) {
   if (std::is_sorted(order.begin(), order.end())) return false;
   std::sort(order.begin(), order.end());
   std::vector<ge::vfs::Source> ranked;
+  ranked.reserve(order.size());
   for (const auto& [place, i] : order) ranked.push_back(std::move(sources[i]));
   std::move(ranked.begin(), ranked.end(), sources.begin() + std::ptrdiff_t(path.guest_sources));
   // The index is made again as the sources are shut and opened.
   std::vector<bool> shut;
+  shut.reserve(sources.size());
   for (const ge::vfs::Source& s : sources) shut.push_back(s.shut);
   ge::vfs::shut_sources(&path.vfs, std::vector<bool>(sources.size(), true));
   ge::vfs::shut_sources(&path.vfs, shut);
