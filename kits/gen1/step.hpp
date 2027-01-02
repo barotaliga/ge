@@ -30,4 +30,7 @@ void slide_along(Level& level, Body& body);
 
 void move_up_down(Level& level, Body& body);
 
+// Stops a missile where it is, and tells the game.
+void burst(Level& level, Body& missile);
+
 }  // namespace ge::gen1

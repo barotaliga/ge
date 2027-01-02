@@ -1,6 +1,6 @@
 ---
 name: gen1
-description: "Use for kits/gen1 in gameengine2: the first engine generation's file forms, shared by Doom and Doom II: a map's ten lumps read into one checked view (kits/sectors' rooms and walls, the things, the tree and its side-of-a-cut test, the grid of blocks, the sight table), pictures kept in columns, floors, patch lists and wall pictures put together from patches, sampled sounds, where a wall's picture hangs, the fixture writers and the gen1-map lab; and the generation's own rules of a body in a level: its sine table and list of chance, bodies and their blocks, walls, steps, drops, the slide, falling, paths, sight, auto-aim and shots, bit for bit. Load it before adding to the kit, before a game's module reads any of these lumps, and to decide whether a piece belongs in the kit, the engine or the module."
+description: "Use for kits/gen1 in gameengine2: the first engine generation's file forms, shared by Doom and Doom II: a map's ten lumps read into one checked view (kits/sectors' rooms and walls, the things, the tree and its side-of-a-cut test, the grid of blocks, the sight table), pictures kept in columns, floors, patch lists and wall pictures put together from patches, sampled sounds, where a wall's picture hangs, the fixture writers and the gen1-map lab; and the generation's own rules of a body in a level: its sine table and list of chance, bodies and their blocks, walls, steps, drops, the slide, falling, paths, sight, auto-aim and shots, and of how things act: states and their actions, noise, a monster's look, chase and choice of attack, missiles thrown, bit for bit. Load it before adding to the kit, before a game's module reads any of these lumps, and to decide whether a piece belongs in the kit, the engine or the module."
 ---
 
 # The gen1 kit
@@ -24,6 +24,10 @@ names none: names, limits and tables are the module's, handed in (row M61; the l
 | `gen1/path.hpp/.cpp` | `along_path`: lines and bodies on a straight way, nearest first |
 | `gen1/sight.hpp/.cpp`, `gen1/aim.hpp/.cpp` | `sees`; `aim_along`, `aim_ahead`, `shoot_along` |
 | `gen1/order.hpp` | `take_turns`: one list of everything that acts, oldest first |
+| `gen1/cast.hpp/.cpp` | `Cast`: the game's lists of kinds and states; `make_body`, `enter_state`, `count_down` |
+| `gen1/noise.hpp/.cpp` | `spread_noise`: who a room heard last |
+| `gen1/monster.hpp/.cpp` | The actions `look`, `chase`, `face_target`; the ways it tries, when it strikes or shoots |
+| `gen1/missile.hpp/.cpp` | `throw_missile`, `burst_missile` |
 | `gen1/wall.hpp/.cpp` | `hang_pictures`: a line's two picture flags turned into the edges the form hangs pictures by |
 | `gen1/picture.hpp/.cpp` | Pictures in columns (`read_picture`, `flatten`) and floors (`read_flat`) |
 | `gen1/texture.hpp/.cpp` | The patch list, the wall picture lists, `find_texture`, `build_texture` |
@@ -34,7 +38,7 @@ names none: names, limits and tables are the module's, handed in (row M61; the l
 
 ## What belongs here
 
-Only the generation's own file forms, its own move, sight and aim, and the quirks that come with them. The maintainer's rule
+Only the generation's own file forms, its own move, sight and aim, how its things act, and the quirks that come with them. The maintainer's rule
 (2027-01-02): what another game could use goes lower.
 
 - **Anything drawn or animated is the engine's**: sprites with sides, palette pictures and their
@@ -60,6 +64,8 @@ Only the generation's own file forms, its own move, sight and aim, and the quirk
   is halved going east or north only, a path misses a block at a corner, sight mixes a level line's
   height with a place's x. Before changing one line of the move, sight or aim, have a comparison with
   the original that fails; a tidier rule that passes `make test` can still part from it.
+- **Every draw of `Chance::play` is a rule.** One more, one less or one in another place parts a recording
+  from its game. A new rule says how many it makes and when, and its test asks `play_place`.
 - **A try of a place has effects.** `fits_at` takes items and lets a missile do its harm even when it
   then refuses. Never call it to ask.
 - **The lists' order is play.** Bodies of a block are met newest first, a moved body is newest again,

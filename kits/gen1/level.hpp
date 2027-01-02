@@ -46,6 +46,25 @@ inline constexpr uint32_t kWeightless = 1024;
 inline constexpr uint32_t kOffGrid = 2048;  // on no block's list: nothing meets it
 inline constexpr uint32_t kCorpse = 4096;
 inline constexpr uint32_t kTeleporting = 8192;  // heights do not stop it
+inline constexpr uint32_t kAmbush = 1 << 14;    // hears, and waits until it sees
+inline constexpr uint32_t kJustHit = 1 << 15;   // shoots back at its first chance
+inline constexpr uint32_t kJustShot = 1 << 16;  // walks before it shoots again
+inline constexpr uint32_t kShadow = 1 << 17;    // half unseen: an aim at it strays
+
+inline constexpr int kForEver = -1;  // ticks of a state that does not end
+
+// The eight ways a monster walks, an eighth of a turn apart.
+enum class Way : uint8_t {
+  east,
+  north_east,
+  north,
+  north_west,
+  west,
+  south_west,
+  south,
+  south_east,
+  none
+};
 
 struct Body {
   Fixed x, y, z;  // z is the feet
@@ -58,6 +77,14 @@ struct Body {
   int player = kNone;
   int target = kNone;  // whom it is after; for a missile, who threw it
   int room = 0;
+  int health = 0;
+  // Its run of states and its mind (cast.hpp, monster.hpp).
+  int state = kNone, ticks = kForEver;
+  Way way = Way::east;  // it walks; what is just made faces east here whatever its facing
+  int steps = 0;        // left to take that way
+  int reaction = 0;     // tics of chase before it may shoot
+  int threshold = 0;    // tics of chase it keeps to its target
+  int last_looked = 0;  // the player it asked last
   // Kept by the level.
   int self = kNone;
   bool live = false;

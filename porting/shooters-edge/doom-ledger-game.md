@@ -47,13 +47,13 @@ Starting missing count, 2027-01-02, against main `7807752a`: 245 (185 at rank 1,
 | aim.window | what may be aimed at | the part of a body seen over and under the edges between, its middle | gen1 | M61l | done | rank 1; `gen1/aim.cpp` |
 | aim.trace | a shot's way | every line and body along it by distance; stops at a one-sided line or a closed gap | gen1 | M61l | done | rank 1; `gen1/path.cpp` |
 | aim.puff | what a hit leaves | a puff 4 units before the wall, blood 10 before the body; none on the sky | module | M61m | missing | rank 1 |
-| aim.spread | bullets spread | the difference of two random numbers, twice as wide for monsters | module | M61m | missing | rank 1 |
+| aim.spread | bullets spread | the difference of two random numbers, four times as wide for monsters | module | M61m | missing | rank 1 |
 | aim.melee | a punch's reach | 64, the saw one more; turns the player to what it hits | module | M61m | missing | rank 1 |
 | aim.sight | who sees whom | the table of rooms first, then a line from three quarters of the height through the tree, its opening shrinking | gen1 | M61l | done | rank 1; `gen1/sight.cpp` |
 | aim.blast | a burst | falls with the square distance to the body's edge, needs sight, height never counts | gen1 | M61m | missing | rank 1 |
 | aim.blast.spared | not by bursts | the cyberdemon and the spider mastermind | module | M61q | missing | rank 2 |
-| aim.noise | a shot wakes monsters | the sound fills rooms through open lines; one line that stops sound lets it half through, a second ends it | gen1 | M61n | missing | rank 1 |
-| aim.missile | a missile starts | 32 over the feet, half a step ahead, its frames a little random; a room with no space bursts it at once | gen1 | M61m | missing | rank 1 |
+| aim.noise | a shot wakes monsters | the sound fills rooms through open lines; one line that stops sound lets it half through, a second ends it | gen1 | M61n | done | rank 1; `gen1/noise.cpp` |
+| aim.missile | a missile starts | 32 over the feet, half a step ahead, its frames a little random; a room with no space bursts it at once | gen1 | M61m | done | rank 1; `gen1/missile.cpp` |
 | aim.missile.kin | spares its own kind | an imp's ball goes through no imp but does not hurt it; the two barons count as one kind | module | M61n | missing | rank 1 |
 | aim.help | the series' aim help and lag rules | for its hitscan weapons, with the original's own aim as the default | classic | M61u | missing | rank 2 |
 
@@ -130,22 +130,22 @@ Starting missing count, 2027-01-02, against main `7807752a`: 245 (185 at rank 1,
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| ai.state | a thing is a run of pictures | each state has a picture, a time in tics, an action and the next state; a state may last for ever or nothing | gen1 | M61n | missing | rank 1; the runs of pictures are the engine's (`engine.runs`); what a step does is the kit's |
-| ai.look | waiting | looks for a player in sight ahead, or behind when nearer than 64, or wakes at a noise; a mark on the thing makes it wait for sight even after noise | gen1 | M61n | missing | rank 1 |
-| ai.look.order | which player is found | looks at two players a try, going round | gen1 | M61n | missing | rank 1 |
-| ai.chase | walking after its target | 8 ways of walking, turned toward a step of 45 degrees at a time, a new way after a few steps or at a wall, the straight way first and back last | gen1 | M61n | missing | rank 1 |
-| ai.door | opening doors as it walks | a blocked step sets off the line that blocks, if monsters may use it | gen1 | M61n | missing | rank 1 |
-| ai.melee | near enough to strike | within 64 less 20 and the target's width, and in sight | gen1 | M61n | missing | rank 1 |
-| ai.missile | whether to shoot | by distance: nearer is likelier, at most 200 in 256 against; each kind may change the distance | gen1 | M61n | missing | rank 1 |
+| ai.state | a thing is a run of pictures | each state has a picture, a time in tics, an action and the next state; a state may last for ever or nothing | gen1 | M61n | done | rank 1; `gen1/cast.cpp`; the runs of pictures are the engine's (`engine.runs`); what a step does is the kit's |
+| ai.look | waiting | looks for a player in sight ahead, or behind when nearer than 64, or wakes at a noise; a mark on the thing makes it wait for sight even after noise | gen1 | M61n | done | rank 1; `gen1/monster.cpp`; in a single game about one in four looks for nobody the first time |
+| ai.look.order | which player is found | looks at two players a try, going round | gen1 | M61n | done | rank 1; `gen1/monster.cpp` |
+| ai.chase | walking after its target | 8 ways of walking, turned toward a step of 45 degrees at a time, a new way after a few steps or at a wall, the straight way first and back last | gen1 | M61n | done | rank 1; `gen1/monster.cpp` |
+| ai.door | opening doors as it walks | a blocked step sets off the line that blocks, if monsters may use it | gen1 | M61n | done | rank 1; `gen1/monster.cpp`; the game's `Cast::use_line` says what opens |
+| ai.melee | near enough to strike | within 64 less 20 and the target's width, and in sight | gen1 | M61n | done | rank 1; `gen1/monster.cpp` |
+| ai.missile | whether to shoot | by distance: nearer is likelier, at most 200 in 256 against; each kind may change the distance | gen1 | M61n | done | rank 1; `gen1/monster.cpp`; a kind's own distance is `Kind::counts_as` |
 | ai.missile.kinds | each kind's own chance | the arch-vile only within 896, the revenant not within 196, the cyberdemon, spider and lost soul twice as often | module | M61q | missing | rank 2 |
-| ai.just.hit | answers a hit at once | the first chance after pain shoots | gen1 | M61n | missing | rank 1 |
-| ai.just.shot | walks between shots | but on the highest skill | gen1 | M61n | missing | rank 1 |
-| ai.threshold | keeps to one target | 100 tics after it was hurt | gen1 | M61n | missing | rank 1 |
-| ai.sleep | tries again for a player | when its target is dead or gone it goes back to waiting | gen1 | M61n | missing | rank 1 |
+| ai.just.hit | answers a hit at once | the first chance after pain shoots | gen1 | M61n | done | rank 1; `gen1/monster.cpp` |
+| ai.just.shot | walks between shots | but on the highest skill | gen1 | M61n | done | rank 1; `gen1/monster.cpp` |
+| ai.threshold | keeps to one target | 100 tics after it was hurt | gen1 | M61n | done | rank 1; `gen1/monster.cpp`; the game sets it |
+| ai.sleep | tries again for a player | when its target is dead or gone it goes back to waiting | gen1 | M61n | done | rank 1; `gen1/monster.cpp` |
 | ai.fast | the highest skill and `-fast` | demons twice as fast, three kinds of ball at speed 20, no wait between shots | module | M61o | missing | rank 1 |
 | ai.respawn | monsters that come back | the highest skill and `-respawn`: after 12 seconds at least, where they first stood, in green fog | module | M61o | missing | rank 1 |
 | ai.float | those that fly | float up or down toward their target | gen1 | M61q | missing | rank 2 |
-| ai.shadow | a target half unseen | the aim strays | gen1 | M61n | missing | rank 1 |
+| ai.shadow | a target half unseen | the aim strays | gen1 | M61n | done | rank 1; `gen1/monster.cpp`, `missile.cpp` |
 | ai.raise | raised from the dead | the death run backward, then it walks; the original can raise a crushed one that walks through bodies: kept | module | M61z | missing | rank 3 |
 | ai.count | kills counted | a raised monster counts again and a skull spat by a pain elemental does too, as in the original | module | M61o | missing | rank 1 |
 | ai.sounds | waking, hurt, death and idle sounds | several to pick from for some kinds; the two big ones heard at full strength everywhere | module | M61n | missing | rank 1 |
