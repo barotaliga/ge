@@ -47,6 +47,7 @@
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/held/own_missiles.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/movie/movie_hand.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/games/q2/defs/q2_hook.hpp"
 #include "shooters_edge/hud/art.hpp"
@@ -598,6 +599,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   if (const se::Hud* from = o.hud_from; from != nullptr) {  // the player's places and choices
     for (size_t i = 0; i < hud.layout.size() && i < from->layout.size(); ++i)
       hud.layout[i].place = from->layout[i].place;
+    hud.crosshair = from->crosshair;
     hud.look = from->look, hud.viewsize = from->viewsize, hud.sbar = from->sbar;
     hud.swap = from->swap, hud.vitals = from->vitals, hud.guns = from->guns;
     hud.guns_all = from->guns_all, hud.ammo_all = from->ammo_all;
@@ -606,18 +608,13 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     hud.names_short = from->names_short, hud.names_prefixes = from->names_prefixes;
   }
   hud.chat = nullptr;  // the window's chat lines are not the recording's
-  // Upright, the words and the bars are drawn on screens of their own (demo_upright.hpp) and the
+  // Upright, the HUD and the words are drawn on screens of their own (demo_upright.hpp) and the
   // camera is turned on its side.
   const bool upright = ge::capture::upright(o.width, o.height);
   const PhoneScreens screens_at = phone_screens(o.width, o.height);
+  if (upright) fit_phone(hud);
   const int hud_w = screens_at.hud.width, hud_h = screens_at.hud.height;
   const int words_w = screens_at.words.width, words_h = screens_at.words.height;
-  if (const int cross = hud.layout.find("crosshair"); upright && cross >= 0) {
-    const ge::ui::Vec2 off = middle_from(screens_at.hud, o.width, o.height);
-    const float unit = hud.layout.frame(hud_w, hud_h, se::hud_style()).scale;
-    ge::hud::ElementPlace& at = hud.layout[static_cast<size_t>(cross)].place;
-    at.x += off.x / unit, at.y += off.y / unit;
-  }
   // The frag feed's death lines, the recording's game's.
   game_obituaries(hud, *(o.game != nullptr ? *o.game : home_adapter()).game);
   const PlaceNames no_places;  // the team overlay's places: none read for a video
@@ -653,16 +650,23 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     load_effects(files, book, faults);
   }
   fx_state.book = &book;
+  MovieHand hand;  // his weapon
+  view::ViewSettings hand_look;
+  if (o.hand != nullptr) {
+    hand.open(o.game != nullptr ? *o.game : home_adapter(), files);
+    hand_look = *o.hand;
+    hand_look.classic = look::look_of(look) == look::Look::classic;
+    hand_look.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
+  }
   const DemoState& read = t.demo.state;  // the last frame read (what is heard)
   // A game's recording's own bar (game_screen.hpp: Quake II's, from its program).
   const GameScreens screens = make_game_screens({.files = &files});
   if (o.hud)
     for (const auto& sc : screens) sc->pictures(pics);
-  if (upright)
-    for (const auto& sc : screens) {
-      const ge::ui::Vec2 off = middle_from(screens_at.hud, o.width, o.height);
-      sc->aim_at = {static_cast<float>(hud_w) / 2 + off.x, static_cast<float>(hud_h) / 2 + off.y};
-    }
+  if (upright)  // a tall screen's field has its two halves apart: the middle told
+    for (const auto& sc : screens)
+      sc->aim_at = {static_cast<float>(hud_w) / 2, static_cast<float>(hud_h) / 2};
+  bool risen = false;  // the view's lift over the classic bars is known (`view_over_bars`)
 
   double from = std::max(o.from_s, 0.0);  // the clip's start on the demo's timeline, s
   double length = o.seconds;              // its length (0: to the end)
@@ -687,6 +691,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
       }
       world.reset();
       last = -1;
+      hand.cut();
       demo_fx = {};
       const std::vector<uint8_t> palette = std::move(fx_state.palette);
       fx_state = {};
@@ -788,7 +793,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
         (!world || s.models.size() != world_models || figures_due(world.get(), made, read, true))) {
       world.reset();
       world = create_world_draw(device, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, look,
-                                {}, error, demo_models(read, made),
+                                hand.models(), error, demo_models(read, made),
                                 o.game != nullptr ? *o.game : home_adapter());
       if (!world) return false;
       if (o.sound) hear_liquids(*world, synth, o.volume);
@@ -827,8 +832,12 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
         map->bsp.map.entities.empty() ? "" : map->bsp.map.entities[0].get("message");
     // Upright, whose eyes these are and how the match stands are said there too: the HUD's own
     // letters for them are too small on a phone.
+    // Its crosshair goes up with the view while the classic bar stands over its HUD.
+    ge::hud::CrosshairSettings cross = hud.crosshair;
+    cross.offset[1] -= double(hud.layout.view_rise) * 480 / hud_h;
     const GameScreen* own_bar =
-        hud_drawn ? draw_recorded_bar(screens, hud_out, read, nullptr, 0, at, hud_w, hud_h, {})
+        hud_drawn ? draw_recorded_bar(screens, hud_out, read, nullptr, 0, at, hud_w, hud_h, {},
+                                      shown_crosshair(hud) != nullptr ? &cross : nullptr)
                   : nullptr;
     const bool told_by_bar = own_bar != nullptr && own_bar->says_watched();
     std::vector<CaptionLine> said =
@@ -841,8 +850,9 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
       read_lines = wrap_newest(std::move(read_lines), phone_columns(screens_at.words), left);
     }
     if (hud_drawn) {
-      if (own_bar != nullptr)
-        draw_status_over(hud_out, hud, own_bar->worn_over(), Screen2D{}, hud_w, hud_h);
+      const bool worn = own_bar != nullptr && draw_status_over(hud_out, hud, own_bar->worn_over(),
+                                                               Screen2D{}, hud_w, hud_h);
+      if (worn) view.shift_y = se::view_over_bars(hud, hud_h);
       overlay_frame(hud, read, no_places);
       own_screen_says(hud, own_bar);
       if (upright && o.text) hud.watching.clear(), hud.teamscores.clear();  // the corner's
@@ -850,10 +860,22 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
       if (own_bar != nullptr) se::keep_overlays_only(hud);
       const ge::hud::Frame f = hud.layout.frame(hud_w, hud_h, se::hud_style());
       // The frag feed kept under the corner's words, as the window keeps it under its notify lines.
-      const float words = caption_bottom(glyphs, words_h, said.size(), read_lines.size()) *
-                          screens_at.words.scale / screens_at.hud.scale;
+      const float words =
+          below_words(screens_at, caption_bottom(glyphs, words_h, said.size(), read_lines.size()));
       const ge::hud::ElementPlace kept = se::feed_below(hud, f, words);
+      if (own_bar == nullptr && !risen) {  // measured once unseen, so the first picture has it
+        ge::ui::DrawList unseen;
+        unseen.begin(hud_w, hud_h);
+        hud.layout.draw(unseen, f, se::hud_style(art));
+        se::view_over_bars(hud, hud_h);
+        risen = true;
+      }
       hud.layout.draw(hud_out, f, se::hud_style(art));
+      draw_hud_crosshair(hud_out, hud, hud_w, hud_h);
+      if (own_bar == nullptr)  // the view over the classic bars, as in the window
+        view.shift_y = se::view_over_bars(hud, hud_h);
+      else if (!worn)
+        hud.layout.view_rise = 0;
       se::restore_feed(hud, kept);
     }
     if (o.text || o.messages) {
@@ -898,7 +920,9 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     if (s.module != nullptr)
       own_muzzle_fx(own_hand, fx_of(s.module->id), world_own_muzzle(world.get()), view, fx_state,
                     fx);
-    draw_world(device, *world, view, fx, nullptr, 1.0 / o.fps, overlay, out.view);
+    const view::HandFrame* held =
+        o.behind > 0 ? nullptr : hand.recorded(s, hand_look, view, at, 1.0 / o.fps, fx_state, fx);
+    draw_world(device, *world, view, fx, held, 1.0 / o.fps, overlay, out.view);
     const ge::gpu::Image img = ge::gpu::read_now(device, out);
     const ge::lab::Picture p{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
     if (gif)

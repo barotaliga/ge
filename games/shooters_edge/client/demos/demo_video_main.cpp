@@ -148,7 +148,8 @@ struct Beside {
 
 int demo_video_main(ge::console::Console& console, const Args& args, const SearchPath& files,
                     const shooters_edge::look::Picture& picture, const DemoPlayback& playback,
-                    const ::shooters_edge::hud::Hud* hud) {
+                    const ::shooters_edge::hud::Hud* hud,
+                    const ::shooters_edge::view::ViewSettings* hand) {
   const VideoSettings& video = playback.video;
   // A video draws in the newer look, then video.cfg, then the + words again (video_cfg.hpp).
   std::error_code ec;
@@ -186,6 +187,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   }
   o.hud = video.hud;
   o.hud_from = hud;
+  o.hand = hand;
   const shooters_edge::profiles::GameProfile* game =
       shooters_edge::profiles::find_game(args.profile);
   if (game != nullptr) o.game = &adapter_of(*game);  // its own recordings (Quake II's too)

@@ -103,15 +103,17 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
         !op.square;
     return field.fit({op.x, op.y, op.w, op.h}, side_of(op.anchor), fills);
   };
-  // A square op keeps its shape about its centre, which `aim_at` moves with the field's middle.
+  // A square op (the crosshair) keeps its shape about its centre, its place told from where the
+  // eye looks: on a tall screen the field's middle is not the screen's.
+  const ge::ui::Vec2 eye = art.aim_at.value_or(
+      ge::ui::Vec2{static_cast<float>(width) / 2, static_cast<float>(height) / 2});
   const auto shaped = [&](const hud::Q3HudOp& op) {
     const ge::ui::Rect r{op.x, op.y, op.w, op.h};
     if (!op.square) return fit(r);
     ge::ui::Rect at = field.square(fit, r);
-    if (art.aim_at) {
-      at.x = art.aim_at->x + (op.x - hud::kQ3FieldWidth / 2) * (at.w / op.w);
-      at.y = art.aim_at->y + (op.y - hud::kQ3FieldHeight / 2) * (at.h / op.h);
-    }
+    const float wide = art.keep_shape ? at.w / op.w : fit.sx;  // stretched: its offset too
+    at.x = eye.x + (op.x + op.w / 2 - hud::kQ3FieldWidth / 2) * wide - at.w / 2;
+    at.y = eye.y + (op.y + op.h / 2 - hud::kQ3FieldHeight / 2) * (at.h / op.h) - at.h / 2;
     return at;
   };
   const auto whole = [&](std::string_view name, const hud::Q3HudOp& op) {

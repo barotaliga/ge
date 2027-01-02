@@ -1,17 +1,19 @@
 // An upright demo video's small screens: where they stand, what is drawn on them, lines broken.
 //
-// ge:summary The upright demo video's HUD and words kept in the part no site covers
-// ge:keywords upright phone demo-video clear-part wrap chat stand_in size-word
+// ge:summary The upright demo video's HUD over the whole picture, its words where no site covers
+// ge:keywords upright phone demo-video status-bar crosshair view_over_bars clear-part wrap chat stand_in size-word
 // ge:skill shooter replay
 #include "capture/phone.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/demos/demo_upright.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
 #include "shooters_edge/client/window/args.hpp"
+#include "shooters_edge/hud/layout.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -19,6 +21,7 @@ namespace {
 namespace cl = shooters_edge::client;
 namespace cap = ge::capture;
 namespace ui = ge::ui;
+namespace hud = shooters_edge::hud;
 
 TEST(upright_is_a_size_and_goes_to_the_program_that_makes_it) {
   int w = 0, h = 0;
@@ -34,28 +37,56 @@ TEST(upright_is_a_size_and_goes_to_the_program_that_makes_it) {
   CHECK(webm.size() == 1 && webm[0].find("\"a-phone.mp4\"") != std::string::npos);
 }
 
-TEST(nothing_on_the_small_screens_reaches_what_a_site_covers) {
+TEST(the_words_stay_out_of_what_a_site_covers) {
   for (const int width : {1080, 540}) {
     const int height = width * 16 / 9;
-    const cl::PhoneScreens both = cl::phone_screens(width, height);
-    for (const cl::PhoneScreen* s : {&both.hud, &both.words}) {
-      ui::DrawList small, out;
-      small.begin(s->width, s->height);
-      const auto w = static_cast<float>(s->width), h = static_cast<float>(s->height);
-      small.rect({-50, h - 24, w + 100, 60}, ui::hex(0xffffff));  // past every edge but the top
-      small.line({0, 0}, {w * 2, 0}, 4, ui::hex(0xffffff));
-      out.begin(width, height);
-      cl::stand_in(small, *s, out);
-      CHECK(out.size() == 2);
-      const float right = s == &both.hud ? 0.82f : 0.94f;
-      for (const ui::Cmd& c : out.cmds()) {
-        CHECK(c.clip.x >= 0.06f * float(width) - 1 && c.clip.right() <= right * float(width) + 1);
-        CHECK(c.clip.y >= 0.14f * float(height) - 1 &&
-              c.clip.bottom() <= 0.65f * float(height) + 1);
-      }
-      CHECK(std::abs(out.cmds()[0].clip.bottom() - 0.65f * float(height)) < 1);
+    const cl::PhoneScreen s = cl::phone_screens(width, height).words;
+    ui::DrawList small, out;
+    small.begin(s.width, s.height);
+    const auto w = static_cast<float>(s.width), h = static_cast<float>(s.height);
+    small.rect({-50, h - 24, w + 100, 60}, ui::hex(0xffffff));  // past every edge but the top
+    small.line({0, 0}, {w * 2, 0}, 4, ui::hex(0xffffff));
+    out.begin(width, height);
+    cl::stand_in(small, s, out);
+    CHECK(out.size() == 2);
+    for (const ui::Cmd& c : out.cmds()) {
+      CHECK(c.clip.x >= 0.06f * float(width) - 1 && c.clip.right() <= 0.94f * float(width) + 1);
+      CHECK(c.clip.y >= 0.14f * float(height) - 1 && c.clip.bottom() <= 0.65f * float(height) + 1);
     }
-    CHECK(both.hud.width >= 320);  // a classic status bar, whole
+    CHECK(std::abs(out.cmds()[0].clip.bottom() - 0.65f * float(height)) < 1);
+  }
+}
+
+// The shared HUD as a demo video draws it: the bar on the picture's foot from side to side, the
+// crosshair in the middle of what the bars leave, where the lifted view looks (`view_over_bars`).
+TEST(the_status_bar_fills_the_foot_and_the_crosshair_stands_where_the_view_looks) {
+  for (const auto& [width, height] : {std::pair{1080, 1920}, {720, 1280}, {540, 960}}) {
+    const cl::PhoneScreen s = cl::phone_screens(width, height).hud;
+    CHECK(s.width == 320 && s.x == 0);
+    hud::Hud h = hud::make_hud();
+    h.look = "classic";
+    cl::fit_phone(h);
+    const hud::HudArt art = hud::free_art();
+    hud::Status status;
+    status.health = 100;
+    hud::fill_hud(h, status, art);
+    const ge::hud::Frame f = h.layout.frame(s.width, s.height, hud::hud_style());
+    ui::DrawList small;
+    small.begin(s.width, s.height);
+    h.layout.draw(small, f, hud::hud_style(art));
+    const double lift = hud::view_over_bars(h, s.height);
+    h.layout.draw(small, f, hud::hud_style(art));
+    const ui::Rect bar = h.layout[size_t(h.layout.find("sbar"))].drawn;
+    CHECK(h.layout[size_t(h.layout.find("sbar"))].shown && lift > 0.03 && lift < 0.12);
+    CHECK(std::abs(s.x + bar.x * s.scale) < 1);
+    CHECK(std::abs(s.x + bar.right() * s.scale - float(width)) < 1);
+    CHECK(std::abs(s.y + bar.bottom() * s.scale - float(height)) < s.scale + 1);
+    const ge::hud::Element& cross = h.layout[size_t(h.layout.find("crosshair"))];
+    CHECK(cross.shown);
+    // A lens shift of `lift` (NDC) raises the view's middle by half that share of the height.
+    const double looks = height * (0.5 - lift / 2);
+    CHECK(std::abs(s.x + (cross.drawn.x + cross.drawn.w / 2) * s.scale - float(width) / 2) < 1);
+    CHECK(std::abs(s.y + (cross.drawn.y + cross.drawn.h / 2) * s.scale - looks) < 1);
   }
 }
 
@@ -69,13 +100,19 @@ TEST(a_tint_over_a_games_whole_screen_covers_the_picture) {
   CHECK(out.size() == 1 && out.cmds()[0].clip.w == 1080 && out.cmds()[0].box.rect.h == 1920);
 }
 
-TEST(the_middle_of_the_picture_is_found_on_a_small_screen) {
-  const cl::PhoneScreen s = cl::phone_screens(1080, 1920).hud;
-  const ui::Vec2 off = cl::middle_from(s, 1080, 1920);
-  CHECK(std::abs(s.x + (float(s.width) / 2 + off.x) * s.scale - 540) < 0.01);
-  CHECK(std::abs(s.y + (float(s.height) / 2 + off.y) * s.scale - 960) < 0.01);
-  const cl::PhoneScreen wide = cl::phone_screens(1920, 1080).hud;
-  CHECK(wide.width == 1920 && wide.height == 1080 && wide.scale == 1);
+TEST(the_middle_of_the_huds_screen_is_the_pictures) {
+  for (const auto& [width, height] : {std::pair{1080, 1920}, {720, 1280}, {608, 1080}}) {
+    const cl::PhoneScreens both = cl::phone_screens(width, height);
+    const cl::PhoneScreen& s = both.hud;
+    CHECK(std::abs(s.x + float(s.width) / 2 * s.scale - float(width) / 2) < 0.01);
+    CHECK(std::abs(s.y + float(s.height) / 2 * s.scale - float(height) / 2) < 0.01);
+    CHECK(s.y <= 0.01f && s.y > -s.scale - 0.01f);  // the whole picture, no row of it bare
+    const float words = both.words.y + 50 * both.words.scale;
+    CHECK(std::abs(s.y + cl::below_words(both, 50) * s.scale - words) < 0.01);
+  }
+  const cl::PhoneScreens wide = cl::phone_screens(1920, 1080);
+  CHECK(wide.hud.width == 1920 && wide.hud.height == 1080 && wide.hud.scale == 1);
+  CHECK(cl::below_words(wide, 50) == 50);
 }
 
 TEST(a_line_of_chat_is_broken_at_its_spaces_into_three_rows_at_most) {
