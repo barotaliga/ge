@@ -47,7 +47,7 @@ TEST(a_buttons_line_goes_whole_to_the_match) {
 TEST(the_hubs_rows_are_settings_the_page_takes_at_its_own_defaults) {
   ge::hub::HubSpec spec;
   shooters_edge::hub::fill_page_settings(spec);
-  CHECK(spec.page_settings.size() == 5);  // every row's name is known to the page
+  CHECK(spec.page_settings.size() == 6);  // every row's name is known to the page
   hud::Hud h = hud::make_hud();
   cl::PageSettings set(h);
   for (const ge::hub::HubSetting& r : spec.page_settings) {

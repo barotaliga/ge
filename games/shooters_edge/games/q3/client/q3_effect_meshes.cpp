@@ -359,11 +359,13 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     gib_dropping_.clear();
   }
   shared_ = q3_shared_fx(f.picture, f.classic);
+  gibs_hidden_ = f.picture != nullptr && f.picture->gib_filter;
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();
     std::erase_if(kept_, [](const Kept& kept) { return kept.drip; });
   }
+  if (gibs_hidden_) gibs_.clear(), told_.clear();
   Draw d{f, scene, eyes, list, most};
   for (const Q3SceneFigure& fig : scene.figures) {
     if (fig.own) d.viewer = fig.client;

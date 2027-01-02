@@ -259,6 +259,7 @@ class Q3EffectMeshes {
   void hold(const ge::bsp::Map& map, Q3Gib& gib);
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
+  bool gibs_hidden_ = false;      // cl_gibfilter: no piece of a body, nor what it bleeds
   ge::classic::Q3FxSwitches on_;  // the player's, as the frame being added has them
   bool modern_ = false;           // the frame being added is the modern look's
   Q3SharedFx shared_;             // what the shared effects draw in place of ours this frame

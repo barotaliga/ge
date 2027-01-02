@@ -56,3 +56,21 @@ TEST(the_quality_slider_writes_the_games_own_levels) {
   CHECK(page.step(set, h, held) && !page.classic());
   CHECK(!cl::world_reads_differ(shipped, page.picture, true));
 }
+
+TEST(the_dead_and_their_pieces_go_and_come_back_while_the_page_runs) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  shooters_edge::view::ViewSettings held;
+  cl::PageLook page{look::Picture{}};
+  page.step(set, h, held);
+  CHECK(!page.picture.dead_body_filter && !page.picture.gib_filter);
+  set.run("cl_deadbodyfilter \"1\"\ncl_gibfilter \"1\"");
+  CHECK(!page.step(set, h, held));  // drawn by the next frame, the world as it is
+  CHECK(page.picture.dead_body_filter && page.picture.gib_filter);
+  set.run("vid_classic 1");  // another picture, the same dead
+  page.step(set, h, held);
+  CHECK(page.picture.dead_body_filter && page.picture.gib_filter);
+  set.run("cl_deadbodyfilter 0\ncl_gibfilter 0");
+  page.step(set, h, held);
+  CHECK(!page.picture.dead_body_filter && !page.picture.gib_filter);
+}

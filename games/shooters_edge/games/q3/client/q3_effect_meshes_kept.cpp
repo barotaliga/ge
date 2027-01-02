@@ -315,7 +315,7 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       keep(film);
     }
     if (e.kind == Q3EffectKind::gibs) {
-      if (!on_.blood) continue;
+      if (!on_.blood || gibs_hidden_) continue;
       // The oldest body's pieces make way.
       if (gibs_.size() + kQ3GibPieces > kGibRoom) {
         gibs_.erase(gibs_.begin(), gibs_.begin() + std::ptrdiff_t(kQ3GibPieces));
@@ -460,7 +460,7 @@ void Q3EffectMeshes::bring(const ge::bsp::Map& map, Q3Gib& gib, int32_t to_ms, b
 
 void Q3EffectMeshes::told(const Q3SceneFigure& figure) {
   torn_.push_back(figure.origin);  // the burst's own pieces are not thrown as well
-  if (figure.death.body || !on_.blood) return;
+  if (figure.death.body || !on_.blood || gibs_hidden_) return;
   const int32_t since = int32_t(std::lround(figure.death.since_s * 1000));
   auto it = std::ranges::find(told_, figure.entity, &ToldGibs::entity);
   if (it == told_.end())
@@ -515,7 +515,7 @@ void Q3EffectMeshes::fall(const ge::bsp::Map& map) {
   }
   fall_told(map);
   std::erase_if(gibs_, [&](const Q3Gib& gib) { return now_ms_ >= gib.ends_ms; });
-  if (on_.blood)
+  if (on_.blood && !gibs_hidden_)  // cl_gibfilter: a piece not drawn lays no trail
     for (const Vec3f& at : bled_) keep_drip(at, now_ms_, kDripMs);
   gib_blood_fall(map);
   for (Q3Gib& shell : shells_) {

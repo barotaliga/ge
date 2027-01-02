@@ -95,6 +95,14 @@ void fill_page_settings(ge::hub::HubSpec& s) {
                 .was = "0"}};
   add(row);
 
+  // One row for both settings, on while the dead are drawn.
+  row = {};
+  row.name = "cl_deadbodyfilter", row.label = "Dead bodies and gibs", row.kind = Row::Kind::toggle;
+  row.off = "1", row.on = "0";
+  row.along = {{.when = "0", .name = "cl_gibfilter", .value = "0", .was = ""},
+               {.when = "1", .name = "cl_gibfilter", .value = "1", .was = ""}};
+  add(row);
+
   row = {};
   row.name = "sensitivity", row.label = "Mouse sensitivity";
   row.min = 0.5, row.max = 12, row.step = 0.1;
