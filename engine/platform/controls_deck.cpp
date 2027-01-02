@@ -152,10 +152,10 @@ ControlsDeck::ControlsDeck(console::Console& console, ControlsHost host)
                        [this](Console&, const Args&) { want_stop_ = true; });
   console_.add_command(
       "controls_play",
-      "<file or last> [clock] [fast] [nolook] [nosettings] [quit] [log] [report=<file>]: plays "
-      "recorded controls or a movement script. The map loads and your player does what it says; "
-      "log "
-      "tells it line by line; ESCAPE stops it.",
+      "<file or last> [clock] [fast] [nolook] [nosettings] [quit] [log] [report=<file>] "
+      "[record=<name>]: plays recorded controls or a movement script. The map loads and your "
+      "player does what it says; log tells it line by line; record= records the run, as a film "
+      "needs it of a script; ESCAPE stops it.",
       [this](Console&, const Args& a) { ask_play(a, false); });
   console_.add_command(
       "controls_play_here",
@@ -261,7 +261,18 @@ void ControlsDeck::begin_record(uint64_t clock, const InputSnapshot& in) {
   input::InputState held = live_;
   held.keys_held[kEnterKey] = held.keys_held[kPadEnterKey] = false;
   recorder_.begin(start, held, clock);
-  console_.print("Recording your controls. Type controls_stop when you are done.");
+  if (!playing()) console_.print("Recording your controls. Type controls_stop when you are done.");
+}
+
+void ControlsDeck::record_frame(const InputSnapshot& in, const input::Queue& q) {
+  if (!file_.is_open()) return;
+  std::optional<input::ControlsPlace> place;
+  if (host_.place) place = host_.place();
+  const input::WindowMoment window{in.focus_lost, in.focus_gained, in.resized ? in.width_px : 0,
+                                   in.resized ? in.height_px : 0};
+  recorder_.frame(clock_, q, window, place ? &*place : nullptr);
+  file_ << recorder_.take();
+  file_.flush();  // kept though the game stops here
 }
 
 void ControlsDeck::end_record() {
@@ -270,7 +281,8 @@ void ControlsDeck::end_record() {
     return;
   }
   if (!recording()) return;
-  recorder_.end();
+  const auto place = host_.place ? host_.place() : std::nullopt;
+  recorder_.end(place ? &*place : nullptr);
   file_ << recorder_.take();
   file_.close();
   bool whole = !file_.fail();
@@ -320,6 +332,7 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
   quit_ = false;
   here_ = here;
   report_.clear();
+  record_as_.clear();
   log_.reset();
   follow_.reset();
   std::optional<bool> follow;  // asked for either way
@@ -344,10 +357,12 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
       log_.emplace(std::atof(w.c_str() + 4));
     else if (w.starts_with("report=") && operators)
       report_ = path_of(w.substr(7));
+    else if (w.starts_with("record=") && w.size() > 7)
+      record_as_ = w.substr(7);
     else {
       console_.print(a[0] + " does not know \"" + w +
-                     "\". It takes follow, exact, clock, fast, nolook, nosettings, quit, log and "
-                     "report=<file>.");
+                     "\". It takes follow, exact, clock, fast, nolook, nosettings, quit, log, "
+                     "report=<file> and record=<name>.");
       return;
     }
   }
@@ -491,7 +506,7 @@ std::string ControlsDeck::bound_to_nothing() const {
   return out;
 }
 
-void ControlsDeck::begin_play(uint64_t clock) {
+void ControlsDeck::begin_play(uint64_t clock, const InputSnapshot& in) {
   if (host_.to_game) host_.to_game();
   // A script with no place starts where the map puts him.
   if (host_.put && !here_ && (!script_ || tape_.start.place)) host_.put(tape_.start);
@@ -508,6 +523,10 @@ void ControlsDeck::begin_play(uint64_t clock) {
   slowest_ = {};
   left_ns_ = 0;
   phase_ = Phase::playing;
+  if (!record_as_.empty()) {
+    name_ = record_as_;
+    begin_record(clock, in);
+  }
   std::ranges::stable_sort(at_, {}, &std::pair<double, std::string>::first);
 }
 
@@ -695,6 +714,7 @@ void ControlsDeck::end_play(std::string_view how, input::Queue* q) {
     else
       player_.end(now_ns(), *q);
   }
+  end_record();
   loan_.give_back(console_);
   at_.clear();
   if (began) report(how);
@@ -728,15 +748,7 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
       else
         begin_watch(seen.back());
     }
-    if (file_.is_open()) {
-      std::optional<input::ControlsPlace> place;
-      if (host_.place) place = host_.place();
-      const input::WindowMoment window{in.focus_lost, in.focus_gained, in.resized ? in.width_px : 0,
-                                       in.resized ? in.height_px : 0};
-      recorder_.frame(clock_, q, window, place ? &*place : nullptr);
-      file_ << recorder_.take();
-      file_.flush();  // kept though the game stops here
-    }
+    record_frame(in, q);
     input::update(given_, q);
     return clock_;
   }
@@ -762,7 +774,7 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
     ran_on();
     phase_ = Phase::loading;
     if (here_) {
-      begin_play(clock_);
+      begin_play(clock_, in);
     } else if (!host_.load(tape_.start, state_, why)) {
       console_.print(why.empty() ? "The recording's map could not be loaded." : why);
       stop = "stopped";
@@ -777,7 +789,7 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
       if (!script_ && tape_.start.fact("window") != size)
         console_.print("Recorded in a window of " + std::string(tape_.start.fact("window")) +
                        ", played in one of " + size + ": clicks in menus may miss.");
-      begin_play(clock_);
+      begin_play(clock_, in);
     } else if (now - asked_ns_ > kLoadLimitNs) {
       console_.print("The recording's map did not come up.");
       stop = "stopped";
@@ -788,6 +800,7 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
       stop = script_ && !runner_.failed().empty() ? "failed" : "played";
     else if (follow_ && follow_->lost())
       stop = "given up";
+    if (stop.empty()) record_frame(in, q);
   }
   if (!stop.empty()) {
     end_play(stop, &q);

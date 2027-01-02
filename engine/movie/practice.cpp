@@ -195,6 +195,21 @@ bool practice_above(const MapAsk& ask, overview::Picture& out) {
   return true;
 }
 
+// Somebody's run through the door with a jump over nothing in the next room.
+std::string_view practice_motion() {
+  return R"(ge-motion 1
+map hall
+0    120 200 0   0   0
+0.4  200 200 0   0   0
+1.4  400 200 0   0   0
+1.6  440 200 0   0  10  air
+1.85 490 200 26  0  10  air
+2.1  540 200 0  40   0
+2.5  560 216 0  90   0  fires
+3.3  560 216 0  90   0
+)";
+}
+
 Stage practice_stage() {
   Stage s;
   s.axes = Axes::z_up;
@@ -235,6 +250,11 @@ Stage practice_stage() {
       loud->levels = {0, 0.8f, 0.3f, 0.9f, 0.2f, 0.7f, 0.9f, 0.4f, 0.6f, 0.1f, 0, 0, 0};
     }
     return 1.3;
+  };
+  s.text = [](const std::string& file, std::string& text) {
+    if (file != "run.motion") return false;
+    text = practice_motion();
+    return true;
   };
   s.footage = [](const std::string& file, Footage& shot, std::string& error) {
     if (file != "round.demo") {

@@ -17,5 +17,7 @@
 namespace ge::toolkit {
 
 std::span<const Row> controls_rows();
+// `controls film` (controls_film.cpp): a recording as an actor's movement in a film.
+Outcome run_controls_film(const Call& call);
 
 }  // namespace ge::toolkit

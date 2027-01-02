@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 
 #include "check.hpp"
@@ -233,6 +234,17 @@ TEST(a_movement_script_is_played_with_its_log_and_its_report) {
   g.con.execute("controls_play_here walk fast");
   for (int i = 0; i < 50; i++) g.frame();
   CHECK(g.loads == loads && g.x > 515 && g.x < 525);
+  // The run recorded as it is played: what a film makes a movement of.
+  play(head + "hold w\nuntil x > 140\n", "record=ran");
+  std::ostringstream ran;
+  ran << std::ifstream(g.dir / "controls" / "ran.controls").rdbuf();
+  gi::ControlsFile made;
+  std::string error;
+  CHECK_MSG(gi::read_controls(ran.str(), made, error), error);
+  CHECK(made.complete && made.start.place && made.start.place->at[0] == 40);
+  const auto last = made.frames.empty() ? std::nullopt : made.frames.back().place;
+  CHECK(last && last->at[0] > 138 && last->at[0] < 146);
+  CHECK(!g.deck.recording());
   // A script with a mistake never starts.
   std::ofstream(g.dir / "controls" / "walk.controls") << "ge-moves 1\njump\n";
   g.con.execute("controls_play walk quit");

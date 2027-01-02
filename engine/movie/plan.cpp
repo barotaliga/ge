@@ -14,6 +14,7 @@
 #include "camera/pose.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "movie/acting.hpp"
 #include "movie/deaths.hpp"
 #include "movie/faces.hpp"
 #include "movie/flights.hpp"
@@ -24,8 +25,6 @@
 namespace ge::movie {
 namespace {
 
-constexpr double kStep = 8;          // between two points of a way, units
-constexpr double kCorner = 28;       // how early a corner is cut, units
 constexpr double kLensMove = 2;      // a camera's move without a time, s
 constexpr double kFade = 1;          // a fade without a time, s
 constexpr double kTitleFade = 0.35;  // a title's coming and going without times, s
@@ -36,9 +35,6 @@ constexpr double kAfterWords = 0.25;      // a breath after a spoken line, s
 constexpr double kWalk = 90, kRun = 220;  // a figure with no speed of its own, units a second
 
 double plan_length(const Vec3& a, const Vec3& b) { return core::hypot(b.x - a.x, b.z - a.z); }
-Vec3 mix(const Vec3& a, const Vec3& b, double t) {
-  return {core::lerp(a.x, b.x, t), core::lerp(a.y, b.y, t), core::lerp(a.z, b.z, t)};
-}
 
 double tan_half_of(const LensWords& l, double film_tan, const Script& s) {
   double t = film_tan;
@@ -159,48 +155,6 @@ struct Maker {
       g.yaw = yaw_of(stage().axes, f.degrees);
     }
     return g;
-  }
-
-  // Corners cut, evenly spaced, each point on the ground, the height eased over the stairs.
-  void lay(const std::vector<Vec3>& corners, bool feet, std::vector<Vec3>& way,
-           std::vector<double>& at) const {
-    std::vector<Vec3> fine{corners.front()};
-    const auto straight = [&](const Vec3& to) {
-      const Vec3 from = fine.back();
-      const int n = std::max(1, static_cast<int>(std::ceil(plan_length(from, to) / kStep)));
-      for (int i = 1; i <= n; i++) fine.push_back(mix(from, to, double(i) / n));
-    };
-    for (size_t i = 1; i + 1 < corners.size(); i++) {
-      const Vec3 &a = corners[i - 1], &b = corners[i], &c = corners[i + 1];
-      const double ab = plan_length(a, b), bc = plan_length(b, c);
-      const double cut = std::min({kCorner, ab / 2, bc / 2});
-      if (cut < 1) {
-        straight(b);
-        continue;
-      }
-      const Vec3 in = mix(b, a, cut / ab), out = mix(b, c, cut / bc);
-      straight(in);
-      constexpr int kArc = 6;
-      for (int k = 1; k <= kArc; k++) {
-        const double t = double(k) / kArc;
-        fine.push_back(mix(mix(in, b, t), mix(b, out, t), t));
-      }
-    }
-    straight(corners.back());
-    if (feet && stage().stand) {
-      for (size_t i = 1; i + 1 < fine.size(); i++) fine[i] = stage().stand(fine[i]);
-      std::vector<Vec3> eased = fine;
-      for (size_t i = 1; i + 1 < fine.size(); i++)
-        eased[i].y = (fine[i - 1].y + fine[i].y + fine[i + 1].y) / 3;
-      fine = std::move(eased);
-    }
-    way = std::move(fine);
-    at.assign(way.size(), 0);
-    for (size_t i = 1; i < way.size(); i++) {
-      const Vec3 &a = way[i - 1], &b = way[i];
-      at[i] =
-          at[i - 1] + (feet ? plan_length(a, b) : core::hypot3(b.x - a.x, b.y - a.y, b.z - a.z));
-    }
   }
 
   int clip(const ActorTrack& a, const std::string& name) const {
@@ -359,7 +313,7 @@ struct Maker {
       Move m;
       m.way = {from, to}, m.at = {0, plan_length(from, to)};
       m.on = Move::On::air;
-      thrown(m, d);
+      throw_move(stage(), m, d);
       f = tossed(m);
     } else if (d.homing) {
       if (script().actor(d.places[1].name) < 0)
@@ -453,7 +407,7 @@ struct Maker {
         std::vector<Vec3> corners{camera_pose(plan, script().camera(d.who), t).eye};
         for (const Place& p : d.via) corners.push_back(where(p, t));
         corners.push_back(where(d.places[0], t));
-        lay(corners, false, m.way, m.at);
+        lay_way(stage(), corners, false, m.way, m.at);
         if (d.speed > 0 && d.seconds < 0) m.to_s = t + m.at.back() / d.speed;
         break;
       }
@@ -482,6 +436,8 @@ struct Maker {
       case Verb::move:
       case Verb::jump:
         return go(a, d, t);
+      case Verb::act:
+        return perform(a, d, t);
       case Verb::appear: {
         if (!d.places.empty()) put(a, d.places[0], d.facing, t);
         a.seen.push_back({t, true});
@@ -612,8 +568,9 @@ struct Maker {
   int index_of(const ActorTrack& a) const { return int(&a - plan.actors.data()); }
 
   static bool walking(const ActorTrack& a, double t) {
-    return std::ranges::any_of(
-        a.moves, [&](const Move& m) { return m.feet() && t >= m.from_s && t < m.to_s; });
+    return std::ranges::any_of(a.moves, [&](const Move& m) {
+      return (m.feet() || m.on == Move::On::acted) && t >= m.from_s && t < m.to_s;
+    });
   }
 
   void put(ActorTrack& a, const Place& p, const Facing& facing, double t) {
@@ -625,21 +582,6 @@ struct Maker {
     const MarkLine* mark = script().mark(p.name);
     const Facing& f = facing.kind != Facing::Kind::none || !mark ? facing : mark->facing;
     if (f.kind != Facing::Kind::none || a.body.empty()) a.body.push_back(gaze(f, t));
-  }
-
-  // Thrown from where it is: how high decides how long, or how long how high.
-  void thrown(Move& m, const Direction& d) const {
-    constexpr double kLow = 45;  // a hop on the spot, units
-    const Vec3 &a = m.way.front(), &b = m.way.back();
-    const double up = b.y - a.y, far = plan_length(a, b), fall = std::max(1.0, stage().gravity);
-    m.seconds = d.seconds >= 0 ? d.seconds : d.speed > 0 ? core::hypot(far, up) / d.speed : -1;
-    m.arc = fall * m.seconds * m.seconds / 2;
-    if (d.high < 0 && m.seconds >= 0) return;
-    // Its top over where it starts; thrown at 45 degrees unless it is said.
-    const double high = d.high >= 0 ? d.high : std::max(kLow, far / 4);
-    const double top = std::max(0.0, up) + high;
-    m.arc = 2 * top - up + 2 * std::sqrt(top * (top - up));
-    if (m.seconds < 0) m.seconds = std::sqrt(2 * m.arc / fall);
   }
 
   double go(ActorTrack& a, const Direction& d, double t) {
@@ -673,7 +615,7 @@ struct Maker {
     if (air)
       m.way = std::move(corners), m.at = {0, plan_length(m.way[0], m.way[1])};
     else
-      lay(corners, feet, m.way, m.at);
+      lay_way(stage(), corners, feet, m.way, m.at);
     m.length = m.at.back();
     const Gait gait = !a.figure ? Gait{} : d.verb == Verb::run ? a.figure->run : a.figure->walk;
     double speed = d.speed > 0           ? d.speed
@@ -687,7 +629,7 @@ struct Maker {
                     : least + std::min(kMoveStart, least) * (m.ease == Ease::even     ? 0
                                                              : m.ease == Ease::sudden ? 0.5
                                                                                       : 1);
-    if (air) thrown(m, d);
+    if (air) throw_move(stage(), m, d);
     m.to_s = plan.after(t, m.seconds);
     const int index = static_cast<int>(a.moves.size());
     const double done = m.to_s;
@@ -711,6 +653,64 @@ struct Maker {
       g.from_s = done;
       a.body.push_back(g);
     }
+    return done;
+  }
+
+  // Somebody's recorded movement done again: where they were, where they looked, what they shot.
+  double perform(ActorTrack& a, const Direction& d, double t) {
+    std::string text, error = "there is no such file beside the film or in the game";
+    Motion motion;
+    if (!stage().text || !stage().text(d.text, text) || !read_motion(text, motion, error)) {
+      bad(d.line, "the movement \"" + d.text + "\" does not read: " + error);
+      return t;
+    }
+    if (a.moves.back().to_s > t + 1e-9)
+      warn(d.line, a.name + " is still on the way somewhere: this begins without waiting for it");
+    Begins b;
+    b.moved = d.given || !d.places.empty();
+    if (!b.moved && !motion.map.empty() && !script().map.empty() && motion.map != script().map) {
+      warn(d.line, "the movement was made on " + motion.map + ", so it begins where " + a.name +
+                       " is: say where with `at <mark>`");
+      b.moved = true;
+    }
+    if (b.moved) {
+      const bool here = d.places.empty();
+      const Vec3 at = here ? actor_place(plan, index_of(a), t) : where(d.places[0], t);
+      b.at = motion.rows.front().air ? at : footing(at);
+      const MarkLine* mark = here ? nullptr : script().mark(d.places[0].name);
+      const Facing& f = d.facing.kind != Facing::Kind::none || !mark ? d.facing : mark->facing;
+      b.turned = here || f.kind != Facing::Kind::none;
+      if (f.kind == Facing::Kind::degrees) b.yaw = yaw_of(stage().axes, f.degrees);
+      if (f.kind == Facing::Kind::toward) {
+        const Vec3 to = where(f.toward, t);
+        b.yaw = core::libm::atan2(to.x - at.x, to.z - at.z);
+      }
+      if (f.kind == Facing::Kind::none && here)  // a turn just begun counts as done
+        b.yaw =
+            a.body.back().to == Gaze::To::yaw ? a.body.back().yaw : actor_yaw(plan, index_of(a), t);
+    } else if (d.facing.kind != Facing::Kind::none) {
+      warn(d.line, "`facing` turns a movement that is put somewhere: `at <mark> facing ...`");
+    }
+    Move m;
+    m.from_s = t;
+    std::vector<double> fires;
+    std::vector<std::string> odd;
+    lay_motion(stage(), motion, b, a.figure, d.seconds, m, fires, odd);
+    for (const std::string& o : odd) warn(d.line, a.name + " " + o);
+    const double done = m.to_s = plan.after(t, m.seconds);
+    Gaze g;
+    g.from_s = t;
+    g.to = Gaze::To::acted;
+    g.move = static_cast<int>(a.moves.size());
+    a.moves.push_back(std::move(m));
+    a.body.push_back(g), a.head.push_back(g);
+    Direction shot;
+    shot.verb = Verb::fire, shot.line = d.line;
+    for (const double at : fires) act(a, shot, plan.after(t, at));
+    // Then the head is level again.
+    g.from_s = done;
+    g.to = Gaze::To::angles;
+    a.head.push_back(g);
     return done;
   }
 
