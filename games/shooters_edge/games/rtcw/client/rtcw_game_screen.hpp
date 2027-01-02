@@ -110,6 +110,8 @@ class RtcwGameScreen final : public GameScreen {
   void tell_language_files() const;
   // The lent mark that crosshair setting `n` picks, its picture put among the HUD's; null: none.
   const hud::RtcwLentMark* lent_mark(RtcwHudArt& into, int32_t n);
+  // The player's own crosshair picture, put among the HUD's likewise; null: none.
+  const hud::RtcwLentMark* players_mark(const ge::hud::CrosshairSettings& set, RtcwHudArt& into);
   // The mark as the window's settings have it; `shown` null: none.
   void aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& into, hud::RtcwHudInput& in);
   int32_t clock(const RtcwDemoView& view, double t);
@@ -155,9 +157,10 @@ class RtcwGameScreen final : public GameScreen {
   bool lent_read_ = false;
   const RemixFiles* remix_ = nullptr;  // the window's; null while no other game's are open
   std::filesystem::path cache_;
-  bool own_things_ = false;    // the bar shows ours (rtcw_own_pictures.hpp)
-  CrosshairMarks lent_marks_;  // another game's crosshairs; empty: the game's own
-  hud::RtcwLentMark mark_;     // the one of them drawn
+  bool own_things_ = false;     // the bar shows ours (rtcw_own_pictures.hpp)
+  CrosshairMarks lent_marks_;   // another game's crosshairs; empty: the game's own
+  hud::RtcwLentMark mark_;      // the one of them drawn
+  hud::RtcwLentMark own_mark_;  // the player's own picture; no name: none
   bool opened_ = false, level_over_ = false;
   int32_t told_ms_ = 0;  // the newest snapshot's time, and the window's clock when it came
   double told_at_ = 0;
