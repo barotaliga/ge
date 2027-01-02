@@ -625,7 +625,9 @@ hub, the next paint, the canvas's size, the status line). Every wait (a fetch, a
 suspends the C++ stack through JSPI, so a viewer is a plain loop in `main`. `ge_add_web_viewer`
 writes `<game>_viewer.js` and `.wasm` into `build/web/<game>_viewer/`, each with a gzip copy beside it
 (`.gz`, `cmake/WebGzip.cmake`) that the hub sends a browser that takes gzip, the folder a hub's
-`--viewer=<dir>` serves; the hub's operator puts the content packs it may share beside them
+`--viewer=<dir>` serves. Each comes twice: a browser without JSPI (every iPhone's and iPad's before
+iOS 27) cannot run the first, so the page hands it `<game>_viewer_older`, the same program with its
+waits rewritten into the code (Emscripten's Asyncify, a tenth larger). The hub's operator puts the content packs it may share beside them
 (`.pak`, `.pk3`); the Watch page hands them to the viewer by name order, the Demo page the demo's own content pack.
 
 THE POINTER. A viewer says each frame whether the mouse's pointer shows (`web::show_pointer`): it
@@ -644,6 +646,13 @@ after the pointer moves. In a game played here they are at the top, clear of its
 away while the game has the mouse; on a touch screen a tap near the top brings them. A picture under
 380 pixels high has them above the bar. Until the picture is drawn they stand at the loading
 screen's foot.
+
+ON A PHONE (the end of `engine/hub/style.cpp`: a window at most 700 pixels wide, or a touch screen
+held sideways) every page with a picture starts with it, from edge to edge: the game's banner and
+the games' row go, the match's name is one small line under the picture, then the scores, and the
+link into the installed game comes last. Held sideways the picture is the whole window, drawn in
+that window's shape at 1280 x 720's count of pixels. What the page says while it loads, or when the
+game stops, stands on a shade at the picture's foot, on a desktop too.
 
 THE PICTURE'S SIZE. THEATRE makes the picture as wide as the page with all of it in view, the scores
 below it; the browser remembers the choice for the next page. FULLSCREEN fills the screen, and

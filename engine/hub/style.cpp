@@ -241,7 +241,7 @@ box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .tools{position:absolute;z-index:2;right:2%;bottom:calc(var(--row,4.3%) - 18px);height:36px;display:flex;gap:2px;
 align-items:center;transition:opacity .2s,visibility .2s}
 .tools.top{bottom:auto;top:10px}.low .tools:not(.top){bottom:var(--over,11%)}
-.viewer:not(.drawn) .tools{top:auto;bottom:6px}.viewer:not(.drawn) .load{bottom:54px}
+.viewer:not(.drawn) .tools{top:auto;bottom:6px}
 .drawn:not(.awake,.barred) .tools,.drawn.barred:not(.bar) .tools{opacity:0;visibility:hidden}
 .drawn .tools:has(:focus-visible){opacity:1;visibility:visible}
 .tools .btn,.skin .tools .btn{background:none;border-color:transparent;border-radius:6px;color:#fff;box-shadow:none;
@@ -268,7 +268,8 @@ margin-left:auto;margin-right:auto}
 .viewer:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
 /* the loading screen (waiting.cpp): the map's picture with its scores, and what goes on along its
-   foot: one line, and a bar that fills or, with no share known, runs */
+   foot on a shade, so nothing behind it is read with it: a line, and a bar that fills or, with no
+   share known, runs */
 .viewer .scene,.skin .viewer .scene{position:absolute;inset:0;min-height:0;aspect-ratio:auto;padding:4% 5% 84px;
 flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px 16px;overflow:hidden}
 .viewer .scene.shot,.skin .viewer .scene.shot{aspect-ratio:auto;background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.15) 30%,rgba(0,0,0,.2) 60%,
@@ -278,7 +279,8 @@ rgba(0,0,0,.85)),var(--shot) center/cover}
 .scene .board{flex:0 0 100%;box-sizing:border-box;padding:0 max(0px,calc(50% - 320px))}
 main.watch>.stage>.act{margin:14px 0}
 ul.who{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0;padding:0;font-size:15px}
-.load{position:absolute;left:5%;right:5%;bottom:6%;color:#f2f2f2;text-shadow:0 1px 3px #000}
+.load{position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow-y:auto;padding:14px 5% 50px;color:#f2f2f2;
+background:rgba(8,8,8,.84)}
 .load p{margin:0 0 10px;font-size:15px;line-height:1.35}
 .load .none{color:inherit;padding:0;text-align:left;max-width:none}.load.halt p:last-child{margin:0}
 #viewer-bar,.load .run{display:block;width:100%;height:8px;appearance:none;border:0;border-radius:4px;
@@ -293,8 +295,8 @@ animation:run 1.6s ease-in-out infinite alternate}@keyframes run{to{transform:tr
 .skin #viewer-bar,.skin .load .run,.skin .load .run::before{border-radius:0}
 /* once the game draws: its picture alone, and what it says after in a strip along the foot */
 .viewer.drawn .scene,.viewer.drawn #viewer-bar,.viewer.drawn .run{display:none}
-.viewer.drawn .load{left:0;right:0;bottom:0;pointer-events:none}
-.viewer.drawn .load p{margin:0;padding:8px 12px;font-size:13px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.viewer.drawn .load{padding:0;background:none;pointer-events:none}
+.viewer.drawn .load p{margin:0;padding:7px 12px;font-size:13px;background:rgba(8,8,8,.72)}
 .viewer.drawn .load p:empty{display:none}
 @media (prefers-reduced-motion:reduce){.load .run::before{animation-duration:6s}}
 main.watch aside{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
@@ -405,6 +407,26 @@ tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing
 .card h2{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card h2 .gl b{flex-wrap:nowrap}
 .skin input:not([type=range]),.skin select,.skin button,.skin ul.empty li,.skin .none,.skin .tag{border-radius:0}
 .skin table.demos .gl b,.skin table.players td:first-child .gl b{flex-wrap:nowrap}
+/* a page with a picture on a phone: the picture first and from edge to edge, its name in one small
+   line under it, then the scores. Held sideways the picture is the whole window, the rest below */
+@media (max-width:700px),(max-height:500px) and (orientation:landscape) and (pointer:coarse){
+html:has(main.watch) :is(.banner,nav.games,.linkhelp){display:none!important}
+html:has(main.watch) header{position:static;flex-wrap:nowrap;gap:4px;padding:6px 12px}
+html:has(main.watch) .brand{font-size:0;gap:0}html:has(main.watch) .brand::before{width:22px;height:22px}
+html:has(main.watch) header nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+main.watch,main.watch:has(aside .board),main.watch.theatre{align-items:stretch;display:flex;flex-direction:column;padding:0 0 16px}
+main.watch>.stage{display:contents}main.watch .viewer{width:100%;border:0;border-radius:0}
+main.watch>.head{order:1;width:auto;margin:0;padding:10px 14px 8px}main.watch>aside{order:2;align-self:stretch;height:auto;border-width:1px 0;box-shadow:none}#theatre{display:none}
+main.watch>.stage>:not(.viewer){order:3;width:auto;margin:12px 14px 0}main.watch>.pictures{order:4;width:auto;margin:12px 14px 0}
+main.watch>.head h2,html.skin main.watch>.head h2{--gl:14px;font-size:18px;line-height:1.2;margin:0 0 4px}
+html.skin main.watch>.head h2 .gl{--gl:14px}
+main.watch>.head .meta{display:inline;margin:0;font-size:13px}.head .meta+.meta::before{content:" · "}
+.viewer .scene :is(.phase,.board,.who){display:none}
+.viewer:not(.drawn) .tools{top:6px;bottom:auto}.load{max-height:calc(100% - 44px);padding:10px 14px 12px}
+.load p{font-size:14px;margin-bottom:8px}}
+@media (max-height:500px) and (orientation:landscape) and (pointer:coarse){
+html:has(main.watch) body{display:flex;flex-direction:column}html:has(main.watch) main{order:-1;width:100%;max-width:none}
+main.watch .viewer{aspect-ratio:auto;height:100vh;height:100dvh}}
 @media (max-width:480px){.skin table.players .gl,.skin table.demos .gl{--gl:11px}}
 /* the scores over the map's picture (board.cpp): the sheet's unit is --u, whole half pixels when crisp */
 .map.scored,.skin .map.scored{flex-wrap:wrap;align-content:flex-start;align-items:center}

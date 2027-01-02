@@ -78,6 +78,9 @@ bool built(const Site& site, const std::string& name) {
   return fs::is_regular_file(fs::path(site.viewer_dir) / (name + ".js"), ec);
 }
 
+// What a build's name ends in when it runs in browsers without JSPI (cmake/Web.cmake).
+constexpr const char* kOlder = "_older";
+
 // A JSON string safe inside a <script>: '<' written as its escape, so no text closes the tag.
 std::string script_str(std::string_view s) {
   const std::string j = core::json_str(s);
@@ -223,14 +226,22 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        "the game only on a secure page. Open the hub at https:// or, on the hub's own machine, "
        "at http://localhost\"+(location.port?\":\"+location.port:\"\")+\"/. Or play it in the "
        "game instead.\";return;}"
-       "function start(){var s=document.createElement(\"script\");s.src=\"/viewer/" +
-       name +
-       ".js\";s.onerror=function(){line.className=\"none stopped\";line.textContent=\"The viewer "
+       // The program waits through JSPI where the browser has it. One without (an iPhone's before
+       // iOS 27) gets the copy that does without it (cmake/Web.cmake).
+       "var old=!(window.WebAssembly&&WebAssembly.Suspending&&WebAssembly.promising);" +
+       (built(site, name + kOlder)
+            ? std::string()
+            : std::string("if(old){bar.hidden=true;line.className=\"none\";line.textContent=\"This "
+                          "browser is too old to draw the game. Update it (an iPhone or iPad needs "
+                          "iOS 27), or open it in the game instead.\";return;}")) +
+       "var file=\"/viewer/" + name + "\"+(old?\"" + kOlder +
+       "\":\"\");"
+       "function start(){var "
+       "s=document.createElement(\"script\");s.src=file+\".js\";s.onerror=function(){line."
+       "className=\"none stopped\";line.textContent=\"The viewer "
        "could not be loaded from this hub. Load the page again to "
        "retry.\";};document.body.appendChild(s);}"
-       "fetch(\"/viewer/" +
-       name +
-       ".wasm\").then(function(r){if(!r.ok||!r.body)throw 0;"
+       "fetch(file+\".wasm\").then(function(r){if(!r.ok||!r.body)throw 0;"
        "total=+r.headers.get(\"X-Ge-Size\")||0;var rd=r.body.getReader();"
        "function step(){return rd.read().then(function(d){if(d.done)return;parts.push(d.value);"
        "got+=d.value.length;if(total){bar.max=total;bar.value=Math.min(got,total);}"

@@ -119,9 +119,16 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "\"--tv=/live/10.0.0.5:28000\",\"--stream=2\""));
   CHECK(has(a.body, "location.protocol.replace(\"http\",\"ws\")") && !has(a.body, "ws://"));
   // The page fetches the wasm itself (the bar follows it, 4 bytes in all), then starts the script.
-  CHECK(has(a.body, "fetch(\"/viewer/test_game_viewer.wasm\")") && has(a.body, "X-Ge-Size"));
+  CHECK(has(a.body, "fetch(file+\".wasm\")") && has(a.body, "X-Ge-Size"));
   CHECK(!has(a.body, "?v="));  // the same page whichever viewer was built
-  CHECK(has(a.body, "s.src=\"/viewer/test_game_viewer.js\"") && has(a.body, "Module.wasmBinary"));
+  CHECK(has(a.body, "s.src=file+\".js\"") && has(a.body, "Module.wasmBinary"));
+  // A browser without JSPI gets the copy built for it; a hub without that copy says so at once.
+  CHECK(has(a.body, "var file=\"/viewer/test_game_viewer\"+(old?\"_older\":\"\")"));
+  CHECK(has(a.body, "This browser is too old to draw the game"));
+  std::ofstream(fs::path(site.viewer_dir) / "test_game_viewer_older.js") << "// its copy\n";
+  Answer both;
+  CHECK(watch_answer(p, spec(), "/watch/10.0.0.5:28000/2", 0, site, both));
+  CHECK(has(both.body, "_older") && !has(both.body, "This browser is too old"));
   CHECK(has(a.body, "<progress id=\"viewer-bar\""));
   CHECK(has(a.body, "Final &lt;A&gt;") && has(a.body, "p&lt;0&gt;"));  // the match's scoreboard
   CHECK(has(a.body, "/watch/10.0.0.5:28000/3\">Other Match"));         // also live
@@ -308,7 +315,7 @@ TEST(the_play_pages_list_the_maps_and_start_the_player_on_one) {
   CHECK_MSG(map_content(site, s, "tower", pack, error), error);
   CHECK(pack.files == 2 && pack.missing == 0);  // the map and the folder's one picture
   CHECK(has(a.body, "\"--play=tower\",\"--bots=3\",\"--pack=/" + content_path(pack.sha) + "\""));
-  CHECK(has(a.body, "/viewer/test_game_play.js") && has(a.body, "/play/yard"));
+  CHECK(has(a.body, "/viewer/test_game_play\"") && has(a.body, "/play/yard"));
   CHECK(watch_answer(Poller{}, s, "/play/nowhere", 0, site, a) && a.code == 404);
   CHECK(watch_answer(Poller{}, s, "/play/..%2fx", 0, site, a) && a.code == 404);
   CHECK(!map_content(site, s, "Tower", pack, error) && has(error, "not a map's name"));
@@ -366,7 +373,7 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   CHECK(watch_answer(p, spec(), "/join/" + to_string(server), 0, site, a) && a.code == 200);
   CHECK(has(a.body, "\"--join=https://10.0.0.9:4433/play?to=" + to_string(server) +
                         "\",\"--cert=" + hash + "\""));
-  CHECK(has(a.body, "/viewer/test_game_play.js") && has(a.body, "p&lt;0&gt;"));
+  CHECK(has(a.body, "/viewer/test_game_play\"") && has(a.body, "p&lt;0&gt;"));
   const std::string front = servers_page(p, spec(), "", 0);
   CHECK(has(front, "href=\"/join/" + to_string(server) + "\">Play here"));
   // A hub without the page's player has nothing to play with: no card offers it.
