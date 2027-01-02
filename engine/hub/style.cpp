@@ -372,16 +372,10 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 .prefs label:has(>[type=checkbox])>span{grid-column:1}.prefs label>[type=checkbox]{justify-self:end}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px;white-space:nowrap}
-<<<<<<< HEAD
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}.mapfind input{max-width:none}
 ul.maps{grid-template-columns:1fr 1fr;gap:8px}ul.maps a{padding:8px}ul.maps .mapname{--gl:14px;font-size:15px;min-width:0;overflow-wrap:anywhere}
-table.demos th:nth-child(3),table.demos td:nth-child(3),table.demos th:nth-child(5),
-table.demos td:nth-child(5){display:none}table.demos .act{flex-direction:column;align-items:flex-start}
-=======
-.cards{grid-template-columns:1fr}.sum b{font-size:24px}
 table.demos:not(.relayed) :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}
 table.demos:not(.relayed) .act{flex-direction:column;align-items:flex-start}
->>>>>>> origin/main
 table.players td,table.players th,table.demos td,table.demos th{padding:8px}}
 /* the relays' recordings: a row is a block of three lines, and all of it is its Watch link */
 @media (max-width:700px){table.relayed,table.relayed tbody{display:block}table.relayed tr:first-child{display:none}

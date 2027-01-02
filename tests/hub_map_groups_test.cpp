@@ -3,7 +3,6 @@
 // ge:summary Popular, built in and the rest in order; numbers in names; the search's markup
 // ge:keywords hub map_groups map_name_before play-page search order
 // ge:skill net
-// ge:covers engine/hub/map_groups.cpp
 #include "hub/map_groups.hpp"
 
 #include "check.hpp"

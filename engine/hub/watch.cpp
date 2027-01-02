@@ -558,6 +558,7 @@ std::string grouped_tiles(const Site& site, const std::vector<MapGroup>& groups,
   std::string h;
   for (const MapGroup& g : groups) {
     std::vector<MapTile> tiles;
+    tiles.reserve(g.maps.size());
     for (const std::string& m : g.maps) tiles.push_back(tile(m));
     h += "<section class=\"mapgroup\">";
     if (!g.name.empty()) h += "<h4>" + g.name + "</h4>";
