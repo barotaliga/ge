@@ -1,6 +1,7 @@
 // Sounds in a world: the hearing law and the channel table over the synth's sampled voices.
 //
 // ge:summary Sounds in a world: the distance gain, the pan, the channel table's replace and steal
+// ge:keywords sound-rules give-way importance
 // ge:keywords spatial hear listener attenuation pan channels steal replace update
 // ge:skill audio
 // ge:test tests/audio_channels_test.cpp
@@ -19,17 +20,37 @@ constexpr float kInaudible = 1e-5f;
 
 }  // namespace
 
-Heard hear(const Listener& listener, core::Vec3 at, float volume, float attenuation, float width) {
+Heard hear(const Listener& listener, core::Vec3 at, float volume, float attenuation, float width,
+           const SoundRules& rules) {
+  if (rules.law) {
+    Heard h = rules.law(rules.law_self, listener, at, volume, attenuation);
+    h.pan = static_cast<float>(core::clamp(static_cast<double>(h.pan * width), -1, 1));
+    return h;
+  }
   const double dx = at.x - listener.at.x, dy = at.y - listener.at.y, dz = at.z - listener.at.z;
   const double d = core::hypot3(dx, dy, dz);
   Heard h;
-  const double fall = 1 - d * static_cast<double>(attenuation);
-  h.gain = fall > 0 ? volume * static_cast<float>(fall) : 0;
+  const double near = static_cast<double>(rules.near), far = static_cast<double>(rules.far);
+  const double fall = far <= 0    ? 1 - d * static_cast<double>(attenuation)
+                      : d <= near ? 1
+                      : d >= far  ? 0
+                                  : (far - d) / (far - near);
+  const float share = fall > 0 ? static_cast<float>(fall) : 0;
+  h.gain = volume * (share > rules.least ? share : rules.least);
   if (d > kOnListener) {
     const double side = (dx * listener.right.x + dy * listener.right.y + dz * listener.right.z) / d;
-    h.pan = static_cast<float>(core::clamp(side * width, -1, 1));
+    h.pan = static_cast<float>(core::clamp(side * width * rules.side, -1, 1));
   }
   return h;
+}
+
+Heard heard_by_ears(float left, float right) {
+  if (left == right) return {left, 0};
+  return left > right ? Heard{left, right / left - 1} : Heard{right, 1 - left / right};
+}
+
+float wander_pitch(PitchRange range, float chance) {
+  return range.low + (range.high - range.low) * chance;
 }
 
 float doppler_ratio(const Listener& l, core::Vec3 at, core::Vec3 vel, float strength,
@@ -75,16 +96,38 @@ Channels::Channels(Synth& synth, int limit, int bus, float width)
   slots_.resize(static_cast<size_t>(limit < 1 ? 1 : limit > kMaxSamples ? kMaxSamples : limit));
 }
 
-Heard Channels::heard_of(int entity, core::Vec3 at, float volume, float attenuation) const {
-  if (entity >= 0 && entity == listener_.entity) return Heard{volume, 0};
-  return hear(listener_, at, volume, attenuation, width_);
+Heard Channels::heard_of(int entity, core::Vec3 at, float volume, float attenuation,
+                         bool middle) const {
+  const bool own = entity >= 0 && entity == listener_.entity;
+  if (own && !rules_.law) return Heard{volume, 0};
+  Heard h = hear(listener_, own ? listener_.at : at, volume, attenuation, width_, rules_);
+  if (middle) h.pan = 0;
+  return h;
+}
+
+// The slot a new sound takes when none is free, or nullptr: it is refused.
+Channels::Slot* Channels::gives_way(int importance, float gain) {
+  if (rules_.give_way == GiveWay::importance) {
+    for (Slot& s : slots_) {
+      if (s.importance <= importance) return &s;
+    }
+    return nullptr;
+  }
+  Slot* quiet = &slots_[0];
+  for (Slot& s : slots_) {
+    if (s.heard.gain < quiet->heard.gain ||
+        (s.heard.gain == quiet->heard.gain && s.order < quiet->order)) {
+      quiet = &s;
+    }
+  }
+  return quiet->heard.gain > gain ? nullptr : quiet;
 }
 
 SampleId Channels::play(const Pcm& pcm, const Emit& e) {
   const bool loops = e.loop == Loop::whole || (e.loop == Loop::file && pcm.loops());
-  const Heard h = heard_of(e.entity, e.at, e.volume, e.attenuation);
+  const Heard h = heard_of(e.entity, e.at, e.volume, e.attenuation, e.middle);
   // A sound that ends before anyone could walk into earshot is not worth a slot.
-  if (!loops && h.gain < kInaudible) {
+  if ((!loops || rules_.far_ends) && h.gain < kInaudible) {
     skipped_++;
     return SampleId{};
   }
@@ -103,19 +146,12 @@ SampleId Channels::play(const Pcm& pcm, const Emit& e) {
     }
   }
   if (!pick) {
-    Slot* quiet = &slots_[0];
-    for (Slot& s : slots_) {
-      if (s.heard.gain < quiet->heard.gain ||
-          (s.heard.gain == quiet->heard.gain && s.order < quiet->order)) {
-        quiet = &s;
-      }
-    }
-    if (quiet->heard.gain > h.gain) {
+    pick = gives_way(e.importance, h.gain);
+    if (!pick) {
       skipped_++;
       return SampleId{};
     }
     stolen_++;
-    pick = quiet;
   }
   if (pick->voice.valid()) synth_.sample_stop(pick->voice);
   SamplePlay play;
@@ -133,6 +169,8 @@ SampleId Channels::play(const Pcm& pcm, const Emit& e) {
   s.volume = e.volume;
   s.attenuation = e.attenuation;
   s.loops = loops;
+  s.importance = e.importance;
+  s.middle = e.middle;
   s.order = ++order_;
   s.heard = h;
   *pick = s;
@@ -179,7 +217,12 @@ void Channels::update(const Listener& listener, float glide_s) {
       s = Slot{};
       continue;
     }
-    s.heard = heard_of(s.entity, s.at, s.volume, s.attenuation);
+    s.heard = heard_of(s.entity, s.at, s.volume, s.attenuation, s.middle);
+    if (rules_.far_ends && s.heard.gain < kInaudible) {
+      synth_.sample_stop(s.voice);
+      s = Slot{};
+      continue;
+    }
     synth_.sample_set(s.voice, s.heard.gain, s.heard.pan, glide_s);
     // The listener's own sounds never shift; a change under a thousandth is not sent.
     const float shift = s.entity >= 0 && s.entity == listener_.entity

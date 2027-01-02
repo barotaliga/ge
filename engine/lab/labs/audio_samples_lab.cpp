@@ -4,11 +4,12 @@
 // any rate plays at its own pitch with no stair steps above it, a pitch change moves the length
 // the other way, a cue's loop keeps a sound going until it is stopped and the stop fades, a
 // source flying past moves from the left ear to the right and is loudest abeam, and a full
-// channel table keeps the nearest sounds. The bench times the pool full of voices, measured.
+// channel table keeps the nearest sounds. One scene stands under three games' rules. The bench
+// times the pool full of voices, measured.
 //
-// ge:summary Lab: sampled voices resampled, pitched, looped, a fly-by heard, the channel limit
+// ge:summary Lab: sampled voices resampled, pitched, looped, a fly-by, the channel limit, a game's rules
 // ge:keywords lab audio sample sampled-voice resample pitch loop cue fly-by spatial pan
-// ge:keywords channels steal limit bench realtime
+// ge:keywords sound-rules channels steal limit bench realtime
 // ge:skill audio labs
 // ge:test tests/audio_channels_test.cpp
 #include <chrono>
@@ -279,6 +280,67 @@ void limit(gl::Lab& lab) {
                  render(s, 1.2));
 }
 
+// The same eight sources into four channels under three games' rules: how loud each is by its
+// distance, and which are left sounding.
+void rules(gl::Lab& lab) {
+  struct Case {
+    const char* name;
+    SoundRules rules;
+  };
+  const Case cases[] = {
+      {"none", {}},
+      {"near 200, far 1200, by importance",
+       {.near = 200, .far = 1200, .give_way = GiveWay::importance}},
+      {"near 200, far 800, least 0.1", {.near = 200, .far = 800, .least = 0.1f}},
+  };
+  const Pcm p = record(22050, 520, 1.0, 0.3f);
+  gl::LineChart line;
+  line.frame = {"LOUDNESS BY DISTANCE UNDER THREE SETS OF RULES",
+                "a source straight ahead at volume 1, its own attenuation 1/1000", "distance",
+                "gain"};
+  line.spikes = false;
+  gl::LabTable table{"rules", {"rules", "source", "distance", "importance", "gain", "kept"}, {}};
+  for (const Case& c : cases) {
+    gl::Trace t{c.name, {}, {}};
+    for (int d = 0; d <= 1500; d += 25) {
+      t.x.push_back(d);
+      t.y.push_back(hear({}, {0, 0, double(d)}, 1, 0.001f, 1, c.rules).gain);
+    }
+    line.traces.push_back(t);
+    Synth s;
+    Channels ch(s, 4);
+    ch.set_rules(c.rules);
+    ch.update({});
+    for (int i = 0; i < 8; i++) {  // the nearer, the less it matters
+      ch.play(p, {.entity = i,
+                  .channel = 1,
+                  .at = {0, 0, 100.0 + 175 * i},
+                  .attenuation = 0.001f,
+                  .importance = i});
+    }
+    for (int i = 0; i < 8; i++) {
+      const double d = 100.0 + 175 * i;
+      bool kept = false;
+      for (const Channels::Slot& sl : ch.slots()) {
+        kept = kept || (sl.voice.valid() && sl.entity == i);
+      }
+      table.rows.push_back({c.name, std::to_string(i), fmt(d, 0), std::to_string(i),
+                            fmt(hear({}, {0, 0, d}, 1, 0.001f, 1, c.rules).gain, 3),
+                            kept ? "yes" : "no"});
+    }
+  }
+  lab.table(table);
+  const gl::Chart chart = gl::line_chart(line);
+  lab.shot({"rules",
+            chart.title,
+            "What `hear` answers for one source moved away, with no rules handed in, with one law "
+            "of distance for every sound, and with a loudness no sound falls under.",
+            "a line from 1 to 0 at 1000; flat to 200 then down to 0 at 1200; flat to 200, down, "
+            "and flat again at 0.1",
+            {{"attenuation", "0.001"}}},
+           gl::to_picture(chart.plot));
+}
+
 void bench(gl::Lab& lab, double seconds) {
   if (seconds <= 0) return;
   const Pcm d = drone();
@@ -304,6 +366,7 @@ void run(gl::Lab& lab) {
   if (only == "all" || only == "loop") loops(lab);
   if (only == "all" || only == "flyby") flyby(lab);
   if (only == "all" || only == "limit") limit(lab);
+  if (only == "all" || only == "rules") rules(lab);
   bench(lab, lab.arg_num("bench-seconds"));
 }
 
@@ -316,7 +379,7 @@ const gl::LabSpec kSpec{
     "How do recordings sound on the synth's sampled voices: at their own rate and pitch, looped, "
     "heard from where they are, and kept or dropped by the channel limit?",
     {
-        {"scene", "all", "all, rates, pitch, loop, flyby or limit"},
+        {"scene", "all", "all, rates, pitch, loop, flyby, limit or rules"},
         {"bench-seconds", "5", "seconds of a full pool of sampled voices to time (0: no bench)"},
     },
     "--bench-seconds=0.5",
