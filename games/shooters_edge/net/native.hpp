@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "account/join_service.hpp"
 #include "net/token.hpp"
@@ -119,6 +120,16 @@ inline std::string reach_refusal(ge::net::ReachWhy why) {
 inline uint32_t native_asked_version(const std::string& word) {
   return word.empty() ? kNativeVersion
                       : static_cast<uint32_t>(std::strtoul(word.c_str(), nullptr, 10));
+}
+// How our client writes that ask: the one place, for the client and for a port that answers while
+// its server sleeps (scale_games.hpp). QuakeWorld's and Quake II's handshake takes two words;
+// the third generation's takes ONE, after its own request (gen3_host.hpp § THE OFFER).
+inline std::string native_challenge_ask() {
+  return "getchallenge native " + std::to_string(kNativeVersion);
+}
+inline constexpr std::string_view kOfferWord = "native";
+inline std::string offer_ask(uint32_t version) {
+  return std::string(kOfferWord) + std::to_string(version);
 }
 inline std::string native_version_note(uint32_t theirs) {
   return theirs < kNativeVersion

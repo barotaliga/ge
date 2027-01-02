@@ -5,11 +5,13 @@
 // ge:keywords q3 host native-protocol hybrid classic native-only offer refusal version test
 // ge:skill net shooter
 #include <string>
+#include <string_view>
 
 #include "check.hpp"
 #include "shooters_edge/games/q3/net/q3_host.hpp"
 #include "shooters_edge/games/q3/net/q3_host_trial.hpp"
 #include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/scale_games.hpp"
 
 namespace cn = shooters_edge::net;
 
@@ -116,6 +118,17 @@ TEST(our_client_asks_a_server_for_the_link_in_one_word) {
   }
   const std::string asked = "getchallenge native" + std::to_string(cn::kNativeVersion);
   CHECK_MSG(heard == asked, heard);
+  // A port that answers while its server sleeps knows the same words, or our player would join
+  // the classic way there.
+  const ge::server::ServerGame none;
+  const ge::server::ServerGame& served = cn::scaled_server_game(none);
+  bool known = false;
+  for (int i = 0; i < served.scale_count; i++) {
+    if (std::string_view(served.scale_games[i].id) != "q3") continue;
+    for (const ge::server::SleepAsk& a : served.scale_games[i].sleep->challenges)
+      known = known || (!a.any && !a.echo && a.words == SE_OOB + heard);
+  }
+  CHECK_MSG(known, heard);
   // The ask as it once was is still understood.
   CHECK(cn::gen3_host_detail::asked_version("native 8") == 8);
   CHECK(cn::gen3_host_detail::asked_version("native8") == 8);

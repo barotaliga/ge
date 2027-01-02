@@ -22,7 +22,7 @@ ge::server::ScaleEntry q2_scale() {
       {SE_OOB "info 34"}, {SE_OOB "info 35"}, {SE_OOB "info 36"},
       {SE_OOB "status"},  {SE_OOB "ping"},
   };
-  static const std::string native = native_ask_words("getchallenge");
+  static const std::string native = native_ask_words();
   static const std::array<SleepAsk, 2> challenges{{{SE_OOB "getchallenge"}, {native}}};
   static const ge::server::SleepTalk talk{
       .asks = kAsks,

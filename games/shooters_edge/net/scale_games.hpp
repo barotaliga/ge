@@ -24,7 +24,9 @@ namespace shooters_edge::net {
 // hands the engine.
 const ge::server::ServerGame& scaled_server_game(const ge::server::ServerGame& game);
 
-// How our own client asks a server for its number (`<ask> native <version>`), as one datagram.
-std::string native_ask_words(const char* ask);
+// How our own client asks a server for its number and the native link, as one datagram, in the
+// client's own words (net/native.hpp): QuakeWorld's and Quake II's, and the third generation's.
+std::string native_ask_words();
+std::string gen3_ask_words();
 
 }  // namespace shooters_edge::net
