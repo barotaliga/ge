@@ -240,7 +240,16 @@ bool playlist_tv_sources(const std::vector<std::string>& sources, SourceHold& ho
       continue;
     }
     if (l.recordings.empty()) {
-      log.push_back(named + ": no recording there; left out");
+      // A hub's first match is still to be played: watched, it is on the shelf once there is one.
+      if (watching == nullptr) {
+        log.push_back(named + ": no recording there; left out");
+        continue;
+      }
+      log.push_back(named + ": no recording there yet; looked at again every now and then");
+      SourceWatch w;
+      w.source = l.source;
+      watching->push_back(std::move(w));
+      listed++;
       continue;
     }
     log.push_back(named + ": " + std::to_string(l.recordings.size()) + " recordings (" + l.title +
@@ -274,7 +283,8 @@ bool playlist_tv_open(PlaylistTv& p, const ge::net::Address& bind, const std::st
     return false;
   p.sources.cache = config.cache;
   if (!config.sources.empty() &&
-      !playlist_tv_sources(config.sources, p.sources, p.host.tv, p.log, error, &p.watching))
+      !playlist_tv_sources(config.sources, p.sources, p.host.tv, p.log, error,
+                           config.source_refresh_s > 0 ? &p.watching : nullptr))
     return false;
   if (list.empty() && config.shelf.empty() && config.sources.empty()) {
     error =

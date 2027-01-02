@@ -29,8 +29,12 @@ const ge::server::ServerGame& scaled_server_game(const ge::server::ServerGame& g
   return out;
 }
 
+std::string native_ask_words() { return SE_OOB + native_challenge_ask(); }
+
 std::string native_ask_words(const char* ask) {
-  return std::string(SE_OOB) + ask + " native " + std::to_string(kNativeVersion);
+  return std::string(SE_OOB) + ask + " " + offer_ask(kNativeVersion);
 }
+
+std::string gen3_ask_words() { return native_ask_words("getchallenge"); }
 
 }  // namespace shooters_edge::net

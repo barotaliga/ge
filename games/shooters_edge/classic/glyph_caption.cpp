@@ -36,28 +36,48 @@ bool caption_glyphs_from_png(const std::filesystem::path& path, ge::ui::Image* o
   return true;
 }
 
+namespace {
+
+// One byte of the font as plain ASCII, added to `out`; a control byte with no likeness adds none.
+void add_plain(std::string& out, char raw) {
+  const auto c = static_cast<unsigned char>(static_cast<unsigned char>(raw) & 0x7f);
+  if (c >= 32 && c < 127)
+    out += static_cast<char>(c);
+  else if (c >= 18 && c <= 27)  // the gold figures
+    out += static_cast<char>('0' + (c - 18));
+  else if (c == 16)
+    out += '[';
+  else if (c == 17)
+    out += ']';
+  else if (c >= 29 && c <= 31)
+    out += '-';
+  else if (c == 5 || c == 14 || c == 15 || c == 28)
+    out += '.';
+}
+
+}  // namespace
+
 std::string plain_text(std::string_view text) {
   std::string out;
   out.reserve(text.size());
   for (size_t i = 0; i < text.size(); ++i) {
-    const char raw = text[i];
-    if (raw == '^' && i + 1 < text.size()) {  // a colour mark (two carets: one shown)
+    if (text[i] == '^' && i + 1 < text.size()) {  // a colour mark (two carets: one shown)
       if (text[++i] == '^') out += '^';
       continue;
     }
-    const auto c = static_cast<unsigned char>(static_cast<unsigned char>(raw) & 0x7f);
-    if (c >= 32 && c < 127)
-      out += static_cast<char>(c);
-    else if (c >= 18 && c <= 27)  // the gold figures
-      out += static_cast<char>('0' + (c - 18));
-    else if (c == 16)
-      out += '[';
-    else if (c == 17)
-      out += ']';
-    else if (c >= 29 && c <= 31)
-      out += '-';
-    else if (c == 5 || c == 14 || c == 15 || c == 28)
-      out += '.';
+    add_plain(out, text[i]);
+  }
+  return out;
+}
+
+std::string plain_log(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  for (const char raw : text) {
+    if (raw == '\n' || raw == '\t')
+      out += raw;
+    else
+      add_plain(out, raw);
   }
   return out;
 }

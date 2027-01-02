@@ -489,7 +489,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
         c.last_ask = c.now;
         // Asking for the native link too: a server without it reads the plain ask.
         send_oob_text(c, c.cfg.native && !c.tunnel && !c.join.plain
-                             ? "getchallenge native " + std::to_string(kNativeVersion) + "\n"
+                             ? native_challenge_ask() + "\n"
                              : std::string("getchallenge\n"));
       }
       return;

@@ -577,7 +577,7 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
       if (c.last_ask < 0 || c.now - c.last_ask >= kRetry) {
         c.last_ask = c.now;
         send_oob(c, c.cfg.native && c.cfg.via.empty() && !c.tunnel && !c.join.plain
-                        ? "getchallenge native " + std::to_string(kNativeVersion) + "\n"
+                        ? native_challenge_ask() + "\n"
                         : std::string("getchallenge\n"));
       }
       break;

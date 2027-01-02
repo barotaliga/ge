@@ -96,14 +96,8 @@ struct Gen3Join {
 namespace gen3_host_detail {
 
 inline constexpr size_t kLargestDatagram = 4096;
-inline constexpr std::string_view kOfferWord = "native";
 
 inline int32_t ms_of(int64_t us) { return int32_t(us / 1000); }
-
-// The ask for the link: one word (§ THE OFFER).
-inline std::string offer_ask(uint32_t version) {
-  return std::string(kOfferWord) + std::to_string(version);
-}
 
 // The version in an ask of "native<n>" (or "native <n>", as it once was); 0 when the ask is not
 // for the link.
@@ -154,6 +148,7 @@ bool gen3_host_open(Gen3Host<EG>& host, ge::net::Transport& socket, const Gen3Ho
       error = "the server's socket could not take the native protocol's node";
       return false;
     }
+    native_behind_front(*host.tunnel);
   }
   Gen3Host<EG>* h = &host;
   ge::gen3::server_start(host.end, config.server,
@@ -168,7 +163,7 @@ bool gen3_host_open(Gen3Host<EG>& host, ge::net::Transport& socket, const Gen3Ho
     native_ask_keep(h->asks, from, version == kNativeVersion ? 0 : version);
     if (!h->native || version != kNativeVersion) return {};
     h->offers++;
-    return std::string(d::kOfferWord);
+    return std::string(kOfferWord);
   };
   host.end.admit = [h](int slot, const std::string& info) -> std::string {
     const gn::Address& from = h->end.slots[size_t(slot)].address;
@@ -229,7 +224,7 @@ void gen3_join_start_through(Gen3Join<EG>& join, ge::net::Transport& socket,
   join.failed = false;
   join.route_failed.clear();
   ge::gen3::ClientConfig asking = config;
-  asking.ask = native ? d::offer_ask(kNativeVersion) : std::string();
+  asking.ask = native ? offer_ask(kNativeVersion) : std::string();
   Gen3Join<EG>* j = &join;
   ge::gen3::client_start(join.end, asking,
                          [j](const gn::Address& to, std::span<const uint8_t> datagram) {
@@ -299,7 +294,7 @@ void gen3_join_frame(Gen3Join<EG>& join, int64_t now_us) {
   // The offer came with the challenge: from here on the session travels inside the node, the
   // connect first (the node holds it until it is accepted).
   if (join.native && !join.tunnel && join.end.stage == ClientStage::connecting &&
-      join.end.offered == d::kOfferWord) {
+      join.end.offered == kOfferWord) {
     join.tunnel = std::make_unique<gn::Tunnel>();
     if (!gn::tunnel_connect(*join.tunnel, *join.socket, join.end.server,
                             d::link_config(join.node_seed), now_us)) {

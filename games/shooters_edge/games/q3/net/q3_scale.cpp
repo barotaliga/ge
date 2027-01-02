@@ -32,7 +32,7 @@ ge::server::ScaleEntry q3_scale() {
       {SE_OOB "getinfo ", true},
       {SE_OOB "getstatus ", true},
   };
-  static const std::string native = native_ask_words("getchallenge");
+  static const std::string native = gen3_ask_words();
   static const std::array<SleepAsk, 3> challenges{
       {{SE_OOB "getchallenge"}, {native}, {SE_OOB "getchallenge ", false, true}}};
   static const ge::server::SleepTalk talk{

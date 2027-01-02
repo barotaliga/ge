@@ -14,6 +14,7 @@
 
 #include "shooter/server.hpp"
 #include "shooters_edge/classic/coop.hpp"
+#include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/games/q1/client/qw_adapter.hpp"
 #include "shooters_edge/games/q1/net/qw_coop.hpp"
 #include "shooters_edge/games/q1/net/qw_game.hpp"
@@ -215,7 +216,7 @@ void coop_console_lines(CoopGame& g, std::vector<std::string>& out) {
     g.told_map = g.campaign.history.size();
     g.told = 0;
   }
-  for (; g.told < lines.size(); g.told++) out.push_back(lines[g.told]);
+  for (; g.told < lines.size(); g.told++) out.push_back(ge::classic::plain_log(lines[g.told]));
 }
 
 std::string coop_status(const CoopGame& g) {

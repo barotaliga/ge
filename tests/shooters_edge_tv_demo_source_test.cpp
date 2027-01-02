@@ -9,10 +9,13 @@
 // ge:summary Tests: a TV demo source: addresses, metadata, trees, ranged archives, fetch, cache
 // ge:keywords test tv demo-source archive-org github dzip zip range playlist cache source_hold
 // ge:skill net replay testing
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -20,9 +23,11 @@
 #include "net/address.hpp"
 #include "net/file_server.hpp"
 #include "shooters_edge/client/tv/tv_demo_source.hpp"
+#include "shooters_edge/client/tv/tv_playlist_host.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
 #include "temp_dir.hpp"
 #include "tv/node.hpp"
+#include "tv_web_server.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
@@ -397,4 +402,40 @@ TEST(a_source_listed_again_renews_its_playlists_in_place) {
   CHECK(!first_key.empty() && node.shelf[1].entries_key != first_key);
   CHECK(std::filesystem::exists(cache / (node.shelf[1].entries_key + ".list")));
   std::filesystem::remove_all(cache);
+}
+
+TEST(a_hub_with_no_recording_yet_is_waited_for_when_it_is_listed_again) {
+  ge::test::WebServer w;
+  if (!w.open()) return;
+  std::atomic<bool> played = false, over = false;
+  w.answer = [&](const std::string&) {
+    return ge::test::http_reply(200, played ? hub_json({{"dm6", 2}}) : hub_json({}));
+  };
+  std::thread web([&] {
+    while (!over) {
+      w.serve();
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  });
+  const std::vector<std::string> sources{"hub:127.0.0.1:" + std::to_string(w.listener.local.port)};
+  cl::PlaylistTv p;
+  const std::filesystem::path cache = std::filesystem::temp_directory_path() / "ge-tv-waits";
+  p.sources.cache = cache.string();
+  std::string error;
+  // Listed once, an empty hub gives nothing to show.
+  CHECK(!cl::playlist_tv_sources(sources, p.sources, p.host.tv, p.log, error));
+  CHECK(cl::playlist_tv_sources(sources, p.sources, p.host.tv, p.log, error, &p.watching));
+  CHECK(p.watching.size() == 1 && p.host.tv.shelf.empty());
+  played = true;
+  p.config.source_refresh_s = 1;
+  double now_s = 1;
+  for (int i = 0; i < 5000 && p.host.tv.shelf.empty(); i++, now_s += 0.01) {
+    cl::playlist_tv_refresh(p, now_s);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  over = true;
+  web.join();
+  w.close();
+  CHECK_MSG(p.host.tv.shelf.size() == 1, p.log.empty() ? "" : p.log.back());
+  CHECK(p.host.tv.remote.size() == 2);
 }

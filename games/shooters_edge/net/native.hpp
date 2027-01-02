@@ -29,8 +29,11 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "account/join_service.hpp"
+#include "net/front_link.hpp"
+#include "net/node.hpp"
 #include "net/token.hpp"
 #include "net/tunnel.hpp"
 
@@ -120,6 +123,16 @@ inline uint32_t native_asked_version(const std::string& word) {
   return word.empty() ? kNativeVersion
                       : static_cast<uint32_t>(std::strtoul(word.c_str(), nullptr, 10));
 }
+// How our client writes that ask: the one place, for the client and for a port that answers while
+// its server sleeps (scale_games.hpp). QuakeWorld's and Quake II's handshake takes two words;
+// the third generation's takes ONE, after its own request (gen3_host.hpp § THE OFFER).
+inline std::string native_challenge_ask() {
+  return "getchallenge native " + std::to_string(kNativeVersion);
+}
+inline constexpr std::string_view kOfferWord = "native";
+inline std::string offer_ask(uint32_t version) {
+  return std::string(kOfferWord) + std::to_string(version);
+}
 inline std::string native_version_note(uint32_t theirs) {
   return theirs < kNativeVersion
              ? "This server runs a newer Shooter's Edge than yours, so you join it the classic "
@@ -168,6 +181,16 @@ inline std::string native_refusal(const NativeAsks& a, const ge::net::Address& f
   return theirs != 0 ? native_version_refusal(theirs) : std::string(kNativeRefusal);
 }
 
+// A SERVER BEHIND A FRONT (`sesv --scale`): the front answers the first half of the node's
+// handshake itself, so our node checks the second half with the front's secret. Without it no
+// player's link comes up, and he joins the classic way after seconds of trying.
+inline void native_behind_front(ge::net::Tunnel& tunnel) {
+  const char* told = std::getenv(ge::net::kFrontEnv);
+  ge::net::FrontPlace place;
+  if (told != nullptr && *told != '\0' && ge::net::front_place_read(told, place))
+    tunnel.node->secret = ge::net::front_secret(place.key);
+}
+
 // The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,
 // unsealed), else sealed with the host key once `join->ready`, its clock set to the tokens' Unix
 // one. `opened` false: not yet (call again next frame). False with `error` when the socket
@@ -194,6 +217,7 @@ inline bool native_host(std::unique_ptr<ge::net::Tunnel>& tunnel, ge::net::Trans
     error = "the server's socket could not take the native protocol's node";
     return false;
   }
+  native_behind_front(*tunnel);
   opened = true;
   return true;
 }

@@ -139,6 +139,8 @@ TEST(the_prints_become_notify_lines_and_the_chat_lasts_longer) {
   CHECK(cl::plain_text(got[1].text) == "(red1): [quad] low");
   // The gold figures, from either half, read as their digits.
   CHECK(cl::plain_text("\x90\x93\x92\x91 minutes, \x13 left") == "[10] minutes, 1 left");
+  // A server's log keeps its line ends and a name's carets.
+  CHECK(ge::classic::plain_log("match in \x93\x92\n^a^\x13") == "match in 10\n^a^1");
   CHECK(n.at(10 + cl::kNoticeSeconds + 0.1).size() == 1);  // the pickup gone, the chat kept
   CHECK(n.at(10 + cl::kChatSeconds + 0.1).empty());
 
