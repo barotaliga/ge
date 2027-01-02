@@ -20,6 +20,7 @@
 #include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge_front_env.hpp"
 #include "shooters_edge_q2_rig.hpp"
 
 namespace {
@@ -360,6 +361,29 @@ TEST(a_q2_native_ask_of_another_version_is_told_which_side_is_behind) {
     else
       CHECK_MSG(has(a, "client_connect"), a.empty() ? std::string("no answer") : a.back());
   }
+}
+
+// A server that a sleeping port woke never saw the number its client joins with: the port gave it.
+// Who comes by the link is let in; who comes around it, or with no port in front, is not.
+TEST(a_q2_server_behind_a_front_lets_in_who_comes_by_the_link_with_the_fronts_number) {
+  for (const bool behind : {true, false})
+    for (const bool native : {true, false}) {
+      const BehindFront front(behind);
+      cn::Q2NetConfig cfg;
+      cfg.native = true;
+      auto r = rig(cfg);
+      cn::Q2ClientConfig ours;
+      ours.native = native;
+      cn::Q2ClientEnd& window = join(*r, ours);
+      for (int f = 0; f < 600 && window.stage != cn::ClientStage::active; f++) {
+        r->server.challenges.entries.clear();
+        run(*r, 1);
+      }
+      const std::string at = std::string(behind ? "behind a front" : "alone") +
+                             (native ? ", by the link: " : ", plainly: ") + window.refused;
+      CHECK_MSG((window.stage == cn::ClientStage::active) == (behind && native), at);
+      if (behind && native) CHECK_MSG(window.tunnel && gn::tunnel_joined(*window.tunnel), at);
+    }
 }
 
 // A goodbye through the native link goes at once, with no frame of its own end after it: the

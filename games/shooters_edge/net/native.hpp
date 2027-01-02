@@ -184,11 +184,27 @@ inline std::string native_refusal(const NativeAsks& a, const ge::net::Address& f
 // A SERVER BEHIND A FRONT (`sesv --scale`): the front answers the first half of the node's
 // handshake itself, so our node checks the second half with the front's secret. Without it no
 // player's link comes up, and he joins the classic way after seconds of trying.
-inline void native_behind_front(ge::net::Tunnel& tunnel) {
+inline bool native_front_secret(uint64_t& secret) {
   const char* told = std::getenv(ge::net::kFrontEnv);
   ge::net::FrontPlace place;
-  if (told != nullptr && *told != '\0' && ge::net::front_place_read(told, place))
-    tunnel.node->secret = ge::net::front_secret(place.key);
+  if (told == nullptr || *told == '\0' || !ge::net::front_place_read(told, place)) return false;
+  secret = ge::net::front_secret(place.key);
+  return true;
+}
+inline void native_behind_front(ge::net::Tunnel& tunnel) {
+  uint64_t secret = 0;
+  if (native_front_secret(secret)) tunnel.node->secret = secret;
+}
+// Whether `from` may connect with a challenge this server never gave. The front gives the numbers
+// out too, and swaps a classic join's for one of ours on the way; a join inside the link it cannot
+// read. Nothing is let by: a challenge proves that an address is its sender's own, and the link's
+// handshake proved that before a byte came through it. So: behind a front, and on the link. The
+// caller sees that the address holds no player, whom a datagram forged around the link would
+// replace.
+inline bool native_front_vouches(const ge::net::Tunnel* tunnel, const ge::net::Address& from) {
+  uint64_t secret = 0;
+  return tunnel != nullptr && tunnel->node && ge::net::tunnel_carried(*tunnel, from) &&
+         native_front_secret(secret) && tunnel->node->secret == secret;
 }
 
 // The server's node on `socket`, opened once it can be: at once with no accounts (`join` null,

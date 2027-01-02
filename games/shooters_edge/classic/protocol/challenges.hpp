@@ -62,6 +62,8 @@ int32_t challenge_issue(ChallengeBook& b, const net::Address& from, Fresh&& fres
 
 // A connect's challenge checked: by the host, then the number.
 ChallengeCheck challenge_check(const ChallengeBook& b, const net::Address& from, int32_t value);
+// `value` taken as `from`'s challenge, in place of any it had: a front before the server gave it.
+void challenge_learn(ChallengeBook& b, const net::Address& from, int32_t value);
 // The host's challenge with `value` taken out (a server whose challenges are used once).
 void challenge_used(ChallengeBook& b, const net::Address& from, int32_t value);
 
