@@ -67,7 +67,8 @@ void take_set_words(ge::console::Console& con, client::Listen& listen, const Rem
 void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remote);
 
 // A PACK A SERVER SENT, KEPT: `name` as the server calls it ("baseq3/arena.pk3") written into
-// the game's folder of `files` and mounted over what is there, so the level that needs it reads.
+// the game's folder of `files` and mounted in its name's place among the folder's packs, as the
+// next start mounts it, so the level that needs it reads.
 // Kept only when the name is a plain pack file of that very folder (letters, digits, `-`, `_`
 // and `.`, ending in .pk3, not one a leading `_` turns off) that is not there yet and whose
 // bytes mount as an archive. A map's pack, named "<folder>/maps/<map>.pk3" (Quake III Arena's

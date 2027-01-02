@@ -13,6 +13,7 @@
 #include <optional>
 #include <set>
 #include <system_error>
+#include <tuple>
 #include <unordered_map>
 
 #include "assets/pcx.hpp"
@@ -39,6 +40,49 @@ bool add_archive(SearchPath& path, const std::string& name, std::vector<uint8_t>
             ". Replace it with an undamaged copy, or move it out of the game folder.";
     return false;
   }
+  return true;
+}
+
+bool rank_archives(SearchPath& path) {
+  const ge::vfs::GameLayout& layout = path.layout;
+  if (!layout.archives_over_loose || layout.pak_prefix) return false;
+  const auto lower = [](std::string s) {
+    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    return s;
+  };
+  // A source's place: its folder as first mounted, the loose files, the archives by name, and over
+  // them the program's own (`top_prefixes`).
+  using Place = std::tuple<size_t, int, std::string>;
+  auto& sources = path.vfs.sources;
+  std::vector<std::string> folders;
+  std::vector<std::pair<Place, size_t>> order;
+  for (size_t i = path.guest_sources; i < sources.size(); i++) {
+    const ge::vfs::Source& s = sources[i];
+    const std::string folder = lower(s.game);
+    const auto at = std::find(folders.begin(), folders.end(), folder);
+    const size_t n = size_t(at - folders.begin());
+    if (at == folders.end()) folders.push_back(folder);
+    if (s.kind == ge::vfs::SourceKind::directory) {
+      order.push_back({{n, 0, ""}, i});
+      continue;
+    }
+    std::string name = lower(fs::path(s.path).filename().string());
+    const bool top =
+        std::any_of(layout.top_prefixes.begin(), layout.top_prefixes.end(),
+                    [&name](const std::string& prefix) { return name.starts_with(prefix); });
+    order.push_back({{n, top ? 2 : 1, std::move(name)}, i});
+  }
+  if (std::is_sorted(order.begin(), order.end())) return false;
+  std::sort(order.begin(), order.end());
+  std::vector<ge::vfs::Source> ranked;
+  for (const auto& [place, i] : order) ranked.push_back(std::move(sources[i]));
+  std::move(ranked.begin(), ranked.end(), sources.begin() + std::ptrdiff_t(path.guest_sources));
+  // The index is made again as the sources are shut and opened.
+  std::vector<bool> shut;
+  for (const ge::vfs::Source& s : sources) shut.push_back(s.shut);
+  ge::vfs::shut_sources(&path.vfs, std::vector<bool>(sources.size(), true));
+  ge::vfs::shut_sources(&path.vfs, shut);
+  if (path.own_shelf) path.own_shelf = std::make_shared<OwnShelf>();  // it refers to the sources
   return true;
 }
 
@@ -73,6 +117,7 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
     return !fs::is_directory(kept, ec) ||
            ge::vfs::add_game(&out.vfs, kept.parent_path().string(), name, &why, order.layout);
   };
+  out.layout = order.layout;
   out.loose_first = !order.layout.archives_over_loose;
   // The archive at the install's root, under everything (Quake II's rerelease keeps one).
   if (const fs::path at = root / std::string(order.root_archive);
@@ -98,6 +143,7 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
         why + ". Replace the damaged archive, or move it out of " + (root / game).string() + ".";
     return false;
   }
+  rank_archives(out);
   // Packs kept from servers that play another version of one (map_version_name.hpp) are passed over
   // until such a server is joined.
   std::vector<bool> shut(out.vfs.sources.size());

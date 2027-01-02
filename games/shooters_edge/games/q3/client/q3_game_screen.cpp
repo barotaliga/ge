@@ -312,13 +312,20 @@ void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int wid
 // seek) or another screen size; once it stops, or with none, our own HUD draws.
 bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int width,
                                int height) {
+  constexpr std::string_view kCgame = "vm/cgame.qvm";
+  static const std::string kNowhere;
   const auto say = [this](const std::string& line) {
     if (console_ != nullptr) console_->print(line);
   };
-  if (!hosted_looked_) {
-    hosted_looked_ = true;
-    if (art.files != nullptr &&
-        ge::classic::content::mod_file(*art.files, "vm/cgame.qvm", "baseq3", hosted_bytes_))
+  // Read again when another pack's wins: a server's packs come in while the window is up.
+  const ge::vfs::FileRef* const ref =
+      art.files != nullptr ? ge::vfs::find(art.files->vfs, kCgame) : nullptr;
+  const std::string& from = ref != nullptr ? art.files->vfs.sources[ref->source].path : kNowhere;
+  if (from != hosted_from_) {
+    hosted_from_ = from;
+    hosted_.reset();
+    if (!from.empty() &&
+        ge::classic::content::mod_file(*art.files, kCgame, "baseq3", hosted_bytes_))
       hosted_ = std::make_unique<Q3Cgame>();
   }
   if (!hosted_ || view.stream == nullptr) return false;
