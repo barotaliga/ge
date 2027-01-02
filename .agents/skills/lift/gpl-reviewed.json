@@ -50,16 +50,10 @@
       "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4), defined by IEC 61966-2-1; any conversion from sRGB to linear light holds them"
     },
     {
-      "file": "engine/camera/plant.cpp",
-      "name": "travel_at",
-      "level": "warn",
-      "why": "struct: a path's direction of travel from its velocity or its neighbours, with our own fallbacks"
-    },
-    {
       "file": "engine/capture/jpeg.cpp",
       "name": "(file scope)",
-      "level": "warn",
-      "why": "numbers: the 8x8 DCT's cosine basis scaled by 2^13 and the JPEG standard's tables, values of a formula and a standard"
+      "level": "fail",
+      "why": "struct and numbers: the 8x8 DCT's cosine basis scaled by 2^13 and the JPEG standard's tables (zigzag, quantization, Huffman), values of a formula and a standard; long runs of plain numbers look alike to the check beside any source with big number tables"
     },
     {
       "file": "engine/charset/pixel.cpp",
