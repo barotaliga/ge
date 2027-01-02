@@ -18,12 +18,6 @@ constexpr Fixed kLongStep = from_units(15);
 
 void stand_still(Body& body) { body.vx = body.vy = body.vz = {}; }
 
-void burst(Level& level, Body& missile) {
-  stand_still(missile);
-  missile.flags &= ~kMissile;
-  if (level.hooks.burst != nullptr) level.hooks.burst(level.hooks.game, level, missile);
-}
-
 // Whether the wall that stopped the last try is the edge of a room under open sky.
 bool stopped_by_sky(const Level& level) {
   if (level.tried.ceiling_line == kNone) return false;
@@ -76,6 +70,12 @@ void meet_ceiling(Level& level, Body& body) {
 }
 
 }  // namespace
+
+void burst(Level& level, Body& missile) {
+  stand_still(missile);
+  missile.flags &= ~kMissile;
+  if (level.hooks.burst != nullptr) level.hooks.burst(level.hooks.game, level, missile);
+}
 
 void move_sideways(Level& level, Body& body) {
   if (body.vx.raw == 0 && body.vy.raw == 0) {

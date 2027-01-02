@@ -15,8 +15,10 @@
 
 namespace ge::gen1 {
 
-// `kind` is the game's: bodies are one, each kind of moving room another. `index` is the place in
-// that kind's own store.
+inline constexpr int kBodyTurn = 0;  // the actor is a body (cast.hpp makes these)
+
+// `kind` is the game's but for `kBodyTurn`: each kind of moving room has one. `index` is the place
+// in that kind's own store.
 struct Actor {
   int kind = 0, index = 0;
   template <class Io>
