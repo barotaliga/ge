@@ -13,6 +13,7 @@
 #include "shooters_edge/games/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/games/q3/server/q3_rules.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
+#include "shooters_edge/net/tally.hpp"
 
 namespace shooters_edge::net {
 
@@ -285,8 +286,8 @@ void fill_status(const void* game, ge::net::Status& st) {
   const Q3Serve& s = g.serve;
   st.map = g.level ? g.level->name : g.first_map;
   st.keys.emplace_back("*game", "q3");
-  st.mode = mode_of(s.game->set.game_type);
   st.max_players = g.config.host.server.max_clients;
+  st.mode = board_mode(mode_of(s.game->set.game_type), st.max_players);
   st.locked = !s.game->set.password.empty();
   if (!s.running) return;
   const bool teams = s.game->set.game_type >= gc::kQ3GameTeam;
