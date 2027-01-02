@@ -248,8 +248,6 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
 
 namespace {
 
-std::string scheme_of(const HubSpec& spec) { return link_scheme(spec.id); }
-
 Answer not_found(const HubSpec& spec, const char* title, const std::string& why, const char* on) {
   return html(404,
               head(spec, title, false) + nav(spec, on) + "<main><h2>" + title + "</h2><p>" + why +
@@ -429,9 +427,12 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     add_game_arg(site, game, args);
     h += viewer_slot(site, spec, args, scene, no_viewer, content, false, map_pack);
   }
-  h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
-       html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
-       (source ? link_query(spec, source->status) : std::string()) + "\">Watch in the game</a></p>";
+  h += "<p class=\"act\">" +
+       game_button(spec,
+                   "tv/" + html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
+                       (source ? link_query(spec, source->status) : std::string()),
+                   "Watch in the game", true) +
+       "</p>";
   if (!listed.empty()) {
     h += "<p class=\"small\">This channel plays its recordings in order and everyone sees the "
          "same moment. Step off it with Next, Previous, Shuffle or the Playlist, and come back "
@@ -526,9 +527,11 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     h += viewer_slot(site, spec, args, scene, no_viewer, content);
   }
   if (!r->run) {
-    h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://demo/" + r->sha;
-    if (link_host(site.host)) h += "?hub=" + site.host;
-    h += "\">Play in the game</a></p>";
+    h += "<p class=\"act\">" +
+         game_button(
+             spec, "demo/" + r->sha + (link_host(site.host) ? "?hub=" + site.host : std::string()),
+             "Play in the game", true) +
+         "</p>";
   }
   std::string players = "<h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
@@ -820,8 +823,10 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, in
     if (gate.state != MapWant::ready) h += gate.html;
     h += viewer_slot(site, spec, args, scene, no_viewer, content, true);
   }
-  h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
-       html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a></p>";
+  h += "<p class=\"act\">" +
+       game_button(spec, "join/" + html_escape(gn::to_string(server)) + link_query(spec, s),
+                   "Join in the game") +
+       "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "

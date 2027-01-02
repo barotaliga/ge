@@ -35,6 +35,11 @@ std::string scoreboard_html(const HubSpec& spec, const net::Status& s,
 // `?game=<id>` for a link into the game (link.hpp) when the hub knows which game `s` is of, else
 // "".
 std::string link_query(const HubSpec& spec, const net::Status& s);
+// A button that opens the installed game, `way` the link after its scheme ("join/10.0.0.5:27500"),
+// already escaped for HTML; `word` its HTML, which the stylesheet puts the hub's mark before, so it
+// is told from one that plays in the page. `filled`: the page's main button.
+std::string game_button(const HubSpec& spec, const std::string& way, const std::string& word,
+                        bool filled = false);
 // The ways onto the server of `s` at `addr`, the same for a full one and an empty one: Join and
 // Spectate open the game on this computer (link.hpp), Play here plays in the page when a forwarder
 // reaches it (`page_forward`).

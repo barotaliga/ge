@@ -342,6 +342,12 @@ links (`secli link register`, § Open in the game; `HUB_LINKS=0` leaves the mach
 A page cannot tell that a link opened nothing without script, so every page with such links says in
 its foot what to do on a computer that does not know them.
 
+**The mark on a button that opens the game** (`game_button`, `engine/hub/page_parts.hpp`). Join, Spectate,
+Watch in the game and Play in the game wear the mark that stands beside the hub's name, in front of their
+word, so they are told from Watch and Play here, which stay in the page. The mark is the look's own shape
+(`.opens`, `engine/hub/style.cpp`): a game gives nothing for it. On a phone's Demos page it stands for "in the game", which the narrow row leaves out. A new button with a link into the game is
+made by `game_button`, never written out.
+
 **Why a relay stopped.** The TV nodes the hub starts (`hub_relays`) each write their own log,
 `relay-<port>.log`. Every new line of it is said on the hub's terminal with the server's address
 before it, one that repeats the last left out, and a node that ends by itself is said with its exit
