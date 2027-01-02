@@ -182,7 +182,8 @@ ge::hud::Style without_shadow(const shooters_edge::hud::Hud& hud, ge::hud::Style
   return look;
 }
 
-// The picked crosshair style (r_crosshair) where the layout has just placed its element.
+}  // namespace
+
 void draw_hud_crosshair(ge::ui::DrawList& dl, const shooters_edge::hud::Hud& hud, int width,
                         int height) {
   const int cross = hud.layout.find("crosshair");
@@ -192,8 +193,6 @@ void draw_hud_crosshair(ge::ui::DrawList& dl, const shooters_edge::hud::Hud& hud
   shooters_edge::hud::draw_placed_crosshair(dl, hud.crosshair, e.content.color, e.drawn, width,
                                             height);
 }
-
-}  // namespace
 
 bool tint_whole_screen(ge::ui::DrawList& dl, const double rgba[4], int width, int height) {
   if (rgba[3] <= 0) return false;

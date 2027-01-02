@@ -43,3 +43,24 @@ TEST(a_table_of_the_wrong_size_is_refused_naming_the_sizes) {
   CHECK(!vfs::read_colormap(std::vector<uint8_t>(16386), &cm, &error));
   CHECK(error.find("16386") != std::string::npos);
 }
+
+TEST(a_set_of_palettes_and_of_light_rows_reads_whole_tables) {
+  std::vector<uint8_t> bytes(size_t{3} * 768);
+  for (size_t i = 0; i < bytes.size(); ++i) bytes[i] = uint8_t(i / 768 + 1);
+  std::vector<vfs::Palette> palettes;
+  std::string error;
+  CHECK_MSG(vfs::read_palettes(bytes, 2, &palettes, &error), error);
+  CHECK(palettes.size() == 3 && palettes[0].rgb[767] == 1 && palettes[2].rgb[0] == 3);
+  CHECK(!vfs::read_palettes(bytes, 4, &palettes, &error) && palettes.empty());
+  CHECK(error.find("2304") != std::string::npos && error.find("at least 4") != std::string::npos);
+  bytes.pop_back();
+  CHECK(!vfs::read_palettes(bytes, 1, &palettes, &error));
+  CHECK(!vfs::read_palettes({}, 0, &palettes, &error));
+
+  bytes.assign(size_t{34} * 256, 0);
+  bytes[size_t{33} * 256 + 7] = 9;
+  std::vector<vfs::LightRow> rows;
+  CHECK_MSG(vfs::read_light_rows(bytes, 34, &rows, &error), error);
+  CHECK(rows.size() == 34 && rows[33][7] == 9 && rows[32][7] == 0);
+  CHECK(!vfs::read_light_rows(bytes, 35, &rows, &error) && rows.empty());
+}

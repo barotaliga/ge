@@ -479,7 +479,7 @@ int run_main(int argc, char** argv) {
   if (cl::RemixFiles r; !args.demovideo.empty())  // a remixed recording: the other game's too
     return cl::demo_video_main(console, args,
                                cl::open_demo_remix(r, files, args, base, picture.all_figures),
-                               picture, playback, &hud);
+                               picture, playback, &hud, &early.view_settings);
   // The renderer's CPU tables (the clouds' noise, the decals' atlas) baked on a thread of their
   // own while the window and the first map come up, so the map's load finds them made.
   ge::render::start_bakes();

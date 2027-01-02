@@ -94,6 +94,11 @@ void index_source(SearchPath& sp, uint32_t src) {
         add(e.name, uint32_t(i), e.size);
       }
       break;
+    case SourceKind::lumps:
+      for (size_t i = 0; i < s.lumps.lumps.size(); ++i) {
+        add(s.lumps.lumps[i].name, uint32_t(i), s.lumps.lumps[i].size);
+      }
+      break;
     case SourceKind::directory:
       for (size_t i = 0; i < s.files.size(); ++i) add(s.files[i], uint32_t(i), s.file_sizes[i]);
       break;
@@ -269,6 +274,12 @@ bool mount_archive(SearchPath* sp, const std::string& name, core::FileBytes byte
       if (error) *error = "vfs: " + name + ": " + why;
       return false;
     }
+  } else if (lump_archive_kind(s.bytes) != LumpArchiveKind::none) {
+    s.kind = SourceKind::lumps;
+    if (!read_lumps(s.bytes, &s.lumps, &why)) {
+      if (error) *error = "vfs: " + name + ": " + why;
+      return false;
+    }
   } else {
     s.kind = SourceKind::zip;
     if (!read_zip(s.bytes, &s.zip, &why)) {
@@ -318,6 +329,9 @@ bool add_archive_from(SearchPath* sp, const std::string& name, BytesAt from, uin
   if (ok && magic[0] == 'P' && magic[1] == 'A') {
     s.kind = SourceKind::pack;
     ok = read_pak_in(s.from, size, &s.pak, &why);
+  } else if (ok && lump_archive_kind(magic) != LumpArchiveKind::none) {
+    s.kind = SourceKind::lumps;
+    ok = read_lumps_in(s.from, size, &s.lumps, &why);
   } else if (ok) {
     s.kind = SourceKind::zip;
     ok = list_zip_in(s.from, size, name, &s.zip.entries, &why);
@@ -597,6 +611,11 @@ std::optional<FileRef> find_below(const SearchPath& sp, std::string_view path, s
           if (folded_equal(folded, s.zip.entries[k].name))
             return FileRef{src, uint32_t(k), s.zip.entries[k].size};
         break;
+      case SourceKind::lumps:
+        for (size_t k = s.lumps.lumps.size(); k-- > 0;)  // the last of a name, as the index has it
+          if (folded_equal(folded, s.lumps.lumps[k].name))
+            return FileRef{src, uint32_t(k), s.lumps.lumps[k].size};
+        break;
       case SourceKind::directory:
         for (size_t k = 0; k < s.files.size(); ++k)
           if (folded_equal(folded, s.files[k])) return FileRef{src, uint32_t(k), s.file_sizes[k]};
@@ -610,6 +629,7 @@ std::span<const uint8_t> view(const SearchPath& sp, const FileRef& file) {
   const Source& s = sp.sources[file.source];
   if (s.from) return {};  // not in memory
   if (s.kind == SourceKind::pack) return pak_file(s.bytes, s.pak.entries[file.entry]);
+  if (s.kind == SourceKind::lumps) return lump_bytes(s.bytes, s.lumps.lumps[file.entry]);
   if (s.kind == SourceKind::zip) {
     const ZipEntry& e = s.zip.entries[file.entry];
     // The reader checked the packed bytes lie inside the archive; a stored entry whose two sizes
@@ -631,6 +651,18 @@ bool read(const SearchPath& sp, const FileRef& file, std::vector<uint8_t>* out,
         out->resize(e.size);
         if (e.size == 0 || s.from(e.offset, *out)) return true;
         if (error) *error = "vfs: " + s.path + ": " + e.path + " could not be read";
+        return false;
+      }
+      const std::span<const uint8_t> b = view(sp, file);
+      out->assign(b.begin(), b.end());
+      return true;
+    }
+    case SourceKind::lumps: {
+      const Lump& l = s.lumps.lumps[file.entry];
+      if (s.from) {
+        out->resize(l.size);
+        if (l.size == 0 || s.from(l.offset, *out)) return true;
+        if (error) *error = "vfs: " + s.path + ": " + l.name + " could not be read";
         return false;
       }
       const std::span<const uint8_t> b = view(sp, file);
@@ -670,6 +702,8 @@ std::string_view stored_name(const SearchPath& sp, const FileRef& file) {
       return s.pak.entries[file.entry].path;
     case SourceKind::zip:
       return s.zip.entries[file.entry].name;
+    case SourceKind::lumps:
+      return s.lumps.lumps[file.entry].name;
     case SourceKind::directory:
       return s.files[file.entry];
   }

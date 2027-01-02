@@ -1,8 +1,9 @@
 // A WAD ARCHIVE and the classic PICTURE format: the 2D art a classic game's status bar, menus and
-// console are drawn from. A wad (magic `WAD2`) is a 12-byte header (the magic, the number of
-// lumps, the directory's offset), the lumps' bytes and a directory of 32-byte entries (the
-// lump's offset, its size on disk, its size in memory, its type byte, a compression byte, two
-// pad bytes and a name of up to 16 bytes, zero padded). Names are matched without regard to case.
+// console are drawn from. (`IWAD` and `PWAD` files are another format: vfs/lumps.hpp.) A wad
+// (magic `WAD2`) is a 12-byte header (the magic, the number of lumps, the directory's offset), the
+// lumps' bytes and a directory of 32-byte entries (the lump's offset, its size on disk, its size in
+// memory, its type byte, a compression byte, two pad bytes and a name of up to 16 bytes, zero
+// padded). Names are matched without regard to case.
 //
 // A PICTURE (a wad lump of type `kPictureLump`, or a `.lmp` file of its own in a pack) is its
 // width and its height as little-endian 32-bit integers and then width x height bytes, each an

@@ -123,6 +123,7 @@ bool write_fixture(const fs::path& root, std::string* error) {
 }
 
 std::string kind_word(vfs::SourceKind k) {
+  if (k == vfs::SourceKind::lumps) return "lump archive";
   return k == vfs::SourceKind::pack ? "pack" : k == vfs::SourceKind::zip ? "zip" : "directory";
 }
 
@@ -145,6 +146,8 @@ std::vector<std::string> names_of(const vfs::Source& s) {
     for (const vfs::ZipEntry& e : s.zip.entries) {
       if (!e.name.empty() && e.name.back() != '/') out.push_back(fold(e.name));
     }
+  } else if (s.kind == vfs::SourceKind::lumps) {
+    for (const vfs::Lump& l : s.lumps.lumps) out.push_back(fold(l.name));
   } else {
     for (const std::string& f : s.files) out.push_back(fold(f));
   }

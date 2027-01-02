@@ -1,9 +1,12 @@
-Status: open
+Status: done
 Milestone: **Whole-number arithmetic**: fixed-point numbers and whole-number angles that give the same bits everywhere
 Exit: `engine/core` holds both with tests at every edge (largest, smallest, wrap, division by zero) and a golden table, equal on every platform CI runs
 Labs: none
-Priority: 25
 Phase: 1.5
+
+**Done**: `engine/core/fixed_point.hpp` (`Fixed`, `Turn`), held by `tests/core_fixed_point_test.cpp` and
+`tests/golden/core_fixed_point.txt`. A caller names the overflow rule at each product, quotient and conversion
+(`Over::wrap`, `Over::hold`); a game whose own quotient gives up earlier tests for that before it calls.
 
 Asked for by the owner on 2027-01-02: what another game needs goes in the engine, and sprite drawing is the
 engine's. The games it is for are a sprite shooter in rooms (Doom, later Duke Nukem 3D) and an original
