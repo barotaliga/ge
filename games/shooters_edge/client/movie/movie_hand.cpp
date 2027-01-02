@@ -11,6 +11,7 @@
 #include <string>
 
 #include "bsp/map.hpp"
+#include "shooters_edge/client/movie/movie_set.hpp"
 
 namespace shooters_edge::client {
 namespace gm = ge::movie;
@@ -75,9 +76,11 @@ const view::HandFrame* MovieHand::staged(const gm::Plan& plan, const gm::Moment&
   const auto who = std::ranges::find(now.actors, actor, &gm::ActorMoment::actor);
   if (models_.empty() || who == now.actors.end() || who->holds == nullptr) return nullptr;
   // The weapons a film knows stand in the order the game's hand has them.
-  const auto shot = std::ranges::find(cast.shots, *who->holds, &FilmShot::name);
-  if (shot == cast.shots.end()) return nullptr;
-  const auto place = shot - cast.shots.begin();
+  const gm::ActorTrack& track = plan.actors[static_cast<size_t>(actor)];
+  const FilmFigure* const figure = track.who != nullptr ? cast.figure(track.who->figure) : nullptr;
+  const FilmShot* const shot = held_by(cast, figure, track, who->holds);
+  if (shot == nullptr || !shot->home.empty()) return nullptr;
+  const auto place = shot - cast.shots.data();
   if (static_cast<size_t>(place) >= models_.size()) return nullptr;
 
   view::HandInput in;

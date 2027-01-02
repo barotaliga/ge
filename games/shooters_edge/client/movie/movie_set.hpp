@@ -47,6 +47,12 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
 // The stage's figures, effects and things of it.
 void stage_cast(const ReadCast& cast, ge::movie::Stage& stage);
 
+// What is in the hands of `who`, whose figure is `f`, when his track says `said`
+// (ActorMoment::holds or one of its `held`): that, his game's first weapon when the film never
+// said, or null: nothing.
+const FilmShot* held_by(const FilmCast& cast, const FilmFigure* f, const ge::movie::ActorTrack& who,
+                        const std::string* said);
+
 class MovieSet {
  public:
   using Trace = std::function<double(const ge::core::Vec3& from, const ge::core::Vec3& to)>;
@@ -74,12 +80,18 @@ class MovieSet {
 
  private:
   int model(const std::string& name);
-  void figure(const ge::movie::Plan& plan, const ge::movie::ActorMoment& a, double t, int& slot,
+  void figure(const ge::movie::Plan& plan, const ge::movie::ActorMoment& now, double t, int& slot,
               const Trace& clear);
   void gibs(const FilmFigure& f, const ge::movie::ActorMoment& a, const ToldDeath& death,
             const ge::shooter::Vec3f& place, const Trace& clear);
-  void missile(const std::string& name, int bits, const ge::core::Vec3& at,
+  void missile(const std::string& name, int bits, const std::string& home, const ge::core::Vec3& at,
                const ge::core::Vec3& vel, int id);
+  // A guest stood in the frame as an entity (film_guests.hpp), its weapon in its hand beside it.
+  void guest(const FilmFigure& f, const ge::movie::ActorLine& who, const FilmShot* held,
+             DemoEntity body, const ge::movie::ActorMoment& a);
+  // Something of a guest's landing, as the window's own game shows it where it has the like.
+  void guest_lands(const DemoEffect& what, const ge::core::Vec3& from, const ge::core::Vec3& to,
+                   int id, int by);
   DemoEntity& entity(int id);
   void find_taken(const ge::movie::Plan& plan);
 

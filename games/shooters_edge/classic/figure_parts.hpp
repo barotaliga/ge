@@ -27,6 +27,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "bsp/material.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -36,11 +37,31 @@ namespace ge::classic {
 
 // The most frames a baked run holds.
 inline constexpr int kMostRunFrames = 16;
+inline constexpr int kMostFilmFrames = 40;  // and one a film plays, smooth in a slow shot
+struct Q3AnimTable;
+
+// A figure asked for in full: in a skin of its own ("" its default), with a weapon in its hand (a
+// model's file; "": none), and for a film, whose runs (`figure_runs`) are more and longer.
+struct FigureBake {
+  std::string model{}, skin{}, weapon{};
+  bool film = false;
+};
+// A film's runs of a figure, known from its animation table with nothing baked.
+struct FilmRun {
+  std::string name{};
+  int first = 0, count = 1;
+  double seconds = 0;
+  bool loops = false;
+};
+std::vector<FilmRun> figure_runs(const Q3AnimTable& table);
 
 // The figure `model` ("sarge", in its default skin) baked into `out` (form morph, `skins[0]` the
 // one picture; `book` the game's materials, or null). False with `error` empty when the files do
 // not hold the figure, else with why it was not joined.
 bool figure_parts(const content::SearchPath& files, std::string_view model,
+                  content::OpenedModel& out, std::string& error,
+                  const bsp::MaterialBook* book = nullptr);
+bool figure_parts(const content::SearchPath& files, const FigureBake& bake,
                   content::OpenedModel& out, std::string& error,
                   const bsp::MaterialBook* book = nullptr);
 

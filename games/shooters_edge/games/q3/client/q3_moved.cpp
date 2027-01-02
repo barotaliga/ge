@@ -145,7 +145,7 @@ ca::Q3PartsMoved Q3Moved::wear(const Figure& figure, const MovedBody& moved, mo:
   }
 
   bool bent = false;
-  if (figure.body != nullptr && !moved.limbs.empty()) {
+  if (figure.body != nullptr && (moved.arms_hang || !moved.limbs.empty())) {
     std::vector<Vec3> points, ways;
     for (size_t p = 0; p < 3; p++)
       for (size_t v = 0; v + 2 < worn.at[p].size(); v += 3) {
@@ -153,7 +153,9 @@ ca::Q3PartsMoved Q3Moved::wear(const Figure& figure, const MovedBody& moved, mo:
         ways.push_back(to_body(*place[p], &worn.directions[p][v], false));
       }
     HandWay hand;
-    bent = bend_limbs(*figure.body, moved.limbs, points, ways, -1, &hand);
+    std::vector<ge::ragdoll::Bent> limbs = moved.limbs;
+    if (moved.arms_hang) limbs = with_arms_hung(*figure.body, limbs, points);
+    bent = bend_limbs(*figure.body, limbs, points, ways, -1, &hand);
     size_t n = 0;
     for (size_t p = 0; bent && p < 3; p++)
       for (size_t v = 0; v + 2 < worn.at[p].size(); v += 3, n++) {

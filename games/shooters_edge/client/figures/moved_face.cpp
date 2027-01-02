@@ -15,6 +15,7 @@
 #include "core/output.hpp"
 #include "detail/vec.hpp"
 #include "face/sample.hpp"
+#include "ragdoll/turn.hpp"
 
 namespace shooters_edge::client {
 
@@ -154,6 +155,117 @@ void wear_face(WornFace& worn, const gf::Face& face, const gf::Expression& on,
 
 Vec3 HandWay::at(const Vec3& p) const { return add(to, ge::core::rotate(turn, sub(p, from))); }
 Vec3 HandWay::way(const Vec3& d) const { return ge::core::rotate(turn, d); }
+
+namespace {
+
+// The middle of the outer half of the forearm `fore` and its `hand` (-1: none of its own).
+Vec3 far_end(const rd::Hide& hide, std::span<const Vec3> at, int32_t fore, int32_t hand,
+             const Vec3& elbow) {
+  const auto mine = [&](size_t v) {
+    const auto p = int32_t(hide.tie[v].part);
+    return p == fore || (hand >= 0 && p == hand);
+  };
+  const auto off = [&](size_t v) { return ge::detail::length(sub(at[v], elbow)); };
+  double most = 0;
+  for (size_t v = 0; v < at.size(); v++)
+    if (mine(v)) most = std::max(most, off(v));
+  Vec3 sum{0, 0, 0};
+  double n = 0;
+  for (size_t v = 0; v < at.size(); v++)
+    if (mine(v) && off(v) * 2 >= most) sum = add(sum, at[v]), n++;
+  return n > 0 ? ge::detail::mul(sum, 1 / n) : elbow;
+}
+
+}  // namespace
+
+std::vector<rd::Bent> with_arms_hung(const Makeup& body, std::span<const rd::Bent> limbs,
+                                     std::span<const Vec3> at) {
+  using ge::detail::mul;
+  std::vector<rd::Bent> out(limbs.begin(), limbs.end());
+  if (at.size() != body.hide.marked.size()) return out;
+  const rd::Physique& ph = body.hide.physique;
+  std::array<rd::Placed, rd::kMostParts> was{};
+  rd::place_parts(body.hide, at, std::span(was).first(size_t(ph.parts)));
+  const auto part = [&](rd::PartKind kind, int32_t side) {
+    for (int32_t i = 0; i < ph.parts; i++)
+      if (ph.part[size_t(i)].kind == kind && ph.part[size_t(i)].side == side) return i;
+    return -1;
+  };
+  const auto joint = [&](int32_t i) {
+    const rd::Placed& p = was[size_t(i)];
+    return add(p.p, rd::turn_vec(p.q, ph.part[size_t(i)].at_self));
+  };
+  const auto along = [&](int32_t i) {  // from its joint down the bone
+    return ge::detail::normalized(sub(was[size_t(i)].p, joint(i)));
+  };
+  const int32_t left = part(rd::PartKind::upper_arm, 1), right = part(rd::PartKind::upper_arm, -1);
+  if (left < 0 || right < 0) return out;
+  Vec3 across = sub(joint(left), joint(right));
+  across.y = 0;
+  if (ge::detail::length(across) < 1e-6) return out;
+  across = ge::detail::normalized(across);
+  const Vec3 ahead{-across.z, 0, across.x};  // `across` x up
+
+  for (const int32_t side : {1, -1}) {
+    const int32_t upper = side > 0 ? left : right, fore = part(rd::PartKind::forearm, side);
+    const auto said = [&](const rd::Bent& b) {
+      return (b.part == rd::PartKind::upper_arm || b.part == rd::PartKind::forearm) &&
+             (b.side == 0 || b.side == side);
+    };
+    const int32_t up = ph.part[size_t(upper)].parent;
+    if (up < 0 || std::any_of(limbs.begin(), limbs.end(), said)) continue;
+    const int32_t thigh = part(rd::PartKind::thigh, -side);
+    const double stride = thigh < 0 ? 0 : ge::detail::dot(along(thigh), ahead);
+    const auto turned = [&](int32_t i, const ge::core::Quat& parent, const ge::core::Quat& own) {
+      return rd::joint_angles(ge::core::multiply(rd::inverse(ph.part[size_t(i)].neutral),
+                                                 ge::core::multiply(rd::inverse(parent), own)));
+    };
+    // Turns part `i` at its joint from where the frame has it to `to`.
+    const auto put = [&](int32_t i, const std::array<double, 3>& to) {
+      const rd::Solid& s = ph.part[size_t(i)];
+      const std::array<double, 3> is = turned(i, was[size_t(s.parent)].q, was[size_t(i)].q);
+      std::array<double, 3> more{};
+      for (size_t k = 0; k < 3; k++)  // counted the way the joint bends (posture.hpp)
+        more[k] = (to[k] - is[k]) * (s.hi[k] >= -s.lo[k] ? 1 : -1);
+      out.push_back(
+          {.part = s.kind, .side = side, .flex = more[0], .away = more[1], .twist = more[2]});
+    };
+    const Vec3 down = ge::detail::normalized(
+        add(add(Vec3{0, -1, 0}, mul(across, 0.2 * side)), mul(ahead, 0.5 * stride)));
+    // Where the arm points is measured to its hand as the model has it: the bones laid in it run
+    // only about so.
+    const Vec3 shoulder = joint(upper);
+    Vec3 to = along(upper);
+    if (fore >= 0) {
+      const Vec3 elbow = joint(fore);
+      const Vec3 hand = far_end(body.hide, at, fore, part(rd::PartKind::hand, side), elbow);
+      const rd::Solid& s = ph.part[size_t(fore)];
+      const ge::core::Quat &q = was[size_t(fore)].q, &above = was[size_t(upper)].q;
+      const std::array<double, 3> is = turned(fore, above, q);
+      const auto reaches = [&](double flex) {
+        const ge::core::Quat now = ge::core::multiply(
+            above, ge::core::multiply(s.neutral, rd::joint_turn({flex, is[1], is[2]})));
+        return sub(
+            add(elbow, rd::turn_vec(ge::core::multiply(now, rd::inverse(q)), sub(hand, elbow))),
+            shoulder);
+      };
+      constexpr int kSteps = 48;
+      constexpr double kRest = 0.2;  // radians: an arm at rest is never quite straight
+      const double lo = std::min(s.lo[0], is[0]), hi = std::max(s.hi[0], is[0]);
+      double best = is[0];
+      for (int n = 0; n <= kSteps; n++) {
+        const double flex = lo + (hi - lo) * n / kSteps;
+        if (ge::detail::length(reaches(flex)) > ge::detail::length(reaches(best))) best = flex;
+      }
+      best = std::min(best + kRest, hi);
+      to = ge::detail::normalized(reaches(best));
+      put(fore, {best, is[1], is[2]});
+    }
+    put(upper, turned(upper, was[size_t(up)].q,
+                      ge::core::multiply(rd::quat_between(to, down), was[size_t(upper)].q)));
+  }
+  return out;
+}
 
 bool bend_limbs(const Makeup& body, std::span<const rd::Bent> limbs, std::vector<Vec3>& at,
                 std::vector<Vec3>& normals, int32_t side, HandWay* hand) {

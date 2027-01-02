@@ -187,6 +187,9 @@ struct DemoEntity {
   int vwep = 0;
   ToldDeath death;  // a film's own figure: how it died (told_death.hpp)
   ToldFace face;    // its mouth and where its head looks (told_face.hpp)
+  // A film's guest: the module id of the game it is from, by which its bits are read. Empty: the
+  // frame's own.
+  std::string_view guest{};
 };
 
 // A sound the frame started: the protocol's sound message, or one the client plays itself for an

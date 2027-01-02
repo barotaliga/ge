@@ -13,10 +13,19 @@
 namespace shooters_edge::client {
 namespace {
 
+// "quake:player": player.
+std::string_view bare_name(std::string_view name) {
+  return name.substr(name.find(':') + 1);  // npos + 1 is 0: all of it
+}
+
 template <class T>
 const T* named_in(const std::vector<T>& all, std::string_view name) {
   const auto it = std::find_if(all.begin(), all.end(), [&](const T& t) { return t.name == name; });
-  return it != all.end() ? &*it : nullptr;
+  if (it != all.end()) return &*it;
+  const auto guest = std::find_if(all.begin(), all.end(), [&](const T& t) {
+    return !t.home.empty() && bare_name(t.name) == name;
+  });
+  return guest != all.end() ? &*guest : nullptr;
 }
 
 bool loops(std::string_view name) {
@@ -31,7 +40,17 @@ double seconds(const FilmClip& c) { return c.seconds > 0 ? c.seconds : c.count *
 }  // namespace
 
 const FilmFigure* FilmCast::figure(std::string_view name) const { return named_in(figures, name); }
-const FilmShot* FilmCast::shot(std::string_view name) const { return named_in(shots, name); }
+const FilmShot* FilmCast::shot(std::string_view name, std::string_view home) const {
+  for (const FilmShot& s : shots)
+    if (!home.empty() && s.home == home && bare_name(s.name) == name) return &s;
+  return named_in(shots, name);
+}
+std::vector<FilmPiece> FilmCast::blown(const FilmFigure& figure, uint32_t seed) const {
+  auto by = figure.home.empty() ? pieces : nullptr;
+  for (const FilmGuest& g : guests)
+    if (!figure.home.empty() && g.home == figure.home) by = g.pieces;
+  return by != nullptr ? by(figure, seed) : std::vector<FilmPiece>{};
+}
 const FilmEffect* FilmCast::effect(std::string_view name) const { return named_in(effects, name); }
 
 std::vector<FilmClip> film_clips(const ge::morph::Model& model) {

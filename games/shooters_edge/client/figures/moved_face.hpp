@@ -14,6 +14,7 @@
 // ge:summary Wears a film's expression and bent limbs on a figure's frame, with teeth and eye balls
 // ge:keywords moved-face front-face front_face wear_face bend_limbs hand_way inside_picture smile
 // ge:keywords wink squint teeth eye-balls lashes film machinima face-marks limbs elbow
+// ge:keywords with_arms_hung
 // ge:skill shooter assets movie
 // ge:test tests/shooters_edge_moved_face_test.cpp
 #pragma once
@@ -69,6 +70,12 @@ struct HandWay {
   ge::core::Vec3 at(const ge::core::Vec3& p) const;   // a place
   ge::core::Vec3 way(const ge::core::Vec3& d) const;  // a direction
 };
+
+// `limbs` and, for each arm they leave alone, the bends that let it hang: down the body's side from
+// where the frame `at` holds it, swung by the legs' stride, the elbow all but straight.
+std::vector<ge::ragdoll::Bent> with_arms_hung(const Makeup& body,
+                                              std::span<const ge::ragdoll::Bent> limbs,
+                                              std::span<const ge::core::Vec3> at);
 
 // `limbs` bent on the frame `at` in place (the body's frame: fallen_makeup.hpp), its `normals` with
 // it. False, and nothing touched, when the body has no such joint.

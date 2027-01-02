@@ -81,16 +81,15 @@ const std::vector<FilmGib>& FilmGibs::of(const FilmCast& cast, const FilmFigure&
   const sh::Vec3f off = f->place - place;
   if (f->gibs.empty() || f->seed != death.seed || f->steps > steps || sh::length(off) > 0.01f) {
     *f = {.actor = actor, .seed = death.seed, .place = place, .gibs = {}};
-    if (cast.pieces != nullptr)
-      for (FilmPiece& p : cast.pieces(figure, death.seed)) {
-        FilmGib g;
-        g.at = place + p.offset;
-        g.velocity = p.velocity + death.velocity;
-        g.piece = std::move(p);
-        // One that would start in a wall starts in the middle of him.
-        if (clear && clear(engine(place), engine(g.at)) < 1) g.at = place;
-        f->gibs.push_back(std::move(g));
-      }
+    for (FilmPiece& p : cast.blown(figure, death.seed)) {
+      FilmGib g;
+      g.at = place + p.offset;
+      g.velocity = p.velocity + death.velocity;
+      g.piece = std::move(p);
+      // One that would start in a wall starts in the middle of him.
+      if (clear && clear(engine(place), engine(g.at)) < 1) g.at = place;
+      f->gibs.push_back(std::move(g));
+    }
   }
   for (; f->steps < steps; f->steps++)
     for (FilmGib& g : f->gibs) step(g, clear);

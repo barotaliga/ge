@@ -251,6 +251,17 @@ scene "Everything they do"
   rook leaves                         # gone from the scene
 ```
 
+People of another classic game stand in the same scene when that game's files are on the computer:
+`actor ranger figure quake:player holds rocketlauncher at door`, `actor marine figure quake2:player skin male/grunt
+holds railgun at gate`, `effect quake2:bolt from gate to door`. Each keeps its own size, weapon and deaths; `scale 1.7`
+changes the size. `movie_has <film> figures` lists everyone.
+
+Who shoots somebody fires AT HIM: `rook fires at knox`, and his `dies ... from rook` line comes as the shot
+lands. Fired at a mark near him it is drawn passing by, and he falls to a shot that missed. Look at every hit on
+a sheet of its scene (`movie_sheet`): the first `movie_still` of a run shows no beam yet. Everyone has his
+game's first weapon in his hands unless a `holds` line names another; `holds nothing` empties them and his arms
+hang. Give each game's people their own game's weapons, which are the ones drawn in their hands.
+
 Dying: `force` is the speed the body leaves at in units a second: 100 a shove, 300 a shotgun, 700 a rocket, over
 1000 a joke. `up` is how steep, in degrees. Put the cause on the same moment: `effect explosion at desk`, then
 the `dies` line. Give a thrown body a wide, still camera and `speed to 0.3` as it flies.
