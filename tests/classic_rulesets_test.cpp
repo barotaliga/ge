@@ -54,7 +54,6 @@ void check_book(std::span<const gc::Ruleset> book) {
     }
   }
   CHECK(shared >= 18);
-  for (const gc::RuleLock& l : plain.locks) CHECK(lock_of(book[1], l.name) != nullptr);
   for (const gc::Ruleset& r : book.subspan(1)) {
     for (size_t i = 0; i < r.locks.size(); i++)  // a setting is held once
       CHECK_MSG(lock_of(r, r.locks[i].name) == &r.locks[i], std::string(r.locks[i].name));
@@ -114,9 +113,28 @@ TEST(competition_leaves_each_game_what_it_always_had) {
     CHECK_MSG(lock_of(any, n) == nullptr, n);
     CHECK_MSG(lock_of(quake, n) != nullptr && lock_of(quake, n)->value == "0", n);
   }
-  for (const gc::Ruleset* r : {&any, &quake}) {
-    CHECK(lock_of(*r, "v_viewheight")->value == "0");
-    CHECK(r->quiet_triggers && refuses(*r, "+rjump"));
+  for (const gc::Ruleset* r : {&any, &quake}) CHECK(r->quiet_triggers && refuses(*r, "+rjump"));
+}
+
+// What the leagues mean: the picture is the player's, what plays or times for him is not. Quake's
+// `competition` is smackdown's list; other games' keeps the community clients' aids off, which no
+// server of theirs limits.
+TEST(competition_follows_smackdown) {
+  const gc::Ruleset& quake = cl::qw_rulesets()[1];
+  const gc::Ruleset& smackdown = cl::qw_rulesets()[2];
+  CHECK(quake.locks.size() == smackdown.locks.size());
+  for (const gc::RuleLock& l : smackdown.locks)
+    CHECK_MSG(lock_of(quake, l.name) != nullptr, std::string(l.name));
+  const gc::Ruleset& any = cl::competition_rulesets()[1];
+  for (const char* n : {"v_viewheight", "r_fullbrightskins"}) {
+    CHECK_MSG(lock_of(quake, n) == nullptr, n);
+    CHECK_MSG(lock_of(any, n) != nullptr && lock_of(any, n)->value == "0", n);
+  }
+  for (const gc::Ruleset* r : {&quake, &any, &cl::q2_rulesets()[1], &cl::q2_rulesets()[2]}) {
+    for (const char* n : {"exec", "play", "packet", "set_calc", "set_eval", "timerefresh"})
+      CHECK_MSG(refuses(*r, n), n);
+    for (const char* n : {"enemyskin", "enemycolor", "crosshair", "fov", "r_enhance"})
+      CHECK_MSG(lock_of(*r, n) == nullptr, n);
   }
 }
 
@@ -186,6 +204,20 @@ TEST(the_flashlight_and_the_powers_looks_are_off_in_every_competition) {
             r.locks, [&](const gc::RuleLock& l) { return l.name == name && l.value == "0"; });
         CHECK_MSG(held == (r.name != "default"), std::string(r.name) + " " + std::string(name));
       }
+}
+
+// The dead die as each game made them: no limp bodies of ours, no more blood of a burst.
+TEST(only_the_games_own_deaths_and_gibs_are_shown_in_every_competition) {
+  for (const auto& book : {cl::qw_rulesets(), cl::q2_rulesets(), cl::competition_rulesets()})
+    for (const gc::Ruleset& r : book) {
+      for (const std::string_view name : {"v_ragdoll", "r_blood_gibs"}) {
+        const gc::RuleLock* l = lock_of(r, name);
+        CHECK_MSG((l != nullptr && l->value == "0") == (r.name != "default"),
+                  std::string(r.name) + " " + std::string(name));
+      }
+      // Hiding them altogether is the player's choice, as the leagues have it.
+      CHECK(lock_of(r, "cl_deadbodyfilter") == nullptr && lock_of(r, "cl_gibfilter") == nullptr);
+    }
 }
 
 TEST(the_strict_sets_keep_scripts_off_the_team_macros) {

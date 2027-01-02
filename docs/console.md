@@ -333,7 +333,12 @@ ruleset."), a set into a range is clamped into it, and the value asked for is ke
 player's: `cfg_save` writes it and leaving the ruleset gives it back. A server's stuffed text is
 never refused by a ruleset. The classic games' books are `games/shooters_edge/classic/rulesets.hpp`:
 every game has `competition`, which turns off everything we add that helps a player and that the
-original game did not have, and every league's ruleset holds that same shared list.
+original game did not have, and every league's ruleset holds that same shared list. Our deaths and
+gibs are on it too (`v_ragdoll`, `r_blood_gibs`): there the dead die as each game made them,
+or are hidden by the player (`cl_deadbodyfilter`, `cl_gibfilter`).
+The idea is the one of Quake's `smackdown`: how the game looks is the player's, what plays, times or
+counts for him is refused (`exec`, `play`, `packet`, `set_calc` and their kind in a match). In Quake
+`competition` holds just what `smackdown` holds.
 A ruleset may also keep scripts off TEAM MACROS (`add_macro(..., MacroKind::team)`: the `$` words
 for what a player holds and where they are): a line that expanded one runs only the ruleset's
 team commands (`say_team`, `if`, the canned reports), and what an allowed command runs (`if`'s

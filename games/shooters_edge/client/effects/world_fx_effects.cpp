@@ -297,9 +297,6 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
                             : 20 * e.count,
                     arc, s.seed++, first_shades(s), &out.births, burst ? v : nullptr);
         }
-        // Under r_blood the blow's own wound (bleed_fx, along the striker's line).
-        if (s.on.decals && !arc && !s.on.blood)
-          wound(s, out.models, e.at, p, eye, std::clamp(e.count, 1, 8), t);
         break;
       }
       case EffectKind::teleport:

@@ -379,6 +379,9 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // See-through liquids where the server allows them (its `watervis`).
   fx.see_through =
       listen.server == nullptr || shooters_edge::look::watervis_allowed(listen.server->serverinfo);
+  fx.fullbright_cap = listen.server == nullptr
+                          ? 1
+                          : shooters_edge::look::fullbright_allowed(listen.server->serverinfo);
   const auto set = hand_set(r);
   // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
   in_hand.show =

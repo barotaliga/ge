@@ -47,7 +47,7 @@ TEST(a_buttons_line_goes_whole_to_the_match) {
 TEST(the_hubs_rows_are_settings_the_page_takes_at_its_own_defaults) {
   ge::hub::HubSpec spec;
   shooters_edge::hub::fill_page_settings(spec);
-  CHECK(spec.page_settings.size() == 6);  // every row's name is known to the page
+  CHECK(spec.page_settings.size() == 7);  // every row's name is known to the page
   hud::Hud h = hud::make_hud();
   cl::PageSettings set(h);
   for (const ge::hub::HubSetting& r : spec.page_settings) {
@@ -63,7 +63,8 @@ TEST(the_hubs_rows_are_settings_the_page_takes_at_its_own_defaults) {
   }
   // Classic look greys out what it decides, and the two picked by their looks have pictures.
   for (const ge::hub::HubSetting& r : spec.page_settings) {
-    CHECK_MSG((r.off_by == "vid_classic") == (r.name == "r_crosshair" || r.name == "r_quality"),
+    CHECK_MSG((r.off_by == "vid_classic") ==
+                  (r.name == "r_crosshair" || r.name == "r_quality" || r.name == "r_blood"),
               r.name);
     CHECK_MSG(r.pictures == (r.name == "hud_style" || r.name == "r_crosshair"), r.name);
   }

@@ -288,12 +288,12 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     ge::render::mark_fire_births(s.mark_fire, ge::render::mark_fire_look(), s.marks, t, dt,
                                  out.births);
   }
+  if (!s.on.blood) s.wounds.clear();  // the game's own specks alone
   heal_wounds(l, s);
   if (s.on.decals) draw_wounds(s, out.models, l.pose.eye, t, dt, out.births);
   body_blood(l, s, t, dt, out);
   step_gib_blood(s, t, out);
   hold_stuck_pieces(s, t, out);
-  if (!s.on.decals && !s.on.blood) s.wounds.clear();
   std::erase_if(s.sparked, [&](const Blast& b) { return t - b.t >= fx::kSparkLightS; });
   for (const Blast& b : s.sparked) {
     double p[3];

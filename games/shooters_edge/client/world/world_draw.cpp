@@ -1003,7 +1003,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                             .team_bottom = f.picture->team_bottom,
                             .enemy_top = f.picture->enemy_top,
                             .enemy_bottom = f.picture->enemy_bottom};
-    f.models.fullbright = f.picture->fullbright_skins;
+    f.models.fullbright = std::min(f.picture->fullbright_skins, fx.fullbright_cap);
     // A see-through model (a fading explosion, a flash): the classic look runs no temporal resolve,
     // so it is blended as the games blended it (the software renderer in thirds, the 3D card by its
     // alpha), never by the modern look's moving dither.

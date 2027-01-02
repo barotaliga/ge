@@ -103,6 +103,13 @@ void fill_page_settings(ge::hub::HubSpec& s) {
                {.when = "1", .name = "cl_gibfilter", .value = "1", .was = ""}};
   add(row);
 
+  // The modern blood; the game's own specks always show that a shot hit.
+  row = {};
+  row.name = "r_blood", row.label = "Modern blood", row.kind = Row::Kind::toggle;
+  row.about = "Off, you still see the game's own blood when you hit.";
+  row.off_by = "vid_classic";
+  add(row);
+
   row = {};
   row.name = "sensitivity", row.label = "Mouse sensitivity";
   row.min = 0.5, row.max = 12, row.step = 0.1;

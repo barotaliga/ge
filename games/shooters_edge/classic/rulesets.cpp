@@ -60,6 +60,10 @@ constexpr std::array kOurs{
     RuleLock{.name = "r_warps", .value = "0"},
     RuleLock{.name = "s_acoustics", .value = "0"},
     RuleLock{.name = "loc_draw", .value = "0"},
+    // The dead die as the game made them: its own animations and its own pieces, no body of ours
+    // that falls limp or tears, and no more blood of a burst than the game throws.
+    RuleLock{.name = "v_ragdoll", .value = "0"},
+    RuleLock{.name = "r_blood_gibs", .value = "0"},
     // Nothing plays for the player.
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "cl_quickweapon", .value = "0"},
@@ -91,16 +95,21 @@ constexpr auto join(const std::array<RuleLock, N>&... lists) {
   return all;
 }
 
-// `competition`'s own: the aids the games' community clients added over the years, which some
-// leagues allow and the original games never had.
+// What `competition` holds more in a game with no league of its own here: the aids the games'
+// community clients added over the years. Quake's leagues leave both to the player, and its servers
+// say how bright a skin may be (`fbskins`, look.hpp's fullbright_allowed); no server of another
+// game does.
 constexpr std::array kCommunityAids{
     RuleLock{.name = "v_viewheight", .value = "0"},
     RuleLock{.name = "r_fullbrightskins", .value = "0"},
-    RuleLock{.name = "cl_deadbodyfilter", .value = "0"},  // nobody hides among the dead
 };
 constexpr auto kCompetitionLocks = join(kOurs, std::array{kNoHitMarks}, kCommunityAids);
-constexpr auto kQuakeCompetitionLocks = join(kOurs, kOursInQuake, kCommunityAids);
 
+// WHAT A STRICT RULESET IS ABOUT, whoever's league wrote it: how the game looks is the player's
+// (the picture, skins and their colours, the crosshair, the view, no bodies or gibs); what plays,
+// times or counts for him is not (scripts that move him, aids to a strafe, commands and timers run
+// from files in a match, free text on the screen that reads what he holds, more moves a second than
+// the others). `competition` in Quake is this same list.
 constexpr auto kSmackdownLocks = join(kOurs, kOursInQuake,
                                       std::array{
                                           RuleLock{.name = "allow_scripts", .value = "0"},
@@ -161,8 +170,8 @@ constexpr auto kMtflLocks = join(kOurs, kOursInQuake,
                                      RuleLock{.name = "gl_max_size", .min = 512},
                                  });
 
-// What the four strict rulesets refuse while a match is played, and our aids and the recipe
-// commands at all times.
+// What every strict ruleset and `competition` refuse while a match is played, and our aids and the
+// recipe commands at all times.
 constexpr std::array kStrictRefused{
     RuleRefusal{.command = "+rjump"},
     RuleRefusal{.command = "+rrjump"},
@@ -249,7 +258,7 @@ constexpr std::array kAny{
     Ruleset{.name = kCompetition,
             .title = kCompetitionTitle,
             .locks = kCompetitionLocks,
-            .refused = kAidsRefused,
+            .refused = kStrictRefused,
             .team_macro_commands = kTeamMacroCommands,
             .quiet_triggers = true},
 };
@@ -258,8 +267,8 @@ constexpr std::array kQw{
     Ruleset{.name = "default", .title = "No rules: every setting as you like it."},
     Ruleset{.name = kCompetition,
             .title = kCompetitionTitle,
-            .locks = kQuakeCompetitionLocks,
-            .refused = kAidsRefused,
+            .locks = kSmackdownLocks,
+            .refused = kStrictRefused,
             .team_macro_commands = kTeamMacroCommands,
             .quiet_triggers = true},
     Ruleset{.name = "smackdown",
@@ -309,13 +318,13 @@ constexpr std::array kQ2{
     Ruleset{.name = kCompetition,
             .title = kCompetitionTitle,
             .locks = kCompetitionLocks,
-            .refused = kAidsRefused,
+            .refused = kStrictRefused,
             .team_macro_commands = kTeamMacroCommands,
             .quiet_triggers = true},
     Ruleset{.name = "duel",
             .title = "The rules of Quake II duels: the game as it was made, nothing that helps.",
             .locks = kDuelLocks,
-            .refused = kAidsRefused,
+            .refused = kStrictRefused,
             .team_macro_commands = kTeamMacroCommands,
             .quiet_triggers = true},
 };

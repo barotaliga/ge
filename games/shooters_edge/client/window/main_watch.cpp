@@ -659,6 +659,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
   // See-through liquids on a joined server where its `watervis` allows; a demo always may.
   bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);
+  bench_fx.fullbright_cap =
+      drawn_remote ? shooters_edge::look::fullbright_allowed(ds.serverinfo) : 1;
   const auto set = hand_set(r);
   // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
   in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;

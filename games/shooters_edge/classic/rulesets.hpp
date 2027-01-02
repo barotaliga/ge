@@ -5,12 +5,17 @@
 // - ONE SHARED LIST (`kOurs` in the .cpp) names everything this engine adds that shows or does
 //   more for a player than the original game did: the remix, players, items and shots in a
 //   reflection or casting a shadow, a shot's light reaching further than the game's, the
-//   teleporter windows, markers, the easy jump. The modern picture itself is the player's to
+//   teleporter windows, markers, the easy jump, and our deaths and gibs (bodies that fall limp and
+//   tear): the dead die as the game made them. The modern picture itself is the player's to
 //   choose, with the level's own reflections and shadows in it. Every
 //   ruleset but `default` holds all of it. What the original game has itself is never on it.
-// - `competition` IS IN EVERY GAME'S BOOK under that one name: the shared list and the aids
-//   community clients added (bright enemies, hit marks, a raised eye), and no script reads what the
-//   player holds. A server asks for it with `sv_ruleset competition`.
+// - `competition` IS IN EVERY GAME'S BOOK under that one name, after the idea of Quake's leagues:
+// how
+//   the game looks is the player's, what plays, times or counts for him is refused. It is the
+//   shared list, no script that reads what the player holds, no command from a file, no sum and no
+//   sound of his own in a match. In Quake it holds just what `smackdown` holds; elsewhere the aids
+//   community clients added too (bright enemies, hit marks, a raised eye). A server asks for it
+//   with `sv_ruleset competition`.
 // - A GAME WITH NO BOOK OF ITS OWN HAS `competition_rulesets` (`default` and `competition`): its
 //   module's row leaves `rulesets` unanswered.
 // - QUAKEWORLD'S BOOK adds the five rulesets its leagues ask for by name: `smackdown` (duels and

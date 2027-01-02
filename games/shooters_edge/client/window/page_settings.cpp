@@ -66,6 +66,15 @@ PageSettings::PageSettings(hud::Hud& hud) {
                         .values = "0: they fly and lie about (the default); 1: none is drawn",
                         .related = "cl_deadbodyfilter"},
                        &gibs_hidden_);
+  console.cvars().bind({.name = "r_blood",
+                        .fallback = "1",
+                        .flags = ge::console::kArchive,
+                        .help = "Blood that sprays, splashes the walls and lies in pools.",
+                        .kind = ge::console::CvarKind::boolean,
+                        .values = "0: the game's own red specks of a hit alone; 1: it sprays and "
+                                  "stays (the default)",
+                        .related = "cl_gibfilter"},
+                       &blood_);
   menu::add_classic(console);  // last: it holds what is registered above
   const auto moved = [this](const ge::console::Cvar&) {
     const ge::console::Cvar* c = console.cvars().find("vid_classic");
