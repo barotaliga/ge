@@ -70,6 +70,9 @@ struct ReelGame {
   decltype(&client::record_set) record_set = nullptr;
   // Every game on this computer, asked once: who can be a film's guests. Null: nobody.
   std::function<std::vector<KnownGame>()> installed = nullptr;
+  // Their files with the played game's over them, where they came with the film (guest_files.hpp);
+  // null: opened from their folders.
+  const SearchPath* mixed = nullptr;
 };
 
 // What the film's picture is drawn into.

@@ -10,3 +10,5 @@ once in twenty seconds at full quality, so a seek's picture is the old scene's f
 (Space), click the bar, and wait until the picture has changed before the shot. The bar's place says the
 time; `movie_still <film> <time>` in the window at the same quality draws the same picture to hold it
 against.
+On a Quake III Arena map use `r_quality 1` with `r_scale 0.5` for a film with guests: at 0 the picture is the
+map's materials' own and leaves every guest out, in the window too, which reads as files that did not come.
