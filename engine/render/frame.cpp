@@ -431,7 +431,7 @@ wgpu::RenderPassEncoder FrameRecorder::render_part(wgpu::CommandEncoder& encoder
 
 wgpu::RenderPassEncoder open_over_pass(FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                                        const FrameTargets& t, std::string_view name,
-                                       bool depth_writes) {
+                                       bool depth_writes, int part, int parts) {
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = t.hdr_view;
   colours[1].view = t.motion_view;
@@ -452,7 +452,8 @@ wgpu::RenderPassEncoder open_over_pass(FrameRecorder& rec, wgpu::CommandEncoder&
   desc.colorAttachmentCount = 2;
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
-  return rec.render(encoder, desc, name);
+  return parts > 1 ? rec.render_part(encoder, desc, name, part, parts)
+                   : rec.render(encoder, desc, name);
 }
 
 wgpu::RenderPassEncoder& OverPass::open() {

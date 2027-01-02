@@ -7,6 +7,7 @@
 // the flame stay upright, the fireball and the bubbles tilt with the camera, the sign keeps its
 // place); sharp beside smooth up close; the fireball's frames as a filmstrip at dusk; the yard
 // at dusk with only the glowing sprites bright; the yard at night under a lamp, off and on.
+// The figures with sides, shadows and the stage are gpu_sprites_figures.cpp's.
 // Checks: the glowing sprites outshine the lit ones at dusk, the lamp lights the near bush, the
 // cutout keeps the ground between its leaves, no GPU error, no pipeline after the load. Measured:
 // the pass's GPU time for 2000 sprites. Without an adapter it notes that, with grey cards.
@@ -29,6 +30,7 @@
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
+#include "lab/labs/gpu_sprites_figures.hpp"
 #include "lab/labs/water_scene.hpp"
 #include "lab/raster.hpp"
 #include "render/frame.hpp"
@@ -45,6 +47,7 @@ namespace gl = ge::lab;
 namespace gr = ge::render;
 namespace libm = ge::core::libm;
 namespace es = ge::lab::explosion_scene;
+namespace fg = ge::lab::sprite_figures;
 using ge::lab::water_scene::fixed;
 using ge::lab::water_scene::gpu_required;
 using ge::lab::water_scene::placeholders;
@@ -253,6 +256,8 @@ bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h,
   src.levels = 6;
   gr::create_terrain(d, s.pipelines, s.terrain, src, s.layout);
   if (!gr::create_sprites(d, s.pipelines, s.sprites, s.layout, frames)) return false;
+  gr::set_sprite_shadow(d, s.sprites, fg::shadow_look());
+  gr::bind_sprite_targets(d, s.sprites, w, h);
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   if (!s.pipelines.finish(d)) return false;
   ge::gpu::end_load(d);
@@ -270,13 +275,13 @@ struct Timed {
 };
 
 Timed draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v,
-           const std::vector<gr::SpriteDraw>& draws) {
+           const std::vector<gr::SpriteDraw>& draws, const gr::SpriteStage& stage = {}) {
   s.rec.begin_frame(d);
   gr::fill_uniforms(s.staged, v, s.w, s.h);
   d.queue.WriteBuffer(s.uniforms, 0, &s.staged, sizeof s.staged);
   gr::prepare_sky(s.sky, v);
   gr::prepare_terrain(d, s.terrain, v);
-  gr::prepare_sprites(d, s.sprites, draws, v);
+  gr::prepare_sprites(d, s.sprites, draws, v, stage);
   gr::prepare_lights(d, s.lights, s.lamps, v, s.w, s.h);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   gr::encode_sky_tables(s.sky, s.pipelines, s.rec, e);
@@ -383,7 +388,8 @@ double mean_luma(const gl::Picture& p, int x0, int y0, int x1, int y1) {
 void run(gl::Lab& lab) {
   const uint32_t w = static_cast<uint32_t>(lab.arg_num("width"));
   const uint32_t h = static_cast<uint32_t>(lab.arg_num("height"));
-  const std::vector<gr::SpriteFrame> frames = all_frames();
+  std::vector<gr::SpriteFrame> frames = all_frames();
+  const uint32_t figures = fg::add_frames(frames);
   lab.metric("frames", static_cast<double>(frames.size()), "count");
   auto device = ge::gpu::create_device({.label = "gpu-sprites", .validation = 1});
   if (!device) {
@@ -391,10 +397,10 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(
-        lab,
-        {"yard", "from-above", "sharp-smooth", "fireball", "dusk", "lamp-night-off", "lamp-night"},
-        w, h);
+    std::vector<std::string> ids = {"yard", "from-above",     "sharp-smooth", "fireball",
+                                    "dusk", "lamp-night-off", "lamp-night"};
+    for (std::string& id : fg::shot_ids()) ids.push_back(std::move(id));
+    placeholders(lab, ids, w, h);
     return;
   }
   Scene s;
@@ -577,6 +583,13 @@ void run(gl::Lab& lab) {
     for (int k = 0; k < 3; ++k) ms = draw(*device, s, eye(0, 2, 0, 0, -0.05, 0.7), crowd).ms;
     lab.metric("crowd.sprites-gpu-ms", ms, "ms", Det::measured);
   }
+
+  fg::shoot(lab, figures, static_cast<int>(w),
+            [&](const gr::FrameView& v, const std::vector<gr::SpriteDraw>& draws,
+                const gr::SpriteStage& stage) {
+              Timed t = draw(*device, s, v, draws, stage);
+              return fg::Shot{std::move(t.pic), t.ms};
+            });
 
   const uint32_t errors = device->errors.load();
   const uint32_t late = device->pipelines_after_load;

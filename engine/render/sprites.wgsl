@@ -16,12 +16,28 @@ struct Sprite {
   colour: vec4f,  // linear rgb times the texels; a: the opacity
   light: vec4f,   // glow, outdoor
   ambient: vec4f,
-  info: vec4u,    // frame, blend (0 cutout, 1 over, 2 add), 1 if smooth, 1 if hazed
+  info: vec4u,    // frame, blend (0 cutout, 1 over, 2 add, 3 painted, 4 shadow), 1 if smooth, the
+                  // flags: 1 hazed, 2 mirrored, 4 before the eye, and a shadow's start above 8 bits
+}
+const HAZED = 1u;
+const MIRRORED = 2u;
+const STAGE = 4u;  // centre and extent in clip units, `last` the way the eye looks
+
+// The shadow look (SpriteShadow): `looks` squares of `pixel` px a pixel's picture is read away.
+struct ShadowLook {
+  count: u32,
+  column_step: u32,
+  row_step: u32,
+  pixel: f32,
+  keep: vec4f,
+  looks: array<vec2i>,
 }
 
-@group(1) @binding(0) var<storage, read> rects: array<vec4u>;  // x, y, w, h (texels)
+@group(1) @binding(0) var<storage, read> rects: array<vec4u>;  // x, y, w, h + page * 65536
 @group(1) @binding(1) var<storage, read> sprites: array<Sprite>;
-@group(1) @binding(2) var atlas: texture_2d<f32>;
+@group(1) @binding(2) var atlas: texture_2d_array<f32>;
+@group(1) @binding(3) var behind: texture_2d<f32>;  // the picture under a shadow
+@group(1) @binding(4) var<storage, read> shadow: ShadowLook;
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -38,12 +54,23 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> 
   let corner = array<u32, 6>(0u, 1u, 2u, 0u, 2u, 3u)[vid];
   let fx = select(0.0, 1.0, corner == 2u || corner == 3u);
   let fy = select(0.0, 1.0, corner == 1u || corner == 2u);
+  let u = select(fx, 1.0 - fx, (s.info.w & MIRRORED) != 0u);
+  if ((s.info.w & STAGE) != 0u) {
+    var flat_out: VertexOut;
+    flat_out.rel = s.last.xyz;
+    flat_out.last_rel = s.last.xyz;
+    let corner_at = vec2f(mix(s.extent.x, s.extent.y, fx), mix(s.extent.z, s.extent.w, fy));
+    flat_out.position = vec4f(s.centre.xy + corner_at, 0.5, 1.0);
+    flat_out.uv = vec2f(u, 1.0 - fy);
+    flat_out.sprite = k;
+    return flat_out;
+  }
   let along = mix(s.extent.x, s.extent.y, fx) * s.right.xyz + mix(s.extent.z, s.extent.w, fy) * s.up.xyz;
   var out: VertexOut;
   out.rel = s.centre.xyz + along;
   out.last_rel = s.last.xyz + along;
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
-  out.uv = vec2f(fx, 1.0 - fy);
+  out.uv = vec2f(u, 1.0 - fy);
   out.sprite = k;
   return out;
 }
@@ -55,28 +82,30 @@ fn srgb_decode(c: vec3f) -> vec3f {
 }
 
 // A texel: linear colour premultiplied by its coverage, and the coverage.
-fn texel(p: vec2i) -> vec4f {
-  let c = textureLoad(atlas, p, 0);
+fn texel(p: vec2i, page: u32) -> vec4f {
+  let c = textureLoad(atlas, p, page, 0);
   return vec4f(srgb_decode(c.rgb) * c.a, c.a);
 }
 
 fn frame_at(uv: vec2f, s: Sprite) -> vec4f {
-  let r = rects[s.info.x];
+  let packed = rects[s.info.x];
+  let page = packed.w >> 16u;
+  let r = vec4u(packed.xyz, packed.w & 0xFFFFu);
   let lo = vec2i(r.xy);
   let hi = vec2i(r.xy + r.zw) - 1;
   let at = uv * vec2f(r.zw);
   if (s.info.z == 0u) {
-    return texel(clamp(lo + vec2i(floor(at)), lo, hi));
+    return texel(clamp(lo + vec2i(floor(at)), lo, hi), page);
   }
   let f = at - 0.5;
   let base = vec2i(floor(f));
   let w = f - floor(f);
   let p00 = clamp(lo + base, lo, hi);
   let p11 = clamp(lo + base + 1, lo, hi);
-  let a = texel(p00);
-  let b = texel(vec2i(p11.x, p00.y));
-  let c = texel(vec2i(p00.x, p11.y));
-  let e = texel(p11);
+  let a = texel(p00, page);
+  let b = texel(vec2i(p11.x, p00.y), page);
+  let c = texel(vec2i(p00.x, p11.y), page);
+  let e = texel(p11, page);
   return mix(mix(a, b, w.x), mix(c, e, w.x), w.y);
 }
 
@@ -124,7 +153,20 @@ fn fs_blend(in: VertexOut) -> FragmentOut {
   let uv = in.position.xy * frame.size.zw;
   let dist = length(in.rel);
   var out: FragmentOut;
-  if (s.info.w == 0u) {
+  if (s.info.y == 3u) {
+    // Painted: whole or not there, as a cutout.
+    if (p.a < 0.5) {
+      discard;
+    }
+    let solid = p.rgb / p.a;
+    out.colour = vec4f(solid, 1.0);
+    if ((s.info.w & HAZED) != 0u) {
+      out.colour = vec4f(haze(solid, uv, dist), 1.0);
+    }
+    out.motion = vec4f(0.0, 0.0, 1.0, 0.0);
+    return out;
+  }
+  if ((s.info.w & HAZED) == 0u) {
     out.colour = vec4f(p.rgb, select(p.a, 0.0, s.info.y == 2u));
   } else if (s.info.y == 2u) {
     // Added light fades with the air and adds none of its own.
@@ -135,5 +177,23 @@ fn fs_blend(in: VertexOut) -> FragmentOut {
     out.colour = vec4f(haze(straight, uv, dist) * p.a, p.a);
   }
   out.motion = vec4f(0.0, 0.0, min(p.a + max(max(out.colour.r, out.colour.g), out.colour.b), 1.0), 0.0);
+  return out;
+}
+
+// A shadow: the picture behind, each pixel's read a little off by the pattern, darkened.
+@fragment
+fn fs_shadow(in: VertexOut) -> FragmentOut {
+  let s = sprites[in.sprite];
+  if (frame_at(in.uv, s).a * s.colour.a < 0.5) {
+    discard;
+  }
+  let square = vec2u(in.position.xy / shadow.pixel);
+  let at = square.x * shadow.column_step + square.y * shadow.row_step + (s.info.w >> 8u);
+  let off = vec2f(shadow.looks[at % shadow.count]) * shadow.pixel;
+  let last = vec2f(textureDimensions(behind)) - 1.0;
+  let from_px = vec2i(clamp(floor(in.position.xy) + off, vec2f(0.0), last));
+  var out: FragmentOut;
+  out.colour = vec4f(textureLoad(behind, from_px, 0).rgb * shadow.keep.rgb, 1.0);
+  out.motion = vec4f(0.0, 0.0, 1.0, 0.0);
   return out;
 }

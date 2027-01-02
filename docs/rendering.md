@@ -984,8 +984,8 @@ one frame of a set of images, turned by a rule, cut out or blended. Shooter's Ed
 classic effects and pickups this way (M18i). The pass is generic. A game hands it its
 `SpriteFrame`s once, and each frame a list of `SpriteDraw`s.
 
-- **One atlas.** Every frame is shelf-packed into one 2048-wide atlas, tallest first, a texel
-  apart (`pack_sprite_atlas`). A frame has an ORIGIN, the texel that stands at the sprite's
+- **One atlas.** Every frame is shelf-packed into one atlas 2048 wide, tallest first, a texel
+  apart (`pack_sprite_atlas`), on as many pages (the layers of one texture, at most 16) as they fill. A frame has an ORIGIN, the texel that stands at the sprite's
   position (a flame's foot, a ball's middle). An animation is a run of frames, and which one
   shows is the game's choice.
 - **Five facing rules** (`SpriteFacing`), all worked out on the CPU (`sprite_basis`):
@@ -996,7 +996,8 @@ classic effects and pickups this way (M18i). The pass is generic. A game hands i
   - `parallel_oriented` lies in the screen's plane, rolled by the draw's `roll`.
 
   The shader only builds the quad from the right, up and extent staged for it.
-- **Three blends** (`SpriteBlend`):
+  A sixth, `stage`, lies before the eye (§ Sprites with sides).
+- **Three blends** (`SpriteBlend`), and two more below:
   - `cutout` is alpha-tested at half coverage, writes depth and its own motion for TAA, and is
     drawn first, in one draw.
   - `over` (premultiplied) and `add` are drawn after the cutouts, sorted far to near, in one
@@ -1017,6 +1018,40 @@ classic effects and pickups this way (M18i). The pass is generic. A game hands i
 `tests/render_sprites_test.cpp` holds the five rules and the atlas. The `gpu-sprites` lab draws
 every kind on a yard by day, from the eye's height and from above, sharp beside smooth, a
 fireball's frames and the yard at dusk, and times 2000 sprites.
+
+### Sprites with sides
+
+A figure made of flat pictures, seen from any way round, and the looks such a figure and a hand held
+before the eye need. `render/sprite_set.hpp` is the data and the arithmetic, with no GPU; the
+drawing is the same pass.
+
+- **The set** (`SpriteSet`) is plain data: a figure's frames, each with 1, 4, 8 or 16 sides, a side
+  naming a picture and whether it is mirrored. A mirrored picture turns over about its origin
+  (`SpriteDraw::mirrored`), so the figure stands where it stood. `sprite_gaps` lists each frame and
+  side with no picture.
+- **The side seen** (`sprite_side`) counts from the front round by the figure's right hand. Angles are
+  whole 2^32nds of a turn, and the `lead` (how long before its direction a side begins) is handed
+  in, so a game with whole-number angles of its own picks the side with no rounding.
+- **Painter's order.** `painted` sprites are cut out as cutouts are, but are drawn far to near with the
+  blended ones, equally far ones in the order given, and write no depth: figures that stand in one
+  plane hide each other by the order, not by the last bit of a depth.
+- **The shadow look** (`shadow`): the picture behind the sprite, darkened, in the sprite's outline, each
+  pixel read a little off by a pattern (`SpriteShadow`) whose start the game moves from frame to
+  frame. It needs what is behind it drawn first, so the pass is split: `encode_sprites` ends it,
+  copies the part of the picture the next shadows read and opens it again. A shadow takes a new copy
+  only when it lies over a sprite drawn since the last one, and a frame makes at most 8, since a
+  tiled GPU loads and stores its targets for each. The game calls `bind_sprite_targets` with its
+  targets' size at a load.
+- **Before the eye** (`SpriteFacing::stage`): flat in the view, placed in the pixels of a stage laid
+  over the whole picture (320 by 200, say), drawn last, in the order given, under the same light,
+  blends and shadow look. A held weapon and its flash are two of them; a 2D game's figures need
+  nothing else.
+- **Recoloured**: `colour_picture` makes a frame of a picture of palette numbers through a table that
+  maps numbers to others.
+
+The `gpu-sprites` lab's `sides`, `recoloured`, `shadow` and `stage` shots show each, and it times
+1000 figures with and without shadows among them. `tests/render_sprite_set_test.cpp` holds the sides,
+the gaps and the recolouring.
 
 **Made frames** (`render/sprite_shapes.hpp`): the pictures a game draws in place of a pack's flat
 effect sprites, made once at load, pure functions of their size. `flare_frame` is a light's glow,
