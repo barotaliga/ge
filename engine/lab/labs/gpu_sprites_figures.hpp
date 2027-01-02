@@ -28,6 +28,8 @@ using Draw = std::function<Shot(const render::FrameView&, const std::vector<rend
 uint32_t add_frames(std::vector<render::SpriteFrame>& frames);
 // The shadow look the shots are drawn with.
 render::SpriteShadow shadow_look();
+// The palette and the shirts' tables the walker of numbers is coloured by.
+void set_colours(gpu::Device& device, render::Sprites& sprites);
 // The shots' ids, in order, for a run with no adapter.
 std::vector<std::string> shot_ids();
 void shoot(Lab& lab, uint32_t first, int width, const Draw& draw);

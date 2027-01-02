@@ -25,7 +25,7 @@ namespace {
 
 using BU = wgpu::BufferUsage;
 
-// sprites.wgsl's Sprite.
+// sprite_quad.wgsl's Sprite.
 struct GpuSprite {
   float centre[4];
   float last[4];
@@ -36,16 +36,18 @@ struct GpuSprite {
   float light[4];
   float ambient[4];
   uint32_t info[4];
+  uint32_t numbers[4];
 };
-static_assert(sizeof(GpuSprite) == 144, "match sprites.wgsl's Sprite");
+static_assert(sizeof(GpuSprite) == 160, "match sprite_quad.wgsl's Sprite");
 
-// sprites.wgsl's ShadowLook, before its looks.
+// sprite_quad.wgsl's ShadowLook, before its looks.
 struct GpuShadow {
   uint32_t count, column_step, row_step;
   float pixel;
   float keep[4];
+  uint32_t row[4];
 };
-static_assert(sizeof(GpuShadow) == 32, "match sprites.wgsl's ShadowLook");
+static_assert(sizeof(GpuShadow) == 48, "match sprite_quad.wgsl's ShadowLook");
 
 // The flags in GpuSprite::info[3].
 constexpr uint32_t kHazed = 1, kMirrored = 2, kStage = 4, kStartShift = 8;
@@ -158,7 +160,7 @@ void regroup(gpu::Device& device, Sprites& sprites) {
   pages.dimension = wgpu::TextureViewDimension::e2DArray;
   sprites.group = make_group(device, "sprites", sprites.layout,
                              {sprites.frames, sprites.draws, sprites.atlas.CreateView(&pages),
-                              sprites.behind.CreateView(), sprites.shadow});
+                              sprites.behind.CreateView(), sprites.shadow, sprites.colours});
 }
 
 void make_behind(gpu::Device& device, Sprites& sprites, uint32_t width, uint32_t height) {
@@ -177,7 +179,8 @@ bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& s
   sprites.sizes.clear();
   for (size_t i = 0; i < frames.size(); ++i) {
     const SpriteRect& r = sprites.rects[i];
-    table.insert(table.end(), {r.x, r.y, r.w, r.h | r.page << 16});
+    table.insert(table.end(),
+                 {r.x, r.y, r.w, r.h | r.page << 16 | (frames[i].numbers ? 1u << 31 : 0u)});
     atlas_h = std::max(atlas_h, r.y + r.h);
     pages = std::max(pages, r.page + 1);
     SpriteFrame size;
@@ -223,7 +226,7 @@ bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& s
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
   sprites.layout = make_layout(device, "sprites",
                                {Slot::storage_read, Slot::storage_read, Slot::texture_array,
-                                Slot::texture, Slot::storage_shade},
+                                Slot::texture, Slot::storage_shade, Slot::storage_shade},
                                vf);
   sprites.shadow =
       make_buffer(device, "sprites.shadow",
@@ -232,7 +235,8 @@ bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& s
   make_behind(device, sprites, 1, 1);
   sprites.width = sprites.height = 0;
   set_sprite_shadow(device, sprites, SpriteShadow{});
-  regroup(device, sprites);
+  sprites.colours = nullptr;
+  set_sprite_colours(device, sprites, {});
   // Models read again in the same set (a recording, a server adding one) keep the pipelines the
   // first read made: a group layout made from the same descriptor is compatible with them, so
   // only the buffers, the atlas and the group are new, and no shader is compiled mid-level.
@@ -324,6 +328,47 @@ bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& s
   return true;
 }
 
+SpriteFrame number_frame(const vfs::HoledPicture& picture) {
+  SpriteFrame f;
+  const size_t count = picture.picture.indices.size();
+  if (picture.picture.width <= 0 || picture.picture.height <= 0 ||
+      size_t(picture.picture.width) * size_t(picture.picture.height) != count ||
+      (!picture.there.empty() && picture.there.size() != count)) {
+    return f;
+  }
+  f.width = static_cast<uint32_t>(picture.picture.width);
+  f.height = static_cast<uint32_t>(picture.picture.height);
+  f.origin[0] = picture.origin[0];
+  f.origin[1] = picture.origin[1];
+  f.numbers = true;
+  f.rgba.assign(count * 4, 0);
+  for (size_t i = 0; i < count; ++i) {
+    if (!picture.there.empty() && picture.there[i] == 0) continue;
+    f.rgba[i * 4] = picture.picture.indices[i];
+    f.rgba[i * 4 + 3] = 255;
+  }
+  return f;
+}
+
+void set_sprite_colours(gpu::Device& device, Sprites& sprites, std::span<const uint8_t> palette,
+                        std::span<const uint8_t> tables) {
+  const size_t count = tables.size() / 256;
+  std::vector<uint8_t> bytes((256 + 64 * (count + 1)) * 4);
+  for (size_t i = 0; i < 256; ++i) {
+    for (size_t k = 0; k < 3; ++k) {
+      bytes[i * 4 + k] = palette.size() >= 768 ? palette[i * 3 + k] : static_cast<uint8_t>(i);
+    }
+    bytes[i * 4 + 3] = 255;
+    bytes[1024 + i] = static_cast<uint8_t>(i);
+  }
+  std::copy_n(tables.begin(), count * 256, bytes.begin() + 1280);
+  if (!sprites.colours || sprites.colours.GetSize() != bytes.size()) {
+    sprites.colours = make_buffer(device, "sprites.colours", bytes.size(), BU::Storage);
+    regroup(device, sprites);
+  }
+  device.queue.WriteBuffer(sprites.colours, 0, bytes.data(), bytes.size());
+}
+
 void set_sprite_shadow(gpu::Device& device, Sprites& sprites, const SpriteShadow& look) {
   const size_t count = std::min<size_t>(look.looks.size(), kShadowLooks);
   const SpriteShadow::Look still{};
@@ -333,6 +378,7 @@ void set_sprite_shadow(gpu::Device& device, Sprites& sprites, const SpriteShadow
   g.row_step = look.row_step;
   g.pixel = std::max(look.pixel, 1.0f);
   std::memcpy(g.keep, look.keep, sizeof look.keep);
+  g.row[0] = look.row;
   device.queue.WriteBuffer(sprites.shadow, 0, &g, sizeof g);
   device.queue.WriteBuffer(sprites.shadow, sizeof g, count > 0 ? look.looks.data() : &still,
                            g.count * sizeof still);
@@ -481,6 +527,10 @@ void prepare_sprites(gpu::Device& device, Sprites& sprites, std::span<const Spri
     g.info[2] = d.smooth ? 1 : 0;
     g.info[3] =
         (d.hazed ? kHazed : 0) | (d.mirrored ? kMirrored : 0) | (d.shadow_start << kStartShift);
+    g.numbers[0] = d.palette.table;
+    g.numbers[1] = d.palette.rule;
+    g.numbers[2] = d.palette.light;
+    g.numbers[3] = static_cast<uint32_t>(d.palette.row + 1);
     if (d.facing == SpriteFacing::stage) {
       // The stage's pixels to clip units, each edge rounded once.
       const double x = d.position[0], y = d.position[1];
@@ -561,6 +611,16 @@ void draw_run(const Sprites& s, const SpriteRun& run, const gpu::PipelineSet& pi
 
 }  // namespace
 
+void copy_behind(const SpriteRun& run, wgpu::CommandEncoder& encoder, const wgpu::Texture& picture,
+                 const wgpu::Texture& copy) {
+  wgpu::TexelCopyTextureInfo src{}, dst{};
+  src.texture = picture;
+  dst.texture = copy;
+  src.origin = dst.origin = {run.lo[0], run.lo[1], 0};
+  const wgpu::Extent3D size{run.size[0], run.size[1], 1};
+  encoder.CopyTextureToTexture(&src, &dst, &size);
+}
+
 void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                     wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                     const wgpu::BindGroup& frame) {
@@ -575,12 +635,7 @@ void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, F
     if (run.copies) {
       if (pass) pass.End();
       pass = nullptr;
-      wgpu::TexelCopyTextureInfo src{}, dst{};
-      src.texture = targets.hdr;
-      dst.texture = sprites.behind;
-      src.origin = dst.origin = {run.lo[0], run.lo[1], 0};
-      const wgpu::Extent3D size{run.size[0], run.size[1], 1};
-      encoder.CopyTextureToTexture(&src, &dst, &size);
+      copy_behind(run, encoder, targets.hdr, sprites.behind);
     }
     if (!pass) {
       pass = open_over_pass(rec, encoder, targets, "sprites", true, part++, parts);
