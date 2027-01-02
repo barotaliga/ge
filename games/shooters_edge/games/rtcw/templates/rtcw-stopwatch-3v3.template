@@ -1,0 +1,25 @@
+topic: rtcw-stopwatch-3v3
+title: Wolfenstein, stopwatch 3 against 3
+about: Three against three against the clock, for a cup in an evening.
+game: rtcw
+kind: rtcw
+source: RtCWPro's competition config (https://github.com/rtcwmp-com/rtcwPro/blob/develop/configs/comp.config)
+note: The league allows one Panzerfaust, one flamethrower and one Venom a side; the server does not count them, so the sides agree on it.
+note: The league's other maps (ice, frostbite, adlernest and more) play once they lie in the game's folder; add their names to sv_maprotation.
+---
+sv_hostname "Wolfenstein, stopwatch 3 v 3"               // the name in the server list
+sv_maxclients 12                                         // who plays and who watches
+sv_map mp_beach                                          // the first map
+sv_maprotation "mp_beach mp_village mp_base mp_assault"  // the maps after it, in turn
+g_gametype 6                                             // 6: stopwatch, the sides change places and the second has to beat the time
+g_maxgameclients 6                                       // how many of them play
+g_usertimelimit 0                                        // the time each map gives
+g_useraxisrespawntime 0                                  // and its own waves of reinforcements
+g_useralliedrespawntime 0                                // for both sides
+g_friendlyfire 1                                         // a shot at your own side hurts it
+g_maxlives 0                                             // no end of lives
+g_warmup 20                                              // the seconds counted down before a round
+g_teamforcebalance 0                                     // a side may be one short
+g_antilag 1                                              // shots judged where the shooter saw the others
+g_complaintlimit 3                                       // so many complaints over shots at his own side, and a player is out
+sv_autorecord 1                                          // each match recorded, into demos/

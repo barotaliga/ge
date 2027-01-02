@@ -1,0 +1,20 @@
+topic: rtcw-checkpoint
+title: Wolfenstein, checkpoints
+about: Both sides fight for the flags on the map, and the side that holds them all wins.
+game: rtcw
+kind: rtcw
+source: The game's own defaults for its multiplayer servers
+note: Nobody is asked to be ready: the match goes on as people come and go.
+---
+sv_hostname "Wolfenstein, checkpoints"  // the name in the server list
+sv_maxclients 20                        // who plays and who watches
+sv_map mp_village                       // the first map
+sv_maprotation "mp_village mp_base mp_assault mp_depot mp_destruction mp_sub"  // the maps after it, in turn
+g_gametype 7                            // 7: checkpoint
+g_maxgameclients 0                      // everybody may play
+g_friendlyfire 1                        // a shot at your own side hurts it
+g_warmup 20                             // the seconds counted down before a round
+g_teamforcebalance 1                    // nobody joins the larger side
+g_complaintlimit 3                      // so many complaints over shots at his own side, and a player is out
+g_inactivity 180                        // the seconds a player may stand still before the place is somebody else's
+g_antilag 1                             // shots judged where the shooter saw the others

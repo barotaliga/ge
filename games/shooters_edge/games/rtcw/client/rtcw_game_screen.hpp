@@ -174,4 +174,8 @@ class RtcwGameScreen final : public GameScreen {
 
 std::unique_ptr<GameScreen> make_rtcw_screen(const ScreenSetup& setup);
 
+// Whether `files`, or those of the game whose weapons are worn, hold the sound `name` under any
+// ending a sound may have.
+bool rtcw_sound_there(const SearchPath& files, const SearchPath* worn, std::string_view name);
+
 }  // namespace shooters_edge::client
