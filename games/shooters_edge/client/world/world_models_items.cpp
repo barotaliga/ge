@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/output.hpp"
 #include "core/quat.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
@@ -256,6 +257,73 @@ bool fit_full_colour(std::vector<gr::MorphModel>& morphs, std::span<const uint32
     halve_skin(*pick);
   }
   return true;
+}
+
+std::vector<uint32_t> past_room(std::span<const gr::MorphModel> morphs, uint64_t bytes,
+                                size_t keep_from) {
+  constexpr uint64_t kVertexBytes = 16;
+  std::vector<uint64_t> size;
+  uint64_t all = 0;
+  for (const gr::MorphModel& mm : morphs) {
+    size.push_back(uint64_t{mm.vertex_count()} * mm.positions.size() * kVertexBytes);
+    all += size.back();
+  }
+  std::vector<uint32_t> out;
+  while (all > bytes) {
+    // The smallest that is enough alone, else the biggest and then on.
+    size_t pick = 0;
+    uint64_t best = 0;
+    for (size_t i = 0; i < std::min(size.size(), keep_from); ++i) {
+      const bool enough = size[i] >= all - bytes, had = best >= all - bytes;
+      if (enough ? !had || size[i] < best : !had && size[i] > best) pick = i, best = size[i];
+    }
+    if (best == 0) break;  // nothing left to leave out
+    out.push_back(uint32_t(pick));
+    all -= best;
+    size[pick] = 0;
+  }
+  return out;
+}
+
+std::vector<LeftOut> take_past_room(ModelsRead& read, const WorldModels& m, uint64_t bytes) {
+  size_t keep_from = read.morphs.size();
+  if (read.fallen.there()) keep_from = std::min(keep_from, size_t{read.fallen.first});
+  if (read.talking.there()) keep_from = std::min(keep_from, size_t{read.talking.first});
+  std::vector<LeftOut> left;
+  std::string names;  // those left out
+  size_t unnamed = 0;
+  for (const uint32_t at : past_room(read.morphs, bytes, keep_from)) {
+    const ModelKind* of = nullptr;
+    for (const std::vector<ModelKind>* kinds : {&m.kinds, &m.figure_kinds})
+      for (const ModelKind& k : *kinds)
+        if (k.is != ModelKind::Is::none && k.is != ModelKind::Is::sprite && k.first <= at &&
+            (of == nullptr || k.first > of->first))
+          of = &k;
+    const std::string name = of == nullptr ? "" : !of->path.empty() ? of->path : of->carried;
+    if (name.empty())
+      ++unnamed;
+    else if (names.find(name) == std::string::npos)
+      names += (names.empty() ? "" : ", ") + name;
+    gr::MorphModel& mm = read.morphs[at];
+    left.push_back({at, std::move(mm.positions), std::move(mm.indices)});
+    mm.positions.clear();
+    mm.indices.clear();
+  }
+  if (unnamed > 0)
+    names += (names.empty() ? "" : " and ") + std::to_string(unnamed) + " without a name";
+  if (!left.empty())
+    ge::core::output::warn(
+        "shooters_edge: models left out, as the frames of all pass this GPU's largest buffer (" +
+        std::to_string(bytes >> 20) + " MB): " + names +
+        "; next: fewer kinds of people in one scene or film");
+  return left;
+}
+
+void give_back(std::vector<gr::MorphModel>& morphs, std::vector<LeftOut> left) {
+  for (LeftOut& l : left) {
+    morphs[l.model].positions = std::move(l.positions);
+    morphs[l.model].indices = std::move(l.indices);
+  }
 }
 
 const OwnCarried* ours_carried(std::span<const ModelKind> kinds, std::span<const OwnCarried> all,

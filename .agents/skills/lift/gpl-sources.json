@@ -73,6 +73,13 @@
       "excludeWhy": "code the release names as excluded from the GPL (its zlib copy, the MD4 routine, the JPEG library) and third-party code shipped beside it under its own terms (a spline library)"
     },
     {
+      "name": "doom",
+      "title": "Doom and Doom II (id Software's source release)",
+      "repo": "https://github.com/id-Software/DOOM",
+      "commit": "a77dfb96cb91780ca334d0d4cfd86957558007e0",
+      "licence": "GPL-2.0-or-later"
+    },
+    {
       "name": "q2pro",
       "title": "Q2PRO (a community Quake II client and server)",
       "repo": "https://github.com/q2pro/q2pro",
@@ -479,6 +486,16 @@
   ],
   "checkoutsAbout": "Checkouts of GPL games kept beside this one to read and run (the classic-compare skill): tools/licence-guard.mjs records a read of a file in one, by its git remote, even where no licence file says so. The audit does not fetch them.",
   "checkouts": [
+    {
+      "repo": "https://github.com/niclaslindstedt/doom",
+      "source": "doom",
+      "licence": "GPL-2.0-or-later"
+    },
+    {
+      "repo": "https://github.com/niclaslindstedt/doom2",
+      "source": "doom",
+      "licence": "GPL-2.0-or-later"
+    },
     {
       "repo": "https://github.com/niclaslindstedt/quake",
       "source": "quake",

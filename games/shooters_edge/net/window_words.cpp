@@ -394,7 +394,10 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
     why = "it could not be written to the game's folder";
     return false;
   }
-  if (map_pack) ge::classic::content::refresh_map_pack(files, map_file);
+  if (map_pack)
+    ge::classic::content::refresh_map_pack(files, map_file);
+  else
+    ge::classic::content::rank_archives(files);  // a server's packs come in no order
   return true;
 }
 

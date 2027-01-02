@@ -84,8 +84,11 @@ TEST(a_pack_held_to_its_list) {
   CHECK(list.files.size() == 3 && list.files[0].name == "night.ges" && list.own.size() == 1);
 
   // One byte of the music gone wrong on the way, and a voice taken out of the pack.
-  std::ifstream in(at / "a.gesz", std::ios::binary);
-  std::string bytes{std::istreambuf_iterator<char>(in), {}};
+  std::string bytes;
+  {  // closed before the folder goes: Windows removes no open file
+    std::ifstream in(at / "a.gesz", std::ios::binary);
+    bytes.assign(std::istreambuf_iterator<char>(in), {});
+  }
   bytes[bytes.find("music of the night")] = 'M';
   put(at / "b.gesz", bytes);
   CHECK(f.open(at / "b.gesz", error));

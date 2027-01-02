@@ -81,6 +81,8 @@ struct SearchPath {
   // How many of them, from the first, are another game's, under the played game's (classic remix):
   // its scripts are read apart from the played game's and only add to them (materials.hpp).
   size_t guest_sources = 0;
+  // How a folder's archives rank, as the path was opened (load_order.hpp).
+  ge::vfs::GameLayout layout;
   bool loose_first =
       true;  // the game folder's loose files on disk win (client/content/load_order.hpp)
   // Joined to a server that checks packs: a file outside the packs is read only when it is of the
@@ -121,6 +123,13 @@ bool open_game_dir(
     const std::string& basedir, const std::string& game, SearchPath& out, std::string& error,
     const ge::classic::content::Profile& content = ge::classic::content::q1_profile(),
     bool multiplayer = false);
+
+// EVERY FOLDER'S ARCHIVES IN THEIR ORDER, where a game ranks them by name alone over the loose
+// files (Quake III Arena's folders, Return to Castle Wolfenstein's): one mounted late (a pack a
+// server sent) or kept apart from the install (game_homes.hpp) takes the place its name has among
+// its folder's, so what is read is what the next start reads, whatever order they came in. Any
+// other game's path is left as it is. True when one moved: file references taken before are stale.
+bool rank_archives(SearchPath& path);
 
 // The single player program's packs with the multiplayer one's own under them all: what a tool
 // looks through to say what the game has. Never what a window plays from. Any other game: as above.

@@ -121,7 +121,7 @@ struct Faller {
               const LivingFigure::Stamp& now, const LivingFigure::Stamp* was,
               const ToldDeath* told = nullptr) {
     const std::shared_ptr<const Makeup> made = makeup_now(k.makeup);
-    if (made == nullptr || !fallen_fits(f.pool, *made) || !stood_verts(m, now, f.now)) return -1;
+    if (!fallen_has_room(f.pool, made) || !stood_verts(m, now, f.now)) return -1;
     Born born;
     born.figure = figure;
     for (int c = 0; c < 3; c++) born.figure.at[c] = now.pose.position[c];

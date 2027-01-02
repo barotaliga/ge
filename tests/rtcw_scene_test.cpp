@@ -355,6 +355,21 @@ TEST(every_weapon_a_figure_may_hold_has_a_model) {
   CHECK(held[0].gun.empty());
 }
 
+TEST(a_figure_holds_the_gun_and_not_the_one_that_lies_about) {
+  const std::vector<cl::RtcwSceneHeld> alone = cl::rtcw_scene_held(gc::RtcwRelease::kSingle);
+  const std::vector<cl::RtcwSceneHeld> match = cl::rtcw_scene_held(gc::RtcwRelease::kMulti);
+  for (const cl::RtcwSceneHeld& h : alone) CHECK_MSG(h.skeletal.empty(), h.skeletal);
+  // A match's figures hold guns made for their hand; none is the model a map lays out.
+  for (const cl::RtcwSceneHeld& h : match)
+    CHECK_MSG(h.skeletal.find("pu_") == std::string::npos &&
+                  h.skeletal.find("pickup") == std::string::npos,
+              h.skeletal);
+  CHECK(match[size_t(gc::kRtcwMpWeaponMp40)].skeletal == "models/weapons2/mp40/ss_mp40.md3");
+  CHECK(match[size_t(gc::kRtcwMpWeaponPanzerfaust)].skeletal ==
+        "models/multiplayer/panzerfaust/multi_pf.md3");
+  CHECK(match[size_t(gc::kRtcwMpWeaponKnife)].skeletal.empty());
+}
+
 TEST(a_lamp_flickers_by_its_levels_and_the_last_letter_is_never_shown) {
   std::vector<std::string> texts = level_texts();
   texts[880 + 1] = "151 mzaa 0 0 0";

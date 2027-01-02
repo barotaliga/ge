@@ -210,6 +210,8 @@ enum class RtcwBreath : uint8_t { kNone, kInTheCold, kAll };
 struct RtcwScene : GameScene {
   int32_t time_ms = 0;
   int32_t looks = 0;  // the book's rows of figures, met yet or not
+  // Who stands in those rows, where somebody else may have since the level was read: a film's.
+  std::vector<std::string> people;
   std::vector<RtcwSceneFigure> figures;
   std::vector<RtcwSceneModel> models;
   std::vector<RtcwSceneHook> hooks;

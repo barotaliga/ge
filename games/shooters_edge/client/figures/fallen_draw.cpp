@@ -10,6 +10,7 @@
 #include <cmath>
 #include <utility>
 
+#include "core/output.hpp"
 #include "detail/vec.hpp"
 
 namespace shooters_edge::client {
@@ -205,6 +206,22 @@ bool fallen_fits(const FallenPool& pool, const Makeup& made) {
   const rg::Carving& g = made.carving;
   return pool.there() && g.verts + g.cut.size() <= pool.verts &&
          g.tris.size() + g.split_index.size() <= pool.indices;
+}
+
+bool fallen_has_room(FallenPool& pool, const std::shared_ptr<const Makeup>& made) {
+  if (made == nullptr) return false;
+  if (fallen_fits(pool, *made)) return true;
+  if (!pool.there() || std::ranges::find(pool.refused, made) != pool.refused.end()) return false;
+  pool.refused.push_back(made);
+  const rg::Carving& g = made->carving;
+  ge::core::output::warn("shooters_edge: a dead figure stays standing: its body needs " +
+                         std::to_string(g.verts + g.cut.size()) + " vertices and " +
+                         std::to_string(g.tris.size() + g.split_index.size()) +
+                         " indices, and there is room for " + std::to_string(pool.verts) + " and " +
+                         std::to_string(pool.indices) +
+                         "; next: raise kFallenCutVerts or kFallenCutIndices in "
+                         "client/figures/fallen_draw.hpp");
+  return false;
 }
 
 void write_fallen(ge::gpu::Device* device, gr::Morph* morph, std::vector<gr::MorphModel>& shapes,
