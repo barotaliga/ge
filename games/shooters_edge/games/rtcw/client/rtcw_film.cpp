@@ -7,9 +7,9 @@
 // - **Two programs.** A map of the campaign shows the campaign's characters, a match's map its
 //   players: the packs of each are open only on its own maps. A figure of the other is left out.
 // - **What a body plays** is worked out by the character's own animation script, from how it moves,
-//   what it holds and whether it fired: at ease with empty hands, alert with a weapon, fighting for
-//   a while after a shot. A clip the film names is played over that; one whose name begins with
-//   `death` lays the whole body down.
+//   what it holds and whether it fired: at ease with empty hands or a pistol, alert with a longer
+//   gun, fighting for a while after a shot. A clip the film names is played over that; one whose
+//   name begins with `death` lays the whole body down.
 // - **A skin** is a body's by its name in the folder ("default"), or a body's and a head's
 //   ("default/hood1"). A figure nobody dresses wears the first its folder has.
 //
@@ -34,8 +34,8 @@
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/games/rtcw/client/rtcw_front_faces.hpp"
-#include "shooters_edge/games/rtcw/client/rtcw_program_files.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_film_guests.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_film_people.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_anim_play.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_cast_table.hpp"
@@ -54,8 +54,6 @@ using gc::RtcwRelease;
 using gc::content::SearchPath;
 using ge::shooter::Vec3f;
 
-constexpr float kEyes = 40;  // over a body's middle, units
-constexpr float kWalkSpeed = 90, kRunSpeed = 220;
 constexpr int32_t kFirstMissile = 512;  // the entity numbers the film's own things take
 constexpr int32_t kFirstStruck = 1 << 16;
 constexpr int32_t kOwnEvent = 40;  // an entity's type past which it is an event alone
@@ -67,268 +65,27 @@ constexpr double kFightsS = 3;     // a body stays on its guard after a shot
 constexpr double kStreamS = 0.25;  // a flame's or a bolt's share of one shot
 constexpr double kPuffS = 0.12;    // between two puffs of smoke
 
-struct Weapon {
-  const char* name;
-  int32_t single, multi;  // 0: the release has none
-  const char* sound;
-  const char* lands = nullptr;
-  float speed = 0;
-  bool streams = false;  // it burns for as long as it is fired
-};
 constexpr const char* kBlast = "weapons/rocket/rocklx1a.wav";
-constexpr Weapon kWeapons[] = {
-    {"knife", gc::kRtcwWeaponKnife, gc::kRtcwMpWeaponKnife, "weapons/knife/knife_slash1.wav"},
-    {"luger", gc::kRtcwWeaponLuger, gc::kRtcwMpWeaponLuger, "weapons/luger/lugerf1.wav"},
-    {"silencer", gc::kRtcwWeaponSilencer, gc::kRtcwMpWeaponSilencer,
-     "weapons/luger/silencerf1.wav"},
-    {"colt", gc::kRtcwWeaponColt, gc::kRtcwMpWeaponColt, "weapons/colt/coltf1.wav"},
-    {"mp40", gc::kRtcwWeaponMp40, gc::kRtcwMpWeaponMp40, "weapons/mp40/mp40f1.wav"},
-    {"thompson", gc::kRtcwWeaponThompson, gc::kRtcwMpWeaponThompson,
-     "weapons/thompson/thompson.wav"},
-    {"sten", gc::kRtcwWeaponSten, gc::kRtcwMpWeaponSten, "weapons/sten/stenf1.wav"},
-    {"mauser", gc::kRtcwWeaponMauser, gc::kRtcwMpWeaponMauser, "weapons/mauser/mauserf1.wav"},
-    {"sniperrifle", gc::kRtcwWeaponSniperrifle, gc::kRtcwMpWeaponSniperrifle,
-     "weapons/mauser/sniperf1.wav"},
-    {"garand", gc::kRtcwWeaponGarand, 0, "weapons/garand/garandf1.wav"},
-    {"fg42", gc::kRtcwWeaponFg42, gc::kRtcwMpWeaponFg42, "weapons/fg42/fg42f1.wav"},
-    {"venom", gc::kRtcwWeaponVenom, gc::kRtcwMpWeaponVenom, "weapons/venom/venomf1.wav", nullptr, 0,
-     true},
-    {"flamethrower", gc::kRtcwWeaponFlamethrower, gc::kRtcwMpWeaponFlamethrower,
-     "weapons/flamethrower/fl_fire.wav", nullptr, 0, true},
-    {"tesla", gc::kRtcwWeaponTesla, 0, "weapons/tesla/teslaf1.wav", nullptr, 0, true},
-    {"panzerfaust", gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust,
-     "weapons/rocket/rocklf1a.wav", kBlast, 1500},
-    {"grenade", gc::kRtcwWeaponGrenadeLauncher, gc::kRtcwMpWeaponGrenadeLauncher,
-     "weapons/grenade/grenlf1a.wav", kBlast, 700},
-    {"pineapple", gc::kRtcwWeaponGrenadePineapple, gc::kRtcwMpWeaponGrenadePineapple,
-     "weapons/grenade/grenlf1a.wav", kBlast, 700},
-    {"dynamite", gc::kRtcwWeaponDynamite, gc::kRtcwMpWeaponDynamite, "weapons/grenade/grenlf1a.wav",
-     "weapons/dynamite/dynamite_exp.wav", 400},
-};
+using Weapon = RtcwFilmWeapon;
+using Person = RtcwFilmPerson;
 
-const Weapon* weapon_named(std::string_view name) {
-  const auto it =
-      std::ranges::find(kWeapons, name, [](const Weapon& w) { return std::string_view(w.name); });
-  return it != std::end(kWeapons) ? it : nullptr;
-}
-int32_t number_of(const Weapon* w, RtcwRelease release) {
-  if (w == nullptr) return 0;
-  return release == RtcwRelease::kSingle ? w->single : w->multi;
-}
-
-// ---- the figures ------------------------------------------------------------------------------
-
-// What a film's figure is made of: its folder and dress, and how its body moves.
-struct Person {
-  RtcwRelease release = RtcwRelease::kSingle;
-  std::string model, skin, head;  // one nobody dresses wears these
-  gc::RtcwAnimTable table;
-  gc::RtcwAnimScript script;
-  int32_t character = 0;               // the campaign's cast; 0: a player
-  int idle = -1, walk = -1, run = -1;  // the clips the film's stage has it stand and go in
-};
-
-// By the figure's name. A film's cast is read from the packs once, and its scenes are put into
-// frames later without them.
-struct People {
-  std::mutex lock;
-  std::map<std::string, std::shared_ptr<const Person>, std::less<>> all;
-};
-People& people() {
-  static People p;
-  return p;
-}
-std::shared_ptr<const Person> person(std::string_view name) {
-  People& p = people();
-  const std::lock_guard hold(p.lock);
-  const auto it = p.all.find(name);
-  return it != p.all.end() ? it->second : nullptr;
-}
-
-gc::RtcwAnimNow holding(RtcwRelease release, int32_t weapon, int movetype) {
-  gc::RtcwAnimNow now;
-  const int32_t kept = release == RtcwRelease::kSingle ? int32_t{gc::kRtcwWeaponCount}
-                                                       : int32_t{gc::kRtcwMpWeaponCount};
-  if (weapon >= 0 && weapon < kept)
-    now.value[gc::kRtcwCondWeapons][static_cast<size_t>(weapon / 32)] = 1u << (weapon % 32);
-  now.value[gc::kRtcwCondMovetype][0] = 1u << movetype;
-  return now;
-}
-
-// The legs' clip as `p` moves by `movetype` with `weapon`; -1: its script has none.
-int clip_moving(const Person& p, int state, int movetype, int32_t weapon) {
-  const gc::RtcwAnimNow now = holding(p.release, weapon, movetype);
-  const int item = rtcw_move_item(p.script, state, movetype, now);
-  if (item < 0) return -1;
-  for (const gc::RtcwAnimCommand& c : p.script.items[static_cast<size_t>(item)].commands)
-    for (size_t i = 0; i < c.part.size(); ++i)
-      if (c.part[i] == gc::kRtcwPartLegs || c.part[i] == gc::kRtcwPartBoth) return c.clip[i];
-  return -1;
-}
-
-bool text_of(const SearchPath& files, const std::string& path, std::string& text) {
-  std::vector<uint8_t> store;
-  const std::span<const uint8_t> bytes = gc::content::find_file(files, path, store);
-  text.assign(bytes.begin(), bytes.end());
-  return !bytes.empty();
-}
-
-// The skins of `kind` ("body_", "head_") in the folder `model`, by their names, "default" first.
-std::vector<std::string> skins_of(const SearchPath& files, const std::string& model,
-                                  std::string_view kind) {
-  std::vector<std::string> names;
-  for (const std::string& path : files_in(files, "models/players/" + model + "/", ".skin")) {
-    std::string_view name = path;
-    name.remove_prefix(name.rfind('/') + 1);
-    if (!name.starts_with(kind)) continue;
-    name.remove_prefix(kind.size());
-    names.emplace_back(name.substr(0, name.size() - std::string_view(".skin").size()));
-  }
-  std::ranges::stable_partition(names, [](const std::string& n) { return n == "default"; });
-  return names;
-}
-
-std::string head_for(const std::vector<std::string>& heads, const std::string& skin) {
-  if (heads.empty() || std::ranges::find(heads, skin) != heads.end()) return skin;
-  return heads.front();
-}
-
-// The campaign's row of the character that wears `model`; its first, as the plainest.
-gc::RtcwCastCharacter character_in(std::string_view model) {
-  constexpr int kCount = static_cast<int>(gc::RtcwCastCharacter::kCount);
-  for (int n = 1; n < kCount; ++n) {
-    const auto c = static_cast<gc::RtcwCastCharacter>(n);
-    const std::string_view skin = gc::rtcw_cast_row(c).skin;
-    if (skin.substr(0, skin.find('/')) == model) return c;
-  }
-  return gc::RtcwCastCharacter::kNone;
-}
-
-struct Read {
-  std::vector<FilmFigure>& figures;
-  std::vector<std::vector<FilmClip>>& clips;
-};
-
-void add_person(const std::string& name, std::shared_ptr<Person> p, Read& out) {
-  const bool match = p->release == RtcwRelease::kMulti;
-  const int calm = match ? gc::kRtcwCombat : gc::kRtcwRelaxed;
-  const int32_t gun = match ? int32_t{gc::kRtcwMpWeaponMp40} : int32_t{gc::kRtcwWeaponMp40};
-  p->idle = clip_moving(*p, calm, gc::kRtcwMoveIdle, 0);
-  p->walk = clip_moving(*p, calm, gc::kRtcwMoveWalk, 0);
-  p->run = clip_moving(*p, match ? gc::kRtcwCombat : gc::kRtcwAlert, gc::kRtcwMoveRun, gun);
-  if (p->idle < 0) p->idle = 0;
-  if (p->run < 0) p->run = p->walk;
-  if (p->walk < 0) p->walk = p->run;
-  // The film knows clips by name, and a table may name two alike: the first is meant.
-  for (int* clip : {&p->idle, &p->walk, &p->run})
-    if (*clip >= 0 && static_cast<size_t>(*clip) < p->table.clips.size())
-      *clip = gc::rtcw_clip_index(p->table, p->table.clips[static_cast<size_t>(*clip)].name);
-
-  FilmFigure f;
-  f.name = name;
-  f.player = true;
-  f.walk = kWalkSpeed, f.run = kRunSpeed;
-  if (p->character != 0) {
-    using enum gc::RtcwCastAttribute;
-    const auto& pace =
-        gc::rtcw_cast_row(static_cast<gc::RtcwCastCharacter>(p->character)).attributes;
-    if (const float s = pace[static_cast<size_t>(kWalkingSpeed)]; s > 0) f.walk = s;
-    if (const float s = pace[static_cast<size_t>(kRunningSpeed)]; s > 0) f.run = s;
-  }
-  f.eyes = kEyes;
-  f.upper_free = true;
-  // Clips of a table share frames, so each is told by its place in it.
-  f.walk_frame = static_cast<float>(p->walk), f.run_frame = static_cast<float>(p->run);
-  std::vector<FilmClip> clips;
-  for (const gc::RtcwClip& c : p->table.clips) {
-    const int32_t ms = std::max(c.duration_ms, c.frames * c.frame_ms);
-    clips.push_back({.name = c.name,
-                     .first = static_cast<int>(clips.size()),
-                     .count = 1,
-                     .seconds = std::max(0.05, ms / 1000.0),
-                     .loops = c.loop_frames > 0});
-  }
-  if (clips.empty()) return;
-  f.idle = clips[static_cast<size_t>(p->idle)].name;
-  // Its bones are found from its clips, and one that never dies has none to lie by.
-  f.limp = std::ranges::any_of(
-      clips, [](const FilmClip& c) { return c.name.find("death") != std::string::npos; });
-  f.gibs = true;
-  f.face = rtcw_has_front_face(p->model);
-  const auto wears = static_cast<gc::RtcwCastCharacter>(p->character);
-  f.torn =
-      wears == gc::RtcwCastCharacter::kZombie ? "world/ceramicbreak.wav" : "player/gibsplt1.wav";
-  {
-    People& all = people();
-    const std::lock_guard hold(all.lock);
-    all.all[name] = std::move(p);
-  }
-  out.figures.push_back(std::move(f));
-  out.clips.push_back(std::move(clips));
-}
-
-// The animations of `p`'s folder; false when it has none that read.
-bool animate(const SearchPath& files, Person& p) {
-  const std::string stem = "models/players/" + p.model + "/wolfanim";
-  std::string table, script, why;
-  return text_of(files, stem + ".cfg", table) && text_of(files, stem + ".script", script) &&
-         read_rtcw_anim_table(table, p.release, &p.table, &why) &&
-         read_rtcw_anim_script(script, p.release, p.table, &p.script, &why);
-}
-
-void read_campaign(const SearchPath& files, Read& out) {
-  for (const std::string& name : gc::content::folders_in(files, "models/players/")) {
-    if (name.starts_with("multi")) continue;  // a match's players
-    auto p = std::make_shared<Person>();
-    p->model = name;
-    if (!animate(files, *p)) continue;
-    const std::vector<std::string> bodies = skins_of(files, name, "body_");
-    if (bodies.empty()) continue;
-    p->skin = bodies.front();
-    p->head = head_for(skins_of(files, name, "head_"), p->skin);
-    p->character = static_cast<int32_t>(character_in(name));
-    add_person(name, std::move(p), out);
-  }
-}
-
-void read_match(const SearchPath& files, Read& out) {
-  constexpr std::string_view kClasses[] = {"soldier", "medic", "engineer", "lieutenant"};
-  struct Side {
-    const char *name, *model, *colour;
-  };
-  for (const Side& side : {Side{"axis_", "multi_axis", "red"}, Side{"allied_", "multi", "blue"}}) {
-    Person dressed;
-    dressed.release = RtcwRelease::kMulti;
-    dressed.model = side.model;
-    if (!animate(files, dressed)) continue;
-    for (const std::string_view as : kClasses) {
-      auto p = std::make_shared<Person>(dressed);
-      p->skin = p->head = side.colour + std::string(as) + "1";
-      add_person(side.name + std::string(as), std::move(p), out);
-    }
-  }
-}
-
-void read(const SearchPath& files, std::vector<FilmFigure>& figures,
-          std::vector<std::vector<FilmClip>>& clips) {
-  Read out{figures, clips};
-  SearchPath other;
-  const bool more = open_rtcw_program(files, !files.multiplayer, other);
-  const SearchPath* const campaign = !files.multiplayer ? &files : more ? &other : nullptr;
-  const SearchPath* const match = files.multiplayer ? &files : more ? &other : nullptr;
-  if (campaign != nullptr) read_campaign(*campaign, out);
-  if (match != nullptr) read_match(*match, out);
+// Null for a body that is a model of the level's and nobody.
+std::shared_ptr<const Person> person_of(const FilmBody& b) {
+  return b.figure != nullptr ? rtcw_film_person(b.figure->name) : nullptr;
 }
 
 // ---- the scene --------------------------------------------------------------------------------
 
 // "model/skin/head", as the level's book lists a look.
 std::string look_of(const Person& p, const std::string& asked) {
-  const size_t cut = asked.find('/');
-  const std::string skin = asked.empty() ? p.skin : asked.substr(0, cut);
-  std::string head = asked.empty() ? p.head : skin;
-  if (cut != std::string::npos) head = asked.substr(cut + 1);
-  return p.model + "/" + skin + "/" + head;
+  const RtcwFilmDress worn = rtcw_film_dress(p, asked);
+  return p.model + "/" + worn.skin + "/" + worn.head;
+}
+
+// Whether the film leaves the body to itself, so that it stands and goes as its game has it.
+bool left_alone(const FilmBody& b, const Person& p) {
+  return b.upper < 0 || b.upper == p.idle || b.upper == p.walk || b.upper == p.run ||
+         static_cast<size_t>(b.upper) >= p.table.clips.size();
 }
 
 // What the body plays now, its two parts as the game numbers them.
@@ -344,11 +101,15 @@ Plays plays(const FilmBody& b, const Person& p, int32_t weapon) {
               : goes && b.legs == p.walk ? gc::kRtcwMoveWalk
                                          : gc::kRtcwMoveIdle;
   const bool fought = b.fired_s >= 0 && b.fired_s < kFightsS;
-  out.state = p.release == RtcwRelease::kMulti || fought     ? gc::kRtcwCombat
-              : weapon != 0 || out.moves == gc::kRtcwMoveRun ? gc::kRtcwAlert
-                                                             : gc::kRtcwRelaxed;
+  // A gun that streams is heavy: it is carried level at the hip, as in a fight, from the start.
+  const Weapon* const holds = b.held != nullptr ? rtcw_film_weapon(b.held->name) : nullptr;
+  const bool heavy = holds != nullptr && holds->streams;
+  const bool pistol = holds != nullptr && rtcw_film_pistol(*holds);
+  out.state = p.release == RtcwRelease::kMulti || fought || heavy         ? gc::kRtcwCombat
+              : (weapon != 0 && !pistol) || out.moves == gc::kRtcwMoveRun ? gc::kRtcwAlert
+                                                                          : gc::kRtcwRelaxed;
   gc::RtcwAnimBody body;
-  gc::RtcwAnimNow now = holding(p.release, weapon, out.moves);
+  gc::RtcwAnimNow now = rtcw_film_holding(p.release, weapon, out.moves);
   rtcw_play_move(p.script, p.table, b.slot, out.state, out.moves, false, &now, &body);
   if (b.fired_s >= 0) {
     gc::RtcwAnimBody shoots = body;
@@ -362,12 +123,21 @@ Plays plays(const FilmBody& b, const Person& p, int32_t weapon) {
   }
   out.legs = body.legs, out.torso = body.torso;
   // A clip the film asks for goes over what the body does by itself.
-  const bool own = b.upper < 0 || b.upper == p.idle || b.upper == p.walk || b.upper == p.run;
-  if (own || static_cast<size_t>(b.upper) >= p.table.clips.size()) return out;
+  if (left_alone(b, p)) return out;
   out.torso = b.upper;
   out.dead = p.table.clips[static_cast<size_t>(b.upper)].name.starts_with("death");
   if (out.dead || !goes) out.legs = b.upper;
   return out;
+}
+
+// What the film moves of `b`, its arms let down where it has nothing in its hands: a match's
+// players hold them round a weapon whatever they carry, the campaign's people stand at ease.
+std::shared_ptr<const MovedBody> moves(const FilmBody& b, const Person& p) {
+  if (p.release != RtcwRelease::kMulti || b.held != nullptr || b.death.told() || !left_alone(b, p))
+    return b.moved;
+  MovedBody hangs = b.moved != nullptr ? *b.moved : MovedBody{};
+  hangs.arms_hang = true;
+  return std::make_shared<const MovedBody>(std::move(hangs));
 }
 
 gc::RtcwTrajectory resting(float x, float y, float z) {
@@ -382,8 +152,8 @@ int32_t numbered(int32_t event, RtcwRelease release) {
 }
 
 gc::RtcwEntityState body_told(const FilmBody& b, const Person& p) {
-  const Weapon* const holds = b.held != nullptr ? weapon_named(b.held->name) : nullptr;
-  const int32_t weapon = number_of(holds, p.release);
+  const Weapon* const holds = b.held != nullptr ? rtcw_film_weapon(b.held->name) : nullptr;
+  const int32_t weapon = rtcw_weapon_number(holds, p.release);
   const Plays now = plays(b, p, weapon);
   gc::RtcwEntityState s;
   s.number = s.client = b.slot;
@@ -448,8 +218,8 @@ void death_told(const FilmBody& b, RtcwRelease release, Told& out) {
 
 void shot_told(const FilmShown& w, const FilmScene& film, int32_t now, RtcwRelease release,
                Told& out) {
-  const Weapon* const gun = weapon_named(w.shot->name);
-  const int32_t weapon = number_of(gun, release);
+  const Weapon* const gun = rtcw_film_weapon(w.shot->name);
+  const int32_t weapon = rtcw_weapon_number(gun, release);
   if (weapon == 0) return;
   const Vec3f way = w.to - w.from;
   if (w.age_s < w.flight_s) {
@@ -491,7 +261,9 @@ void effect_told(const FilmShown& w, RtcwRelease release, Told& out) {
   if (shows.code != kSmokes) {
     if (w.age_s > kToldS) return;
     gc::RtcwEntityState s = struck(number, shows.code, w.from, release);
-    if (shows.count >= 0) s.weapon = number_of(&kWeapons[shows.count], release);
+    if (shows.count >= 0)
+      s.weapon =
+          rtcw_weapon_number(&rtcw_film_weapons()[static_cast<size_t>(shows.count)], release);
     s.event_parm = shows.code == kIntoFlesh ? kNobody : facing({0, 0, 1});
     out.push_back(s);
     return;
@@ -549,7 +321,7 @@ void list_people(const FilmScene& film, RtcwDemoView& v, DemoState& s) {
   };
   const auto slot_of = [&](const FilmBody& b) { return static_cast<size_t>(b.slot); };
   for (const FilmBody& b : film.bodies) {
-    const std::shared_ptr<const Person> p = person(b.figure->name);
+    const std::shared_ptr<const Person> p = person_of(b);
     if (p == nullptr || p->release != v.release || slot_of(b) >= looks.size()) continue;
     looks[slot_of(b)] = look_of(*p, b.skin);
     const int32_t row = row_of(*v.book, looks[slot_of(b)]);
@@ -580,10 +352,11 @@ void put(const FilmScene& film, DemoState& s) {
   const int32_t now = view->time_ms += static_cast<int32_t>(film.t * 1000);
   std::erase_if(view->entities,
                 [](const gc::RtcwEntityState& e) { return e.type == gc::kRtcwTypePlayer; });
+  if (film.bare) view->entities.clear();  // nothing of the level's stands on a page
   RtcwHeldTold hand;
   int32_t eyes = -1;
   for (const FilmBody& b : film.bodies) {
-    const std::shared_ptr<const Person> p = person(b.figure->name);
+    const std::shared_ptr<const Person> p = person_of(b);
     if (p == nullptr || p->release != view->release) continue;
     const gc::RtcwEntityState& told = view->entities.emplace_back(body_told(b, *p));
     if (b.id != film.eyes) continue;
@@ -605,9 +378,13 @@ void put(const FilmScene& film, DemoState& s) {
               .worn = view->worn,
               .tags = view->tags.get()},
              &view->scene);
+  if (film.bare) view->scene.columns.clear();
+  view->scene.people = view->book->figures;
   for (RtcwSceneFigure& f : view->scene.figures)
     for (const FilmBody& b : film.bodies)
-      if (b.slot == f.entity) f.death = b.death, f.moved = b.moved;
+      if (b.slot == f.entity)
+        if (const std::shared_ptr<const Person> p = person_of(b); p != nullptr)
+          f.death = b.death, f.moved = moves(b, *p);
   s.module_view = std::move(view);
 }
 
@@ -728,24 +505,30 @@ FilmEffect effect(const char* name, double seconds, int32_t event, const char* w
                   const char* sound) {
   FilmEffect e;
   e.name = name, e.seconds = seconds, e.sound = sound;
-  const Weapon* const bursts = weapon_named(weapon);
+  const Weapon* const bursts = rtcw_film_weapon(weapon);
   e.shows.code = event;
-  e.shows.count = bursts != nullptr ? static_cast<int>(bursts - kWeapons) : -1;
+  e.shows.count = bursts != nullptr ? static_cast<int>(bursts - rtcw_film_weapons().data()) : -1;
   return e;
 }
 
 }  // namespace
 
 void rtcw_film_cast(FilmCast& cast) {
-  cast.read = &read;
+  cast.read = &read_rtcw_film_people;
+  cast.lend = &lend_rtcw_people;
   cast.put = &put;
   cast.outside = &outside;
   cast.face = &face;
   cast.moved = &move;
   cast.tell = &tell;
-  for (const Weapon& w : kWeapons) {
+  const std::vector<RtcwSceneHeld> guns = rtcw_scene_held(RtcwRelease::kSingle);
+  for (const Weapon& w : rtcw_film_weapons()) {
     FilmShot& s = cast.shots.emplace_back();
     s.name = w.name, s.speed = w.speed, s.sound = w.sound, s.lands_sound = w.lands;
+    s.missile = w.flies;
+    s.carried = guns[static_cast<size_t>(w.single)].gun;
+    s.lands.kind = *w.flies != 0 ? DemoEffectKind::explosion : DemoEffectKind::gunshot;
+    s.lands.count = 1;
   }
   cast.effects = {
       effect("explosion", 1, kBursts, "panzerfaust", kBlast),
