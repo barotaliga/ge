@@ -104,6 +104,7 @@ struct VideoWish {
 struct DemoPlayback : ge::shooter::DemoTransport {
   RecordSettings record;  // demo_pack, demo_pack_level (record_cvars.hpp)
   VideoSettings video;    // demovideo_ (video_cfg.hpp), read by -demovideo alone
+  double video_fov = 0;   // demo_video_fov, degrees (0: the picture's own, demo_upright.hpp)
   VideoWish video_wish;   // V and `demo_video`, taken by the window (main_videos.cpp)
   XraySettings xray;      // demo_xray: players through walls while watching (xray.hpp)
   double rate = 1;        // times `speed`: the live map's fly (0 while it dives, then catching up)

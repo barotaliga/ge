@@ -45,8 +45,9 @@ cl::VideoPlace place_now(const MainRun& r) {
     place.sets.emplace_back("fs_data_" + id, dir);
   // What a video is made with is kept in video.cfg and not in the player's config, so what was
   // typed here goes along.
-  for (const std::string_view name : {"demo_video_size", "demo_video_fps", "demo_video_codec",
-                                      "demo_video_text", "demo_video_messages", "demo_video_hud"})
+  for (const std::string_view name :
+       {"demo_video_size", "demo_video_fov", "demo_video_fps", "demo_video_codec",
+        "demo_video_text", "demo_video_messages", "demo_video_hud"})
     if (const ge::console::Cvar* c = r.early.console.cvars().find(name);
         c != nullptr && c->value != c->fallback)
       place.sets.emplace_back(name, c->value);
@@ -182,8 +183,8 @@ void wire_videos(MainEarly& early) {
             p.video_wish = {.of = Of::piece, .from_s = from, .to_s = to, .upright = upright};
         }
       });
-  early.console.set_command_related("demo_video",
-                                    "demo_video_size demo_video_fps demo_video_codec playdemo");
+  early.console.set_command_related(
+      "demo_video", "demo_video_size demo_video_fov demo_video_fps demo_video_codec playdemo");
 }
 
 void wire_demos(MainRun& r) {

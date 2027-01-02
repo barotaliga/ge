@@ -856,8 +856,9 @@ and centre message.
 
 **Upright.** A picture taller than it is wide (`--size=upright`, `demo_video upright`) is for
 Instagram, TikTok and YouTube Shorts, which lay their own words and buttons over its top, foot and right
-(`engine/capture/phone.hpp`). The camera is turned on its side, so people keep their size
-(`turned_fov_y`). Every game's HUD is drawn on a screen 320 wide enlarged to the whole picture
+(`engine/capture/phone.hpp`). The camera is turned on its side (`turned_fov_y`), so one `demo_video_fov` keeps
+people the same size in both shapes; the sides of the wide picture go, so an upright video nobody set shows
+110 degrees where a wide one shows 90 (`video_fov_y`). Every game's HUD is drawn on a screen 320 wide enlarged to the whole picture
 (`client/demos/demo_upright.hpp`), so a game hands in nothing: its bar stands on the foot from side to side
 and its crosshair in the middle, by the screen's size. The corner's words have a screen of their own in the
 part nothing covers. The bar stays on the foot though the sites' captions may lie over it: one that floats
@@ -879,6 +880,7 @@ and the flags `--resolution`, `--fps` and `--codec` win over the cvars a video.c
 | cvar | default | what |
 | --- | --- | --- |
 | `demo_video_size` | `1080p` | the picture: `WxH` or 480p, 720p, 1080p, 1440p, 4k, `upright` (1080x1920) |
+| `demo_video_fov` | `0` | how wide it shows the game, as `fov` counts it: 0 is 90, and 110 in an upright video |
 | `demo_video_fps` | `60` | pictures a second |
 | `demo_video_codec` | `auto` | auto, h264, hevc, av1, none |
 | `demo_video_text` | `1` | the words in the upper left |

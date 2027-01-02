@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "camera/pose.hpp"
 #include "capture/phone.hpp"
 
 namespace shooters_edge::client {
@@ -66,6 +67,14 @@ size_t mark_at(std::string_view text, size_t i) {
 }
 
 }  // namespace
+
+double video_fov_y(double asked, int width, int height) {
+  constexpr double kDeg = 3.14159265358979323846 / 180;
+  const bool tall = cap::upright(width, height);
+  const double across = asked > 0 ? std::min(asked, kMostVideoFov) : tall ? kPhoneFov : kWideFov;
+  const double wide = ge::camera::fov_y_of(across * kDeg);
+  return tall ? cap::turned_fov_y(wide) : wide;
+}
 
 PhoneScreens phone_screens(int width, int height) {
   if (!cap::upright(width, height)) {
