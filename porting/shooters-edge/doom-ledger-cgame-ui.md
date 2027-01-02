@@ -4,7 +4,7 @@ Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ec
 
 This half: everything drawn flat on the screen.
 
-Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
+Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
 
 ## Totals
 
@@ -65,15 +65,15 @@ Starting missing count, 2027-01-02, against main `7807752a`: 91 (33 at rank 1, 5
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
 | amap.toggle | Tab opens the map | over the whole view above the bar; the game goes on | module | M61r | missing | rank 2 |
-| amap.follow | following | on: the map moves with the player; off: the arrows move it (`f`) | module | M61r | missing | rank 2 |
-| amap.zoom | `=` and `-` | nearer and farther by 2 percent a tic; `0` shows the whole map and back | module | M61r | missing | rank 2 |
-| amap.grid | `g` | the grid of 128 units | module | M61r | missing | rank 2 |
-| amap.marks | `m` and `c` | up to ten numbered marks; all cleared | module | M61r | missing | rank 2 |
+| amap.follow | following | on: the map moves with the player; off: the arrows move it (`f`) | engine | M61aj | missing | rank 2; its keys, colours and words stay the game's (M61r) |
+| amap.zoom | `=` and `-` | nearer and farther by 2 percent a tic; `0` shows the whole map and back | engine | M61aj | missing | rank 2; its keys, colours and words stay the game's (M61r) |
+| amap.grid | `g` | the grid of 128 units | engine | M61aj | missing | rank 2; its keys, colours and words stay the game's (M61r) |
+| amap.marks | `m` and `c` | up to ten numbered marks; all cleared | engine | M61aj | missing | rank 2; its keys, colours and words stay the game's (M61r) |
 | amap.colours | lines by kind | walls red, steps brown, ceiling steps yellow, teleporters dark red, unseen lines grey with the computer map, secret walls as walls | module | M61r | missing | rank 2 |
 | amap.players | arrows for players | white alone, four colours in a net game; an invisible one is hidden from others | module | M61r | missing | rank 2 |
 | amap.cheat | the map cheat | all lines, then all things as green triangles | module | M61r | missing | rank 2 |
 | amap.title | the level's name | under the map, above the bar | module | M61r | missing | rank 2 |
-| amap.seen | lines remembered as seen | a line is drawn once the view has drawn it | gen1 | M61r | missing | rank 2 |
+| amap.seen | lines remembered as seen | a line is drawn once the view has drawn it | engine | M61aj | missing | rank 2; its keys, colours and words stay the game's (M61r) |
 | amap.messages | the map's own lines | follow, grid and marks told | module | M61r | missing | rank 2 |
 | amap.live | the shared live map | the series' map of a match, from the same lines | classic | M61v | missing | rank 2 |
 
