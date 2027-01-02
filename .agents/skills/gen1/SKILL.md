@@ -34,6 +34,10 @@ names none: names, limits and tables are the module's, handed in (row M61; the l
 | `gen1/sound.hpp/.cpp` | Sampled sounds; `body` leaves the padding out |
 | `gen1/pixels.hpp` | A stand-in for the engine's own (M61ag): add nothing to it |
 | `gen1/write.hpp/.cpp` | Lumps for tests, and `sample_map`, two rooms |
+| `gen1/stock/line_rows.hpp/.cpp` | The line kinds, orders and room kinds the generation's games share, as rows; the switch pictures |
+| `gen1/stock/rooms.hpp/.cpp` | `StockRooms`: lines crossed, used and shot, room kinds, keys, harm, teleports, sounds by lump name; `RoomHooks` for the game, `MoreRows` for its own kinds |
+| `gen1/stock/rooms_course.hpp/.cpp` | The course: a map with every line kind, its run told change by change, its archive for the original |
+| `gen1/labs/sector_machine_lab.cpp` | The `sector-machine` lab: what each kind moves, over time, and whether the original did the same |
 | `gen1/row_map.hpp/.cpp` | `row_map`: a whole map from a row of rooms, good enough for the original to load |
 | `gen1/labs/gen1_map_lab.cpp` | The `gen1-map` lab: a map from above with its floors; with `--archive=<file>` every lump of these kinds read |
 
@@ -84,5 +88,9 @@ make lab LAB=gen1-map ARGS="--archive=<dir>/freedoom1.wad --map=E1M1"
 
 `tests/golden/gen1_course.txt` holds a hand-made map with what was measured on it of the generation's own
 program: 182 looks and 1920 aims.
+
+`tests/golden/gen1_stock_rooms.txt` holds digests of what the original changed for every line kind on the course. When
+one differs, `make lab LAB=sector-machine ARGS="--kind=<n>"` writes our changes down; `--archive=<file>` writes the map, and
+the original's own tool (`--rooms`, `agent_line`) tells its changes for the same line.
 
 `refused` and `broken-forms` must be 0 (the table's last four columns count what is odd in each map), and the picture's floors must reach every wall.

@@ -1,7 +1,7 @@
 ---
 title: Set off every line of a real archive in both programs; what differs is mostly the harness
 date: 2027-01-02
-scope: kits/gen1, kits/sectors, games/shooters_edge/games/doom
+scope: kits/gen1, kits/sectors, tests/golden/gen1_stock_rooms.txt
 concepts: [compare, trace, lines, moving-rooms, harness]
 ---
 

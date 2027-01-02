@@ -87,7 +87,9 @@ bool press_switch(Play& play, int line, bool returns) {
 
 void return_switches(Play& play) {
   for (Pressed& p : play.pressed) {
-    if (p.count == 0 || --p.count != 0) continue;
+    if (p.count == 0) continue;
+    p.count--;
+    if (p.count != 0) continue;
     show(play, p.line, p.part, p.picture);
     click(play, {true, {}});
   }
