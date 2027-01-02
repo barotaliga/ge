@@ -180,6 +180,8 @@ Agents find code by grep, so the tree is built to be grepped:
 - **Number semantics** (rounding, `to_int32`/`to_uint32` wrap, `imul`, NaN-aware
   `max`/`min`, `sign`, `mod`): `engine/core/num.hpp`; numbers as text (`to_fixed`,
   `to_string`): `engine/core/num_text.hpp`.
+- **Whole-number arithmetic** (16.16 fixed point, angles that wrap at 2^32, what happens past
+  their edges): `engine/core/fixed_point.hpp`.
 - **The test harness**: `tests/check.hpp`. Bit comparison is `CHECK_BITS`.
 - **The audio rate and format**: `kRate` (48 kHz) in `engine/audio/voice.hpp`, interleaved stereo
   float; the device converts to the hardware. The faders are the synth's buses (`bus_gain`).
