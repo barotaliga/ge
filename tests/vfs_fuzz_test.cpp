@@ -7,8 +7,9 @@
 // (gzip, zstd, xz, tar.gz, 7z) mutated the same ways is refused with a reason or unpacked to a
 // file. The sanitizer rows make an out-of-range read a failure here.
 //
-// ge:summary Test: thousands of mutated packs, zips, wads and lump archives refused or read in range
-// ge:keywords test vfs fuzz mutate damage refuse bounds pak zip wad iwad picture search-path sanitizer
+// ge:summary Test: thousands of mutated packs, zips, wads and lump archives refused or in range
+// ge:keywords test vfs fuzz mutate damage refuse bounds pak zip wad iwad picture sanitizer
+// ge:keywords search-path
 // ge:keywords unpack gzip zstd xz tar 7z
 // ge:skill vfs testing
 #include <string>

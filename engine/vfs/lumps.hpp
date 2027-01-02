@@ -31,7 +31,7 @@
 // knows one. Names are matched without regard to case.
 //
 // ge:summary Reads IWAD and PWAD lump archives; a search path's lumps by markers or as a group
-// ge:keywords vfs lumps lump-archive iwad pwad wad doom archive directory marker marker-range
+// ge:keywords vfs lumps lump-archive iwad pwad wad archive directory marker marker-range
 // ge:keywords read_lumps read_lumps_in lumps_between lump_group lump_archive_kind last-wins
 // ge:keywords patch-archive sprites flats level-lumps write_lumps fixture refuse list-by-seek
 // ge:skill vfs
