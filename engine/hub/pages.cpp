@@ -52,7 +52,7 @@ const char* phase_word(gn::StatusPhase p) {
   return "";
 }
 
-// A LINK INTO THE GAME (Join, Spectate, Watch in the game; link.hpp) that opens nothing: a browser
+// A LINK INTO THE GAME (Join, Spectate, Watch, Play; link.hpp) that opens nothing: a browser
 // says nothing when no program on the computer knows the link's scheme, so the button looks dead.
 // Every page with such links says what to do about it in its foot.
 constexpr std::string_view kLinkHelp =
@@ -325,21 +325,25 @@ std::string link_query(const HubSpec& spec, const gn::Status& s) {
   return link_game(game) ? "?game=" + game : "";
 }
 
-std::string game_button(const HubSpec& spec, const std::string& way, const std::string& word,
-                        bool filled) {
+std::string game_button(const HubSpec& spec, const std::string& way, std::string_view word,
+                        const GameSkin* skin, bool filled) {
+  const std::string whole = std::string(word) + " in " + html_escape(spec.game);
   return std::string("<a class=\"btn opens") + (filled ? " watch" : "") + "\" href=\"" +
-         link_scheme(spec.id) + "://" + way + "\" title=\"Opens " + html_escape(spec.game) + "\">" +
-         word + "</a>";
+         link_scheme(spec.id) + "://" + way + "\" title=\"" + whole + "\" aria-label=\"" + whole +
+         "\">" + letters_html(skin, word) + "</a>";
+}
+
+std::string page_button(const std::string& href, const std::string& word) {
+  return "<a class=\"btn watch inpage\" href=\"" + href + "\" title=\"In this browser\">" + word +
+         "</a>";
 }
 
 std::string ways_in(const HubSpec& spec, const gn::Status& s, const std::string& addr,
                     bool page_forward, const GameSkin* skin) {
   const std::string at = html_escape(addr), of = link_query(spec, s);
-  std::string h = game_button(spec, "join/" + at + of, letters_html(skin, "Join")) +
-                  game_button(spec, "spectate/" + at + of, letters_html(skin, "Spectate"));
-  if (page_forward)
-    h += "<a class=\"btn play\" href=\"/join/" + at + "\">" + letters_html(skin, "Play here") +
-         "</a>";
+  std::string h = game_button(spec, "join/" + at + of, "Join", skin) +
+                  game_button(spec, "spectate/" + at + of, "Spectate", skin);
+  if (page_forward) h += page_button("/join/" + at, letters_html(skin, "Play here"));
   return h;
 }
 
@@ -654,22 +658,23 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     h += "</td><td>";
     h += length;
     h += "</td><td><div class=\"act\">";
-    // The page's own viewer, when served, is the way in; the game's link is the small one. A run
-    // has no game link: Watch is its one way in.
+    // The page's own viewer, when served, is the way in, the game beside it. With none the demo's
+    // page has only its scores and pictures to show. A run has no game link: Watch is its one way
+    // in.
     std::string in_game;
     if (!r->run) {
       in_game = game_button(
           spec, "demo/" + r->sha + (link_host(site.host) ? "?hub=" + site.host : std::string()),
-          "Watch<span> in the game</span>");
+          "Watch");
     }
     const bool in_page = r->run || viewer;
     if (in_page) {
-      h += "<a class=\"btn watch\" href=\"/demo/" + r->sha + "\">Watch</a>" + in_game;
+      h += page_button("/demo/" + r->sha, "Watch") + in_game;
     } else {
-      h += in_game + "<a class=\"small\" href=\"/demo/" + r->sha + "\">Watch</a>";
+      h += in_game + "<a class=\"btn\" href=\"/demo/" + r->sha + "\">Details</a>";
     }
     h += save_glyph("/" + row_path(*r));
-    if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
+    if (r->radar) h += "<a class=\"btn\" href=\"/radar/" + r->sha + "\">Map</a>";
     h += "</div></td></tr>";
   }
   h += "</table>";

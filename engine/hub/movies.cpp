@@ -577,9 +577,9 @@ Answer movie_page(const HubSpec& spec, const Movies& all, const Movie& m, bool v
   if (!m.about.empty()) h += "<p class=\"about\">" + shown(m.about) + "</p>";
   h += "<div class=\"act\">";
   if (live && has_video)
-    h += "<a class=\"btn watch\" href=\"" + page_path(m) + "?video\">Watch as a video</a>";
+    h += page_button(page_path(m) + "?video", "Watch as a video");
   else if (has_live && video)
-    h += "<a class=\"btn watch\" href=\"" + page_path(m) + "\">Watch it drawn live</a>";
+    h += page_button(page_path(m), "Watch it drawn live");
   if (has_live)
     h += "<a class=\"btn\" download href=\"" + file_path(live_name(m)) + "\">Save the film (" +
          size_text(m.live.size) + ")</a>";

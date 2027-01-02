@@ -369,7 +369,8 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   CHECK(has(a.body, "/viewer/test_game_play.js") && has(a.body, "p&lt;0&gt;"));
   const std::string front = servers_page(p, spec(), "", 0);
   // It plays in the page, so it goes without the mark of the buttons that open the game.
-  CHECK(has(front, "<a class=\"btn play\" href=\"/join/" + to_string(server) + "\">Play here"));
+  CHECK(
+      has(front, "<a class=\"btn watch inpage\" href=\"/join/" + to_string(server) + "\" title="));
   // A hub without the page's player has nothing to play with: no card offers it.
   CHECK(!has(servers_page(p, spec(), "", 0, nullptr, false, "", false), "Play here"));
   CHECK(!has(front, "href=\"/join/" + to_string(p.nodes[2].address) + "\""));
