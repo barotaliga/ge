@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "hops/forward/forward.hpp"
+#include "net/server_list.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 #include "shooter/map_repo.hpp"
@@ -75,6 +76,10 @@ struct Q2ClientConfig {
   // Seconds between spells of 150 ms in which the moves acknowledge no frame (0: never), so the
   // server sends its next frame whole: a relay of this recording starts a late viewer there.
   double whole_every = 0;
+  // Seconds between asks of the server's `status` while in the game (0: never), its answer kept in
+  // `Q2ClientEnd::told_status`: the one place a server says everyone's frags and ping unasked-for
+  // by its scoreboard. For a watcher whose viewers are shown the scores.
+  double status_every = 0;
   // Through forwarders (engine/hops/forward): the hops in order, the server after them. The route
   // is dialled first (`ge::forward::Dial`), then the game's own handshake goes to the first hop.
   std::vector<gn::Address> via;
@@ -286,6 +291,9 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   // typed, in order: a setting put back (`set name`, `spectator 0`), a mod's binds and aliases.
   std::vector<std::string> to_run;
   std::vector<std::string> prints;           // every print's text, in order (the first 256)
+  ge::net::ServerInfo told_status;           // the newest answer (`status_every`), and
+  int told_statuses = 0;                     // how many came
+  double status_asked = -1e9;                // when it was last asked, s
   int signon_steps = 0;                      // signon commands answered
   int no_footsteps_told = -1;                // what the server was last told (-1: not yet)
   int levels = 0;                            // server data read

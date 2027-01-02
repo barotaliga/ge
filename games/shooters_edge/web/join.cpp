@@ -259,8 +259,9 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     std::vector<uint8_t> store;
     std::string why;
     if (!fetch_map(named, args.game, files, kept, why)) {
-      std::fprintf(stderr, "shooters_edge_viewer: no other version of %s: %s\n", map.c_str(),
-                   why.c_str());
+      // No fault of the page's: the join asks the next place for it.
+      std::printf("shooters_edge_viewer: the hub has no other version of %s (%s)\n", map.c_str(),
+                  why.c_str());
       return store;
     }
     const std::span<const uint8_t> got = cl::find_file(files, "maps/" + named + ".bsp", store);

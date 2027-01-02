@@ -20,6 +20,7 @@
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/client/hud/scores.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/net/tv_seat.hpp"
 
 namespace shooters_edge::client {
 
@@ -36,6 +37,12 @@ DemoBoard told_board(const DemoState& s) {
   DemoBoard b;
   b.board = scores_of(s);
   if (s.module != nullptr && s.module->demo_board != nullptr) s.module->demo_board(s, b);
+  // Our TV's own seat only watches, whether the game says so or not.
+  for (menu::ScoreRow& r : b.board.rows)
+    if (!r.spectator && net::is_tv_seat(ge::classic::plain_text(r.name))) {
+      r.spectator = true;
+      r.team.clear();
+    }
   return b;
 }
 

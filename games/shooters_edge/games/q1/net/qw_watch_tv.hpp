@@ -37,6 +37,7 @@
 #include "net/transport.hpp"
 #include "shooters_edge/games/q1/net/qw_watch_maps.hpp"
 #include "shooters_edge/games/q1/net/qw_watcher.hpp"
+#include "shooters_edge/net/tv_pages.hpp"
 #include "tv/net_link.hpp"
 #include "tv/websocket.hpp"
 
@@ -74,8 +75,7 @@ struct WatchTv {
   WatchMaps maps;                // what the server's map check is answered with
   bool web_refused = false;      // the web sources' copy was refused too: the server's own is left
   int failed = 0;                // joins in a row that did not get into the match
-  std::string notice;            // what viewers with no picture are told, and
-  int64_t notice_to = -1;        // how many there were when they were
+  TvNotice notice;               // what viewers with no picture are told
   std::vector<std::string> log;  // what happened, in the operator's words, oldest first
 };
 

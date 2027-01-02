@@ -140,6 +140,7 @@ struct Gen3TvRelay {
       wire;  // with `config.wire`: the match as the face shows it, on the engine's wire
   std::unique_ptr<ge::tv::TvHost> wire_host;  // the node our windows join (`serve_wire`)
   TvPages* pages = nullptr;                   // the caller's node browsers join (`serve_pages`)
+  TvNotice wire_notice;                       // what our windows wait for (the pages': theirs)
   std::string wire_error;                     // why one of those nodes stopped taking the broadcast
   ge::gen3::Beats beats;
 

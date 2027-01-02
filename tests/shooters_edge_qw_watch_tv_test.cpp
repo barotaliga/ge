@@ -236,7 +236,7 @@ TEST(a_server_that_refuses_our_map_keeps_the_viewers_waiting_until_one_is_found)
   // The server's own version turns up: the same viewer sees the match, in the same broadcast.
   put(root / "b" / kMap, r.map_file);
   for (int i = 0; i < 1400; i++) r.tick();
-  CHECK_MSG(r.node.watcher->in_match, r.node.notice);
+  CHECK_MSG(r.node.watcher->in_match, r.node.notice.text);
   CHECK(r.node.broadcasts == 1);
   CHECK(!r.viewer.watch.ended);
   CHECK_MSG(r.viewer.watch.blocks >= 3, std::to_string(r.viewer.watch.blocks) + " blocks");

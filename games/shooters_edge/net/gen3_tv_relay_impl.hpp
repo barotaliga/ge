@@ -27,15 +27,20 @@ inline constexpr size_t kLargestDatagram = 2048;
 
 inline int64_t us_of(double seconds) { return int64_t(seconds * 1e6); }
 
+template <class C>
+std::string_view recorded_game() {
+  if constexpr (requires { C::kRecordedGame; }) return C::kRecordedGame;
+  return C::kId;
+}
+
 // The match whole on the wire, a block of its own begun.
 template <class C>
 void key_wire(g3::TvWire& w, const g3::TvState<typename C::Tv>& state, int64_t now_ms) {
   std::vector<uint8_t> bytes;
   g3::tv_write_keyframe(state, bytes);  // its lines told already, in the frames that brought them
-  std::string_view game = C::kId;
-  if constexpr (requires { C::kRecordedGame; }) game = C::kRecordedGame;
-  g3::tv_wire_keyframe(w, game, g3::packet_info_value(state.strings[g3::kCsServerInfo], "mapname"),
-                       bytes, now_ms);
+  g3::tv_wire_keyframe(w, recorded_game<C>(),
+                       g3::packet_info_value(state.strings[g3::kCsServerInfo], "mapname"), bytes,
+                       now_ms);
 }
 
 template <class C>
@@ -155,6 +160,13 @@ void play(Gen3TvRelay<C>& r, int64_t now_us) {
   r.shows++;
 }
 
+// Whoever waits for the match, on a page or in a window of ours, told why there is none yet.
+template <class C>
+void tell(Gen3TvRelay<C>& r, const std::string& text) {
+  if (r.pages != nullptr) tv_notice_say(r.pages->notice, text);
+  tv_notice_say(r.wire_notice, text);
+}
+
 template <class C>
 void from_server(Gen3TvRelay<C>& r, int64_t now_us) {
   if (r.retry_at_us >= 0) {
@@ -168,8 +180,10 @@ void from_server(Gen3TvRelay<C>& r, int64_t now_us) {
     r.last_bytes_us = now_us;
   }
   std::string lost;
+  std::string told = kTvNoAnswer;
   if (!up.watch.refused.empty())
-    lost = "the server's TV turned the relay away: " + up.watch.refused;
+    lost = "the server's TV turned the relay away: " + up.watch.refused,
+    told = tv_turned_away(up.watch.refused);
   else if (!up.watch.error.empty())
     lost = up.watch.error;
   else if (up.watch.ended && r.steps.empty())
@@ -178,7 +192,9 @@ void from_server(Gen3TvRelay<C>& r, int64_t now_us) {
     lost = "the server's TV went quiet";
   else if (std::string why; !read_blocks(r, why))
     lost = "the server's stream could not be read (" + why + ")";
+  if (lost.empty() && up.watch.have_header) tell(r, "Waiting for the match");
   if (lost.empty()) return;
+  tell(r, told);
   r.log.push_back(lost + "; dialling again in " + std::to_string(int(r.config.retry_s)) + " s");
   r.retry_at_us = now_us + us_of(r.config.retry_s);
 }
@@ -215,12 +231,14 @@ void from_game(Gen3TvRelay<C>& r, int64_t now_us) {
   g3::ClientEnd<typename C::End>& end = j.end;
   const int32_t now_ms = int32_t(now_us / 1000);
   gen3_join_frame(j, now_us);
-  std::string lost;
+  std::string lost, told = kTvNoAnswer;
   for (g3::ClientEvent& e : end.events) {
     if (e.kind == g3::ClientEvent::Kind::dropped) {
       lost = "the server dropped the relay: " + e.text;
+      told = tv_turned_away(e.text);
     } else if (e.kind == g3::ClientEvent::Kind::refused) {
       lost = "the server turned the relay away: " + e.text;
+      told = tv_turned_away(e.text);
     } else if (e.kind == g3::ClientEvent::Kind::game_state) {
       r.eye_lines.clear();
     } else if (e.kind == g3::ClientEvent::Kind::command) {
@@ -278,6 +296,7 @@ void from_game(Gen3TvRelay<C>& r, int64_t now_us) {
   if (lost.empty() && now_us - r.last_bytes_us > us_of(r.config.quiet_s))
     lost = "the server went quiet";
   if (lost.empty()) return;
+  tell(r, told);
   r.log.push_back(lost + "; joining again in " + std::to_string(int(r.config.retry_s)) + " s");
   r.retry_at_us = now_us + us_of(r.config.retry_s);
 }
@@ -379,6 +398,7 @@ void gen3_tv_relay_update(Gen3TvRelay<C>& relay, int64_t now_us) {
   relay.now_us = now_us;
   const int32_t now_ms = int32_t(now_us / 1000);
   if (relay.watch != nullptr) {
+    if (relay.dials == 1 && relay.retry_at_us < 0) gen3_tv_detail::tell(relay, kTvJoining);
     gen3_tv_detail::from_game(relay, now_us);
   } else if (relay.file.empty()) {
     gen3_tv_detail::from_server(relay, now_us);
@@ -387,6 +407,9 @@ void gen3_tv_relay_update(Gen3TvRelay<C>& relay, int64_t now_us) {
   }
   gen3_tv_detail::play(relay, now_us);
   if (relay.config.wire) {  // our own windows and pages: the match as the face was shown it
+    // A server not in yet: the header goes ahead, so whoever waits can be told why.
+    if (relay.file.empty())
+      ge::gen3::tv_wire_header(relay.wire, gen3_tv_detail::recorded_game<C>(), "");
     const std::vector<uint8_t> fresh = ge::gen3::tv_wire_fresh(relay.wire);
     const auto feed = [&](ge::tv::Node& node, std::string_view to) {
       if (fresh.empty() || ge::tv::tv_feed(node, fresh, now_us / 1000) ||
@@ -395,12 +418,20 @@ void gen3_tv_relay_update(Gen3TvRelay<C>& relay, int64_t now_us) {
       relay.wire_error = node.error;
       relay.log.push_back("the broadcast to " + std::string(to) + " stopped: " + relay.wire_error);
     };
+    const auto map = [&](ge::tv::Node& node) {
+      if (relay.started)
+        tv_node_map(node, ge::gen3::packet_info_value(relay.state.strings[ge::gen3::kCsServerInfo],
+                                                      "mapname"));
+    };
     if (relay.wire_host != nullptr) {
       feed(relay.wire_host->tv, "our own windows");
+      map(relay.wire_host->tv);
+      tv_notice_send(relay.wire_notice, relay.wire_host->tv);
       ge::tv::tv_host_update(*relay.wire_host, now_us);
     }
     if (relay.pages != nullptr) {
       feed(relay.pages->host.tv, "the pages");
+      map(relay.pages->host.tv);
       tv_pages_update(*relay.pages, now_us);
     }
   }
