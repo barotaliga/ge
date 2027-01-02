@@ -34,6 +34,24 @@ source is written, commented and tagged as if it had been written here first:
   a difference measured against the reference. If the code needs the reason to be safe to
   change, state the reason as a fact about the engine (an invariant, a golden that holds it).
 
+## The language
+
+The engine and every game on it are C++20. Nothing else enters the tree except:
+
+- **platform glue a store demands**, as little as possible: Swift or Objective-C for Apple's shell, Java or
+  Kotlin for Android's, and the few lines of script a hub's page needs to start the web viewer (`docs/hub.md`);
+- **the repository's own checks**, small Node and shell scripts under `tools/`, which ship in no game;
+- **Python that never runs in a game and that CI never runs**, each with its output committed and read in C++:
+  the Blender builders of models (`assets` skill), the map SDK (`tools/mapsdk`, `map-design` skill, standard
+  library only), the bots' trainer (`kits/shooterbots/train`, `docs/goals/M82.md`) and the texture reader's
+  (`engine/blueprint/train`, `docs/goals/M127.md`);
+- **mods' bytecode**, run by `kits/quakec` for compatibility only (a `.dat` or a `.qvm`). No QC of our own: our rules are
+  C++ (`docs/mods.md`), and the only QC left is the VM's test fixtures, built inside their tests.
+
+Nothing about a reference's architecture carries over (its layers, files, state, names, data formats): each design is
+decided here and recorded in `docs/architecture.md`. A golden that pins a carried-over module's bits pins the result, not
+the structure round it.
+
 ## File shape
 
 - **One subject per file.** The first comment says what the file owns and where its test
@@ -112,7 +130,7 @@ files alone. When a search misses, add the word you tried to the right file's `g
 - **No allocation in a step or a frame.** Reserve at create time.
 - **State each answer once.** Before you write a helper, grep for one. If the same
   rule would live in two places, it belongs in one function that both call.
-  `AGENTS.md` § Stated once lists the big ones.
+  `docs/tree.md` § Stated once lists the big ones.
 - **Only what the game needs.** No speculative parameters, options or abstractions.
 - **Nothing defined that nothing calls.** A `*_name` helper for an enum, a getter "for later": write
   it when its caller lands. `make dead-code` (`tools/dead-code.mjs`, printed by precheck) lists
@@ -138,6 +156,8 @@ their way from the start:
   -- -k 0` lists every such file at once.
 - **No `std::from_chars` into a `double`** (deleted in Apple's libc++): check the characters, then
   `strtod`. **No helper named like a standard algorithm** (`distance`): MSVC's ADL picks `std::`'s.
+- **No `"\u200b"` in a plain string**: MSVC writes it in the machine's code page and refuses one that is
+  not in it (C4566). Write its UTF-8 bytes, `"\xe2\x80\x8b"`, and name the character in a comment.
 - **A float is no condition**: `scale == 0`, never `!scale` (Apple Clang's `-Wfloat-conversion`).
 - **GCC's `-Wconversion` is the strict one the other way**: `0.004f * float(i)` for an `int` `i`,
   `static_cast<double>(n)` for a 64-bit count into a double; Apple Clang passes both, the queue's

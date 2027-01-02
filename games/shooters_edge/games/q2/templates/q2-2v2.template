@@ -1,0 +1,28 @@
+topic: q2-2v2
+title: Quake II, two on two
+about: Two teams of two, ten minutes, a minute more while it is tied.
+game: q2
+kind: q2
+source: OpenTDM's own settings (https://github.com/skullernet/opentdm)
+---
+sv_hostname "Quake II, two on two"  // the name in the server list
+sv_maxclients 4                     // who plays
+sv_maxspectators 8                  // who watches
+sv_map q2dm8                        // the first map
+sv_maprotation "q2dm1 q2dm3 q2dm8"  // the maps after it, in turn
+dmflags 1104                        // 64 a skin is a team + 16 a powerup works at once + 1024 a dead player comes back by himself
+g_max_players_per_team 2            // the most in a team
+g_team_a_name "Red"                 // the teams' names
+g_team_b_name "Blue"
+timelimit 10                        // minutes
+fraglimit 0                         // none: the clock ends it
+sv_overtime 1                       // a tie plays on
+sv_overtime_minutes 1               // for that long, again while it is still tied
+sv_lobby 1                          // the map warms up until everybody typed ready, then the match
+sv_countdown 15                     // the seconds counted down before it
+sv_pauses 1                         // how many timeouts a side may call in a map
+sv_pauses_length 300                // and how many seconds each may last
+sv_lockjoin 1                       // nobody new joins a match that is played
+sv_antilag 1                        // bullets, pellets and slugs judged where the shooter saw the others
+sv_autorecord 1                     // each match recorded, into demos/
+// sv_ruleset competition           // only players who keep to the league's ruleset in their own game

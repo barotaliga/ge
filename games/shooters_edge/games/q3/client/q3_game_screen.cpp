@@ -560,6 +560,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     draw_screen_graph(dl, graph, shared_2d_, t, width, height, std::max(1, height / 480));
   };
   art.keep_shape = on.wide;  // cg_widehud, read each frame
+  art.aim_at = aim_at;
   if (draw_hosted(dl, *view, width, height)) return engine_lines(), true;
   q3_hosted_sounds_end(view->stream);  // our HUD: our sounds
   art.seconds = 0.001 * time;          // its pictures move on the match's clock

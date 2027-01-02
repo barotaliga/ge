@@ -58,7 +58,10 @@ FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film
   if (gate.state != MapWant::ready) out.html = gate.html;
   std::vector<std::string> args = {"--film=" + url};
   if (several_games(site) && !content.game.empty()) args.push_back("--game=" + content.game);
-  out.html += viewer_slot(site, spec, args, look, "", content_path(content.pack.sha));
+  // A hub that sends only free files cannot make a staged film's level: the page makes it from the
+  // visitor's own map, with the server only the player carries (a larger program).
+  const bool play = site.free() && player_built(site, spec);
+  out.html += viewer_slot(site, spec, args, look, "", content_path(content.pack.sha), play);
   return out;
 }
 

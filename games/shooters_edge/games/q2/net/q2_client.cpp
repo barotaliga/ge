@@ -482,7 +482,9 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
     if (!channel_read(c.ch, buf, size, c.now, payload)) continue;
     if (c.stage == ClientStage::active && c.moves > 0)
       c.latency = c.now - c.sent_at[c.ch.incoming_acknowledged & 63];
+    q2_demo(c).state.q2_held_back = 0;
     read_payload(c, payload.data(), payload.size());
+    ge::hud::net_choked(c.net, q2_demo(c).state.q2_held_back);
     ge::hud::net_lost(c.net, c.ch.last_drop);  // the lag graph's (scr_lag_draw) and scr_netgraph's
     ge::hud::net_arrived(c.net,
                          c.stage == ClientStage::active && c.moves > 0 ? c.latency * 1e3 : -1);

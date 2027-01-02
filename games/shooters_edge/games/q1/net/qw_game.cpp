@@ -8,6 +8,7 @@
 #include "shooters_edge/games/q1/net/qw_game.hpp"
 
 #include "replay/metadata.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "shooters_edge/games/q1/net/qw_game_internal.hpp"
@@ -164,7 +165,8 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   // Game files offered to a client lacking one (a skin, a figure), listed for `listskins`.
   game.cfg.read_file = [&game](const std::string& path, std::vector<uint8_t>* out) {
     std::vector<uint8_t> store;
-    const std::span<const uint8_t> got = cl::find_file(game.files(), path, store);
+    const std::span<const uint8_t> got =
+        ge::classic::content::served_file(game.files(), path, store);
     out->assign(got.begin(), got.end());
     return !out->empty();
   };
@@ -423,6 +425,17 @@ int people(const void* g) {
   return n;
 }
 
+// Those of them that are bots come over the network as a person does, and say so (`*bot`).
+int joined_bots(const void* g) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (game.coop || !game.qw) return 0;
+  return static_cast<int>(std::count_if(std::begin(game.qw->clients), std::end(game.qw->clients),
+                                        [](const QwClient& c) {
+                                          return c.state != ConnState::free && !c.local &&
+                                                 !info_get(c.userinfo, sp::kInfoBotKey).empty();
+                                        }));
+}
+
 // ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
 void rest(void* g, bool resting) {
   Game& game = *static_cast<Game*>(g);
@@ -619,6 +632,7 @@ gs::ServerGame make() {
   g.frame = frame;
   g.seated = seated;
   g.people = people;
+  g.joined_bots = joined_bots;
   g.rest = rest;
   g.game_speed = true;  // the core's `timescale` and `fixedtime` pace the frames
   g.hash = hash;

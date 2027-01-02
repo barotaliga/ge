@@ -76,6 +76,7 @@ struct PlayBarLayout {
 // is here and changes nothing.
 struct PlayBarPage {
   float keep = 0;      // the share of the width, from the right edge, the row leaves free (0..1)
+  float shown = 0;     // how large the page shows the picture: its pixels a target's (0 unknown)
   bool drawn = false;  // a bar was drawn since this was last cleared
   float row = 0;       // the row's middle over the picture's foot, a share of its height
   float over = 0;      // the track's top over the picture's foot, a share of its height
@@ -83,7 +84,8 @@ struct PlayBarPage {
 PlayBarPage& play_bar_page();
 
 // Where the bar sits on a `width` x `height` target: at the bottom, or `bottom_px` above it (over
-// a HUD that keeps the bottom of the screen).
+// a HUD that keeps the bottom of the screen). On a page that shows the picture small (a phone held
+// upright: `PlayBarPage::shown`) the bar is larger on the picture, so its words can be read.
 PlayBarLayout play_bar_layout(int width, int height, float bottom_px = 0);
 
 // The live button given its place in `l`, for a live broadcast's bar.

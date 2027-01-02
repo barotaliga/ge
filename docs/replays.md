@@ -3,7 +3,8 @@
 What the engine does with a run AFTER it has been played (watching it again, cutting a clip of
 it, turning it into a video with its sound) and WHILE it is played for someone else (a stream to
 a video service, spectators watching live, a friend seeing it on their chat app). The roadmap
-rows are M23a–M23h (`docs/goals.md`); this page is the design they build to.
+rows are M23a–M23h (`docs/goals.md`); what is still open there is the
+platforms' hardware encoders, the video services and Fall Line's own half; the rest is built.
 
 ## The one idea: a run is its inputs
 
@@ -268,7 +269,8 @@ It lands in four rows:
 
 Shooter's Edge saves its demos and moments of them from its menu and while they are watched
 ([`docs/shooters-edge.md`](shooters-edge.md) § A demo as a video): the export run by a second copy
-of the game's program at the lowest priority, its progress read back by the window.
+of the game's program at the lowest priority, its progress read back by the window. An upright one
+(1080x1920, for a phone) keeps the HUD and the words where no site lays its buttons (§ Upright there).
 
 ### The export's core (M23d1)
 

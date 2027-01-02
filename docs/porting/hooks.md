@@ -95,7 +95,7 @@ The build finds a row by its file and its name (`se_module_table` in
 
 | Members | What for |
 | --- | --- |
-| `id`, `name`, `served_id`, `served_name`, `server_game`, `server_manual`, `release_defaults`, `rulesets`, `ladder`, `base_folder` | Its dedicated server and what it reports |
+| `id`, `name`, `served_id`, `served_name`, `server_game`, `scale` (its row for `sesv --scale`), `server_manual`, `release_defaults`, `rulesets`, `ladder`, `base_folder` | Its dedicated server and what it reports |
 | `port`, `rcon_unjoined`, `connect_second`, `login_by_message`, `stuffed_local`, `proxy_chain` | Joining: the port and the words |
 | `remote_new`, `remote_free`, `remote_start`, `remote_step`, `remote_stop`, `remote_end`, `remote_frame`, `remote_multiplayer`, `remote_fetching` | The client on a server, from the join to the goodbye |
 | `remote_command`, `remote_commands`, `remote_settings`, `remote_bindings`, `remote_user_info`, `weapon_command`, `remote_status`, `remote_foot`, `remote_spectator`, `remote_live_mic` | What the player types, sets and reads while joined |
@@ -118,7 +118,7 @@ The build finds a row by its file and its name (`se_module_table` in
 `attach`, `face_free`, `counts`.
 
 `JoinQuirks` (`net/join_quirks.hpp`), where its join is unlike the others': `client_port`,
-`skins_by_look`, `counts_unanswered`, `rules_words`, `weapon_model`, `net_graph`, `net_icon`,
+`skins_by_look`, `counts_unanswered`, `rules_words`, `weapon_model`, `net_icon`,
 `each_frame`, `account_tag`, `phase`, `facts`, `closed_line`, `level_kept`, `lobby_word`,
 `rules_word`, `own_sheet`, `sheet_info`; and a broadcast watched: `watch_open`, `watch_take`,
 `watch_why`, `watch_live`, `watch_close`.
@@ -194,6 +194,7 @@ and light for every game; the row says what this game's events mean to it.
 | --- | --- |
 | `draw_recorded`, `draw_listen`, `view_size`, `chat_font`, `chat_scale` | Its HUD in a recording or on a server, and in a match hosted here |
 | `says_watched` | True when the HUD just drawn tells whose eyes these are itself: the shared "watching anna, 3 frags" and team score lines stay empty |
+| `aim_at` | Set by the window: where on its screen the picture's middle lies, in pixels, for a HUD that draws its own crosshair (an upright video's small screen); unset: the middle |
 | `worn_over`, `draw_over`, `worn_art` | Its bar on another game's player, and another's on its own (`cr_items`) |
 | `draw_loading`, `draw_joining` | Its loading and connecting screens |
 | `layout_up`, `page`, `page_input`, `draw_page`, `view_box`, `help_key`, `scores_key` | Its pages over the game, its scoreboard |

@@ -46,6 +46,7 @@
 #include "shooters_edge/games/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_pick.hpp"
 #include "shooters_edge/net/gen3_host.hpp"
+#include "shooters_edge/net/gen3_voice.hpp"
 
 namespace shooters_edge::net {
 
@@ -95,6 +96,8 @@ struct RtcwServe
   std::string physics_told;                // and whose movement they were last told of
   // Multiplayer: the server's own players (null: none has been let in yet).
   std::unique_ptr<server::RtcwMatchBots> bots;
+  Gen3VoiceDesk
+      voice;  // multiplayer: who talks to whom (off in the campaign, which has no setting)
   // Multiplayer, set by the host while another map follows: a match whose end has been shown
   // asks once for `vstr nextmap` (in `asked`) where it would start again on the same map.
   bool goes_on = false;
@@ -149,6 +152,7 @@ struct RtcwServe
   void rules_move(int slot, const ge::classic::RtcwCommand& cmd,
                   std::vector<ge::replay::PlayerCommand>& kept);
   void rules_words(int slot, const std::vector<std::string_view>& words);
+  void rules_tail(int slot, std::string_view parts);
   void rules_info(int slot, std::string info);
   void rules_gone(int slot);
   void rules_forget(int slot);

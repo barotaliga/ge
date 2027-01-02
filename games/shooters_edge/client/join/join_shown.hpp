@@ -26,8 +26,9 @@ struct JoinShown {
   std::string game;    // the joined game's module id ("q3"), whose screen draws it
   std::string server;  // as the player named it
   Step step = Step::challenge;
-  int asked = 0;    // the step's requests sent so far
-  std::string map;  // the level the server named ("": not yet)
+  int asked = 0;       // the step's requests sent so far
+  std::string answer;  // the server's words to them while it does not let the player in yet
+  std::string map;     // the level the server named ("": not yet)
   // A file coming down the connection ("": none): its name, the bytes come so far, its size
   // (-1: not told yet), and the seconds since it started.
   std::string file;

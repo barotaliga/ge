@@ -18,6 +18,7 @@
 #include "assets/iqm.hpp"
 #include "assets/pcx.hpp"
 #include "assets/tga.hpp"
+#include "audio/sound_file.hpp"
 #include "bsp/jpeg.hpp"
 #include "bsp/material_face.hpp"
 #include "bsp/read.hpp"
@@ -31,6 +32,7 @@
 #include "shooters_edge/classic/content/own_art.hpp"
 #include "shooters_edge/classic/content/own_maps.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 
 namespace ge::classic::content {
 
@@ -499,9 +501,10 @@ bool open_sound(const SearchPath& files, const classic::content::Profile& conten
   error.clear();
   const std::string path = std::string(content.sounds.dir) + name;
   std::vector<uint8_t> store;
-  const std::span<const uint8_t> bytes = find_file(files, path, store);
+  std::string found = path;
+  const std::span<const uint8_t> bytes = find_sound(files, path, store, &found);
   if (bytes.empty()) return false;
-  return audio::read_wav(bytes, path, &out, &error);
+  return audio::read_sound_mono(bytes, found, &out, &error);
 }
 
 bool find_config(const SearchPath& files, std::string_view name, std::string& text) {

@@ -1,14 +1,14 @@
 # Water and wind
 
-The plan for water in the engine: bodies of water a game lays down in one call, the waves the
+Water in the engine: bodies of water a game lays down in one call, the waves the
 wind grows on them, things that float, people who swim, water that flows (rivers, waterfalls,
 a basin emptying through a broken wall), and how all of it is drawn above and below the
 surface and heard. Wind arrives with it as an engine-wide concept, because the waves are the
 wind's and so are a flag, a tree's sway, a paraglider's day and a particle's drift.
 
 The roadmap rows are M24a–M24l in [`goals.md`](goals.md); each row's status is
-`goals/M24<x>.md`. This page is the design those rows build to. Every number in it is a
-starting value: the row that builds it measures it in its lab and corrects it here.
+`goals/M24<x>.md`. They are built, but for what is named below as not built yet (M24g2). A number
+here is what its row's lab measured.
 
 Water is one liquid of many: lava, slime and any other liquid a game names are water's stuff
 given a viscosity, a yield and a harm. They are in [`liquids.md`](liquids.md) (M30).

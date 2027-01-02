@@ -69,7 +69,6 @@ bool q1_remote_spectator(const Remote& r);
 void q1_remote_user_info(Remote& r);
 void q1_remote_commands(ge::console::Console& con, Remote& r);
 void q1_remote_status(const Remote& r, std::vector<std::string>& lines);
-const ge::hud::NetHistory* q1_remote_net(const Remote& r);
 bool q1_remote_trouble(const Remote& r);
 void q1_remote_console(Remote& r, ge::console::Console& con);
 

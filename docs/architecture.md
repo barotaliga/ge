@@ -1,16 +1,16 @@
 # Architecture
 
-The layout gameengine2 builds toward, and the decisions behind it (§ Decisions).
-`docs/goals.md` says in which order. Where a part is not built yet, this
-page is the plan it is built to. Change this page in the same PR that changes the plan.
+How gameengine2 is laid out, and the decisions behind it (§ Decisions). Every directory with its
+skill is in [`tree.md`](tree.md). Change this page in the same PR that changes the layout.
 
 ## The layers
 
 ```
-games/fall_line/app      the demo game's shell: cards, HUD, its own look, the bank
+games/shooters_edge      the classic shooters: the shell, the layer they share (classic/), and a
+        │                module a game (games/<id>/), none including another
+bot/                     its bots, a program that joins servers as a client
+games/fall_line          the skiing game (switched off): app/, and sim/, headless and deterministic
         │
-games/fall_line/sim      the game itself, headless: create_game, the step's order, the modes,
-        │                the bot (M5; deterministic, no platform, no GPU)
         ▼
 genres/<name>           a genre, reusable by any game of that kind (§ Plugins):
         │                racing (tape, records, standings), shooter (the classic move, hulls)
@@ -22,7 +22,8 @@ kits/<name>          a kit, a part some games link that is not a genre (§ Plugi
         │                helicopter (the machine in the air: step_heli, the wash, the pilot),
         │                paramotor (the speed wing a skier flies: step_para, the air, the pilot),
         │                rooms (the engine's own level format: rooms grown from their seeds),
-        │                brush (the classic BSP families read into one view, fixture writers)
+        │                bsp, morph, move (the classic maps and models; a character's move),
+        │                gen3, quakec, shooterbots (a generation's technology; mods' VM; the bots' map)
         ▼
 engine/render  engine/audio  engine/ui     generic draw passes, the synth, the 2D layer
         │             │          │
@@ -216,8 +217,7 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   `<cmath>` transcendental, `core::Rng` only), because its digest is checked on every CI row.
 - **`tools/`**: the structure checks and the index. The headless `sim` CLI is Fall Line's
   `sim` lab (`make sim`), and level-map pictures are the `level` lab's. Tools may include anything, and nothing includes a tool.
-- **`porting/`**: the WORKING area, deleted when porting ends (`AGENTS.md` § The working
-  area): the porting guide and map, and the generators of the golden tables. Nothing
+- **`porting/`**: the WORKING area, deleted when porting ends (`docs/tree.md`): the porting guide and map, and the generators of the golden tables. Nothing
   outside it includes or names anything in it but the `make golden` targets.
 - **`tests/`**: one file and one CTest case per topic, one executable per module (`tests_<group>`).
 
@@ -337,7 +337,7 @@ The simulation never sees the frame rate, and the renderer never writes `GameSta
 - **Every number has a unit in its name or its comment** (`speed_mps`, `cell_m`), and
   every tuning number lives in its `defs/` table.
 - **Stated once.** Each answer (the sign conventions, what the snow does, which
-  generator built a map) is written in one function, and `AGENTS.md` lists where.
+  generator built a map) is written in one function, and `docs/tree.md` § Stated once lists where.
   A second copy is a bug.
 - **One name for a module everywhere.** `games/fall_line/kits/mountain/mapgen/forest.{hpp,cpp}`, its
   test `tests/mountain_forest_test.cpp`, its golden `tests/golden/mountain_forest.txt`.
@@ -423,6 +423,7 @@ read (a lab's harness, a tool's `main`) marks itself `// voice: agent (why)`.
 | GPU | Dawn, native on every target (Metal, Vulkan, D3D12), through its `webgpu.h` header; no web build (`docs/rendering.md` § The backend) |
 | Shaders | WGSL, embedded at build |
 | Audio | Our own DSP graph on SDL3 audio: every sound is synthesized, so no middleware |
+| Sound files | WAV, FLAC, OGG (Vorbis) and MP3 through one reader, told apart by content (`engine/audio/sound_file.hpp`): WAV and FLAC are our own, Vorbis is libogg and libvorbis (BSD-3-Clause), MP3 is dr_mp3 (public domain or MIT-0), plain C compiled into `ge_audio` (`cmake/SoundCodecs.cmake`) |
 | UI | Our own immediate-mode 2D layer + SDF text; Dear ImGui for dev tools |
 | Assets | glTF 2.0 through cgltf (`engine/assets`) for the few authored models, made by Blender Python builders run headless offline (`ge asset`, M8g) and committed as .glb; everything else generated in code or baked to embedded blobs |
 | Built venues on a map | A venue whose features are finer than the 2 m grid (a ski jump's edge, its landing radius) answers `Level::ground_at` and `normal_at` off an ANALYTIC profile inside its width (`Level::venue`, one null check on the hot path), with the grid cut beneath it so a reader of the raw grid never sees ground above the surface |

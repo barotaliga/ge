@@ -29,12 +29,13 @@ using ge::detail::sub;
 namespace {
 
 constexpr double kUnitM = ge::bsp::kUnitM;
-constexpr double kAliveS = 0.5;   // one last seen on its feet this long ago has only now died
-constexpr double kApartS = 0.1;   // the stands kept of the living are this far apart
-constexpr double kLeastS = 0.04;  // the least time a limb's way is measured over
-constexpr double kRisenM = 1.6;   // one alive again this near its body has got up from it
-constexpr float kShoulder = 40;   // units over a shooter's origin its rounds leave from
-constexpr char kKin = 0;          // a match's corpse is a body of the player it was
+constexpr double kAliveS = 0.5;    // one last seen on its feet this long ago has only now died
+constexpr double kApartS = 0.1;    // the stands kept of the living are this far apart
+constexpr double kLeastS = 0.04;   // the least time a limb's way is measured over
+constexpr double kRisenM = 1.6;    // one alive again this near its body has got up from it
+constexpr double kTornNewS = 0.1;  // a film's dead torn no longer ago than this are torn just now
+constexpr float kShoulder = 40;    // units over a shooter's origin its rounds leave from
+constexpr char kKin = 0;           // a match's corpse is a body of the player it was
 
 // How its bodies are drawn.
 constexpr FallenMeshRules kRules{.fog_radius = 48,
@@ -236,8 +237,10 @@ void RtcwFallen::forget() {
 void RtcwFallen::begin(const ThingsFrame& f, const RtcwScene& scene, ge::bsp::BrushTracer& tracer) {
   burst_.clear();
   meshes_.clear();
-  on_ = f.picture != nullptr && f.map != nullptr && f.picture->ce.ragdolls && !f.classic &&
-        gc::look::look_of(*f.picture) == gc::look::Look::modern;
+  told_ = f.fx != nullptr && f.fx->told_deaths;
+  on_ = f.picture != nullptr && f.map != nullptr &&
+        (told_ || (f.picture->ce.ragdolls && !f.classic &&
+                   gc::look::look_of(*f.picture) == gc::look::Look::modern));
   if (!on_) {
     if (!bodies_.bodies.empty()) clear_fallen(bodies_);
     living_.clear();
@@ -253,6 +256,16 @@ void RtcwFallen::begin(const ThingsFrame& f, const RtcwScene& scene, ge::bsp::Br
     return t_ < r.second.from_s || t_ >= r.second.from_s + kRtcwRiseS;
   });
   map_ = f.map;
+  if (told_) {
+    living_.clear(), rising_.clear(), blows_.clear();
+    begin_told(bodies_, t_);
+    world_ = {};
+    world_.brushes = &tracer;
+    world_.brush_mask = uint32_t(gc::kRtcwSolid);
+    world_.gravity_m = kGravityUnits * kUnitM;  // a film's jumps fall by it too
+    world_.movers = f.movers;
+    return;
+  }
   begin_fallen(bodies_, t_);
   std::erase_if(living_, [&](const auto& l) { return t_ - l.second.stood[0].t > kAliveS; });
   if (f.eye != nullptr) put(world_of(f.eye->eye), eye_);
@@ -334,7 +347,7 @@ void RtcwFallen::ease_up(const RtcwSceneFigure& told, bool bare, gc::RtcwPosedFi
 }
 
 bool RtcwFallen::meet(const RtcwSceneFigure& told, const gc::RtcwFigurePose& pose) {
-  if (!on_) return false;
+  if (!on_ || told_) return false;
   const int32_t who = told.entity + 1;
   double at[3];
   put(world_of(told.origin), at);
@@ -380,8 +393,41 @@ bool RtcwFallen::meet(const RtcwSceneFigure& told, const gc::RtcwFigurePose& pos
   return false;
 }
 
+std::shared_ptr<const Makeup> RtcwFallen::bones_of(int32_t row, int32_t damage) {
+  const MakeupLater& made = looks_[look_of(row, damage)].makeup;
+  if (!made.valid()) return nullptr;
+  made.wait();
+  return makeup_now(made);
+}
+
+bool RtcwFallen::meet_told(const RtcwSceneFigure& told, const gc::RtcwFigurePose& pose) {
+  if (!on_ || !told_ || !told.death.body) return false;
+  int32_t place = told_body(bodies_, told.entity + 1, told.death, t_);
+  if (place < 0) {
+    const uint32_t row = look_of(told.look, told.damage);
+    if (row == 0 || !looks_[row].makeup.valid()) return false;
+    const Look& look = looks_[row];
+    look.makeup.wait();  // so that the picture is the same at every showing
+    Stand stand{.pose = pose, .t = t_};
+    std::copy_n(told.origin, 3, stand.at.begin());
+    Born born;
+    born.makeup = makeup_now(look.makeup);
+    if (born.makeup == nullptr || !points(look, stand, now_)) return false;
+    born.figure = {.entity = told.entity + 1, .kin = &kKin, .dead = true};
+    put(world_of(told.origin), born.figure.at);
+    born.look = row * 2 + (pose.bare ? 1 : 0);
+    born.verts = now_;
+    place = lay_told(bodies_, world_, born, told.death, t_);
+    if (place < 0) return false;
+  }
+  if (told.death.gibbed && told.death.since_s < kTornNewS) burst_.insert(told.entity);
+  step_told(bodies_, world_, place, t_);
+  return true;
+}
+
 void RtcwFallen::draw(const Frame& at, const RtcwOvers& overs) {
   if (!on_) return;
+  if (told_) end_told(bodies_);
   // The bodies' own room, after what the list holds already.
   ge::bsp::app::MeshRoom most = room(at.figure);
   const ge::bsp::app::MeshRoom had = at.list.room();

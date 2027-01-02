@@ -204,6 +204,7 @@ void crash(void* g, const std::string& text);
 void frame(void* g);
 int seated(const void* g);
 int people(const void* g);
+int joined_bots(const void* g);
 void rest(void* g, bool resting);
 uint64_t hash(const void* g);
 void fill_status(const void* g, ge::net::Status& st);

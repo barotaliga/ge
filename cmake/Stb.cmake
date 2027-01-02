@@ -1,7 +1,6 @@
 # THE PIN OF THE SINGLE-FILE stb LIBRARIES (public domain or MIT): the commit every one of them is
 # taken at and the directory they are downloaded into. Each user names its own file and hash:
-# cmake/Ui.cmake (stb_truetype), engine/assets/module.cmake (stb_image, JPEG alone) and
-# games/shooters_edge/classic/CMakeLists.txt (stb_vorbis).
+# cmake/Ui.cmake (stb_truetype) and engine/assets/module.cmake (stb_image, JPEG alone).
 #
 # Moving the pin: change the commit here and every hash with it, then run each user's tests.
 include_guard(GLOBAL)

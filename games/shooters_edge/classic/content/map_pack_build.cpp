@@ -13,6 +13,7 @@
 #include <set>
 #include <system_error>
 
+#include "audio/sound_file.hpp"
 #include "bsp/map.hpp"
 #include "bsp/map_needs.hpp"
 #include "bsp/material.hpp"
@@ -76,6 +77,19 @@ Found resolve(const SearchPath& files, const std::string& name, bool own_pack) {
 std::string lower(std::string_view text) {
   std::string out(text);
   for (char& c : out) c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+  return out;
+}
+
+// A sound's places with the other endings it may have, the one the game would play first.
+std::vector<std::string> under_any_ending(const SearchPath& files,
+                                          const std::vector<std::string>& any_of) {
+  std::vector<std::string> out;
+  for (const std::string& at : any_of) {
+    std::vector<std::string> names = ge::audio::sound_names(at);
+    if (const int plays = ge::vfs::find_any(files.vfs, names, nullptr); plays > 0)
+      std::rotate(names.begin(), names.begin() + plays, names.begin() + plays + 1);
+    out.insert(out.end(), names.begin(), names.end());
+  }
   return out;
 }
 
@@ -197,15 +211,16 @@ bool plan_map_pack(const SearchPath& files, const Profile& content, std::string_
   };
   std::vector<Asked> asked;
   for (const ge::bsp::MapNeed& need : ge::bsp::map_needs(bsp, out.map_file))
-    asked.push_back({std::string(ge::bsp::need_name(need.kind)), need.from, need.any_of,
-                     need.optional, need.kind == ge::bsp::NeedKind::beside});
+    asked.push_back({std::string(ge::bsp::need_name(need.kind)), need.from,
+                     under_any_ending(files, need.any_of), need.optional,
+                     need.kind == ge::bsp::NeedKind::beside});
   std::set<std::string> lined;  // a file many materials draw gets one line
   for (MaterialNeed& need : material_needs(files, bsp, own_pack))
     if (lined.insert(need.any_of.front()).second)
       asked.push_back({std::move(need.kind), std::move(need.from), std::move(need.any_of)});
   for (const Asked& need : asked) {
     MapPackLine line;
-    line.path = need.any_of.front();
+    line.path = need.any_of.front();  // what the map asks for, when nothing holds it
     line.kind = need.kind;
     line.from = need.from;
     line.optional = need.optional;

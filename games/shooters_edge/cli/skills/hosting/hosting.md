@@ -24,6 +24,7 @@ The other files of this topic, each read when you get there:
 | Read | When |
 | --- | --- |
 | `hosting-machine.md` | The programs are missing, it is a rented machine, a port must be opened, it must survive a reboot, or it is time to update |
+| `hosting-on-demand.md` | More than one game, or servers that should take nothing while nobody plays |
 | `hosting-tv.md` | People should watch, or players far away need a better way in: TV, forwarder, proxy |
 | `hosting-hub.md` | They want a website with live matches and demos |
 
@@ -67,7 +68,7 @@ secli games add ~/Games --only=q1 --yes           # copied in (several hundred M
 ```
 
 For one run with a folder you know, `--fs_basedir_q1=<the folder holding id1>` (`_q2`, `_q3`, `_rtcw`) does it too,
-on every command. Quake alone has a free release with the first episode's maps; a player can only join a map they have or the
+on every `secli` command; `sesv` itself takes `--root=<that folder>`. Quake alone has a free release with the first episode's maps; a player can only join a map they have or the
 server sends. Quake's deathmatch maps (`dm1` to `dm6`) are in `pak1.pak`, the full game's.
 
 ## 3. Its settings
@@ -96,12 +97,28 @@ One or more settings later: `secli server set timelimit 10 fraglimit 30 --fs_bas
 
 **Always set an rcon password or leave it empty. Never a guessable one.** Empty means nobody has it.
 
-Start from these. They are starting points: the words of the user win.
+**A server for a competition, or for one mode played properly, starts from a template**: the settings leagues play by, and where each comes from.
+
+```sh
+secli host templates                       # every one, by game: duel, 2on2, 4on4, capture the flag, clan arena, midair...
+secli host templates ktx                   # those about KTX, the mod QuakeWorld's leagues play; a whole name shows one
+secli host new ktx-4on4 --name="Ann's league" --map=dm3 --rcon --dry-run    # what it would write
+secli host new ktx-4on4 --name="Ann's league" --map=dm3 --rcon              # written; the answer ends with the line that starts it
+```
+
+It writes a file of its own (`servers/ktx_4on4.cfg`; `--as=friday` another name, `--as=server` the `server.cfg` itself) and never over one
+that is there. What you leave out stays at the template's value; any other setting goes behind it as `name=value` (`sv_antilag=1`).
+`--rcon` and `--private` make up the passwords in the file, so none passes through you. A mod that is missing is said, with where it is free
+to get: fetch it only when the user says so. To change a value in the file later:
+`secli config set timelimit 15 --path=<the file> --side=server --dry-run`, which shows the old value and the new one, then the same line without
+`--dry-run` (`player-config.md` § Any config file, by its path).
+
+For an evening with friends start from these. They are starting points: the words of the user win.
 
 | Play | Quake | Quake II | Quake III |
 | --- | --- | --- | --- |
-| Free for all, 8 to 16 | `sv_maxclients 12`, `timelimit 15`, `fraglimit 50`, `sv_maprotation "dm2 dm3 dm4 dm6"` | `sv_maxclients 12`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q2dm1 q2dm3 q2dm8"` | `sv_maxclients 12`, `g_gametype 0`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q3dm6 q3dm7 q3dm17"` |
-| Duel | `sv_maxclients 2`, `deathmatch 3`, `timelimit 10`, `sv_lobby 1`, maps `dm2 dm4 dm6` | `sv_maxclients 2`, `timelimit 10`, `sv_lobby 1`, `q2dm1` | `sv_maxclients 2`, `g_gametype 1`, `timelimit 10`, `g_dowarmup 1`, `sv_maprotation "q3dm6 q3tourney2 q3tourney4"` |
+| Free for all, 8 to 16 | `sv_maxclients 12`, `timelimit 15`, `fraglimit 50`, `sv_map dm2`, `sv_maprotation "dm3 dm4 dm6 dm2"` | `sv_maxclients 12`, `timelimit 15`, `fraglimit 30`, `sv_map q2dm1`, `sv_maprotation "q2dm3 q2dm8 q2dm1"` | `sv_maxclients 12`, `g_gametype 0`, `timelimit 15`, `fraglimit 30`, `sv_map q3dm6`, `sv_maprotation "q3dm7 q3dm17 q3dm6"` |
+| Duel | `sv_maxclients 2`, `deathmatch 3`, `timelimit 10`, `sv_lobby 1`, maps `dm2 dm4 dm6` | `sv_maxclients 2`, `timelimit 10`, `sv_lobby 1`, `q2dm1` | `sv_maxclients 2`, `g_gametype 1`, `timelimit 10`, `g_dowarmup 1`, `sv_map q3dm6`, `sv_maprotation "q3tourney2 q3tourney4 q3dm6"` |
 | Teams of four | `sv_maxclients 8`, `teamplay 2`, `deathmatch 1`, `timelimit 20`, `sv_lobby 1`, maps `dm2 dm3` | `sv_maxclients 8`, `dmflags 64` (one skin, one team), `timelimit 20`, `sv_lobby 1`, `q2dm8` | `sv_maxclients 8`, `g_gametype 3`, `timelimit 20`, `g_dowarmup 1`, `q3dm7` |
 | Capture the flag | the mod, § Mods | the mod `ctf` | `g_gametype 4`, `capturelimit 8`, `q3ctf1` |
 
@@ -110,7 +127,8 @@ Wolfenstein: `g_gametype 5` objective, `6` stopwatch, `7` checkpoint; `sv_maxcli
 one everyone knows. `sv_pure 0` unless its folder has the 1.41 update's `mp_bin.pk3`.
 
 In the others set a `timelimit`: with none and no `fraglimit`, a match never ends and the map never changes. `sv_maprotation` is the maps after the first, in
-turn; the first is `--map=` at the start.
+turn; the first is `--map=` or `sv_map` at the start, named again last so the round closes. In Quake and Quake III the scores stay up
+until a person presses a button, as in the original games: a server with only bots on it waits there, which is no fault.
 
 - `sv_lobby 1` opens every map in warmup: each player types `ready`, a countdown, then the match. Until then the server shows a
   `timelimit` of 0. Tell the user, or their friends stand there waiting.
@@ -142,7 +160,7 @@ setting can be sent at once with `host send` and written with `server set` as we
 this; nobody wants to go back to a terminal to change the map.
 
 **Several servers**: give each its `--port`, and what differs goes in `servers/<port>.cfg` beside `server.cfg`
-(`sv_hostname "Duel"`, `sv_maxclients 2`).
+(`sv_hostname "Duel"`, `sv_maxclients 2`). More than one game, or servers only while somebody plays: `hosting-on-demand.md`.
 
 ## 5. Let people in
 
@@ -152,7 +170,8 @@ this; nobody wants to go back to a terminal to change the map.
 | The internet, a server at home | The router must send the UDP port to this machine: `hosting-machine.md` § At home |
 | The internet, a rented machine | Its firewall and the provider's must let the UDP port in: `hosting-machine.md` § A rented machine |
 
-**In the public lists?** Only when they want strangers. Nothing is announced until you say so:
+**In the public lists?** Only when they want strangers. Nothing is announced until you say so, except a Quake III server, which tells three public
+lists at its start: for a private one put `sv_master1 none`, `sv_master2 none` and `sv_master3 none` in its `server.cfg` before it first runs.
 
 ```sh
 secli masters --game=q1                                                    # where its servers are listed
@@ -195,7 +214,7 @@ secli host --dedicated --fs_basegame=q3 --game=missionpack --map=mpteam1
 ```
 
 Its own `server.cfg` is read after the game's. A mod made as a Windows or Linux library for the old program cannot run
-here; Quake's mods (`progs.dat`, `qwprogs.dat`) and Quake III's (`qagame.qvm`) can. Players need the mod's files too, or a server that sends
+here (Rocket Arena 3, Quake II's mods); Quake's mods (`progs.dat`, `qwprogs.dat`, `qwprogs.qvm`) and Quake III's (`qagame.qvm`) can. Players need the mod's files too, or a server that sends
 them (below).
 
 ## Maps players lack

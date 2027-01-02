@@ -64,7 +64,7 @@ void LagFeed::frame(const hud::NetHistory& net, int time, bool held_back, double
     const hud::PacketMark mark = hud::net_mark(net, i);
     if (mark == hud::PacketMark::lost)
       lag_snapshot(memory, kLagLost);
-    else if (mark != hud::PacketMark::none)
+    else if (mark != hud::PacketMark::none && mark != hud::PacketMark::choked)
       lag_snapshot(memory,
                    static_cast<int>(std::lround(std::max(0.0f, hud::net_round_trip(net, i)))),
                    i == 0 && newest_waited);

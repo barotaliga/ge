@@ -1,0 +1,29 @@
+topic: qw-2on2
+title: QuakeWorld, two on two
+about: Two teams of two, ten minutes, three more while it is tied; weapons stay.
+game: q1
+kind: qw
+source: The guide to the modes (https://www.quakeworld.nu/guide/gamemodes)
+note: A team is everybody with the same team name (team red in the console).
+---
+sv_hostname "QuakeWorld, two on two"  // the name in the server list
+sv_maxclients 4                       // who plays
+sv_maxspectators 8                    // who watches, a TV among them
+sv_map dm4                            // the first map
+sv_maprotation "dm2 dm6 dm4"          // the maps after it, in turn
+deathmatch 3                          // 3: weapons stay, ammunition comes back after 15 s
+teamplay 2                            // 2: a shot at your own team hurts it, 1: it does not
+sv_teamsize_min 2                     // the fewest in a team before a match starts
+timelimit 10                          // minutes
+fraglimit 0                           // none: the clock ends it
+sv_overtime 1                         // a tie plays on
+sv_overtime_minutes 3                 // for that long, again while it is still tied
+sv_pauses 1                           // how many timeouts a side may call in a map
+sv_lockjoin 1                         // nobody new joins a match that is played
+sv_lobby 1                            // the map warms up until everybody typed ready, then the match
+sv_countdown 10                       // the seconds counted down before it
+sv_intermission 15                    // the seconds the scores stay up
+sv_autorecord 1                       // each match recorded, into demos/
+sv_antilag 2                          // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                             // the most moves a second, as leagues play
+// sv_ruleset smackdown               // only players who keep to the league's ruleset in their own game

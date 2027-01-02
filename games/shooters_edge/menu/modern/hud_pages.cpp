@@ -23,7 +23,7 @@ constexpr Choice kGuns[] = {
     {"Style's Own", "look"}, {"By Ammo", "ammo"}, {"Pairs", "pairs"}, {"One Row", "row"}};
 constexpr Choice kSpeed[] = {{"Off", "0"}, {"On", "1"}, {"With Falling", "2"}};
 constexpr Choice kClock[] = {{"Off", "0"}, {"Time of Day", "1"}, {"Match", "2"}};
-constexpr Choice kConnection[] = {{"Off", "0"}, {"Always", "1"}};
+constexpr Choice kConnection[] = {{"Off", "0"}, {"If Poor", "2"}, {"Always", "1"}};
 constexpr Choice kFeed[] = {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"6", "6"}, {"8", "8"}};
 constexpr Choice kLines[] = {{"Off", "scr_chathud 0"},
                              {"2", "scr_chathud 1;scr_chathud_lines 2"},
@@ -78,7 +78,7 @@ constexpr Entry kRows[] = {
     advanced(pick("hud", "scr_showspeed", "Speed", kSpeed, "How fast you move.")),
     also(pick("hud", "scr_clock", "Clock", kClock, "The time of day, or the match's."), "timer"),
     also(pick("hud", "scr_netgraph", "Connection", kConnection,
-              "A graph of your ping and what got lost."),
+              "Always: a graph of your ping and what got lost. If Poor: a sign, only then."),
          "netgraph lagometer ping loss"),
     also(offer("hud", "hud_fragfeed_lines", "Kill Feed", kFeed, "How many lines it keeps."),
          "frags obituaries"),

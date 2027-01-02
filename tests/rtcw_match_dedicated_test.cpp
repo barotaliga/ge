@@ -12,16 +12,20 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
+#include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "replay/metadata_stream.hpp"
 #include "server/server.hpp"
@@ -29,10 +33,15 @@
 #include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_remote.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_server_game.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_match_script.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "temp_dir.hpp"
 
 namespace {
@@ -756,4 +765,61 @@ TEST(a_round_decided_is_told_with_who_did_what) {
     }
   }
   CHECK(met == 3);
+}
+
+TEST(a_recording_of_controls_joins_as_the_player_it_was_cut_from) {
+  const fs::path root = write_maps("ge_rtcw_match_host_plays");
+  gs::ServerConfig c = on(root);
+  c.offline = false;
+  c.rules["g_hostPlays"] = "1 2 4";
+  std::ifstream file(root / "main" / "maps" / "mp_hall.bsp", std::ios::binary);
+  const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(file), {}};
+  br::Map map;
+  std::string why;
+  CHECK_MSG(br::read_bsp(bytes, &map, &why), why);
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport port, socket;
+  const gn::Address at = gn::sim_address(0, 27960);
+  gn::open_sim_transport(port, net, at);
+  gn::open_sim_transport(socket, net, gn::sim_address(1, 27960));
+  gs::Server server;
+  std::string error;
+  const bool open = gs::server_open(server, cn::rtcw_server_game(), c, &port, nullptr, error);
+  CHECK_MSG(open, error);
+  if (!open) return;
+  const auto he = std::make_unique<cn::Remote>();
+  const cn::NetModule& module = *cn::net_module("rtcw");
+  he->game = [] { return cn::net_module("rtcw"); };
+  he->setting = [](const std::string&) -> std::string { return "0"; };  // the Axis' picked before
+  cn::JoinConfig cfg;
+  cfg.name = "Blazko";
+  cn::remote_start(*he, socket, at, cfg);
+  std::vector<std::string> said;
+  int64_t now_us = 0;
+  const auto run = [&](double seconds) {
+    for (const int64_t until = now_us + int64_t(seconds * 1e6); now_us < until;) {
+      gs::server_frame(server);
+      const int64_t was = std::exchange(now_us, server.now_us);
+      gn::sim_advance(net, now_us);
+      if (cn::remote_step(*he, double(now_us - was) * 1e-6, said) == cn::RemoteStep::new_level)
+        module.remote_world(*he, &map);
+    }
+  };
+  run(3);
+  const sv::RtcwGameRules& rules = cn::rtcw_server_rules(server.state);
+  for (int n = 0; n < 8; n++) {
+    module.serve_past_opening(*he, server.state);
+    run(0.5);
+  }
+  CHECK_MSG(rules.seats[0].team == sv::kRtcwTeamAllies, std::to_string(rules.seats[0].team));
+  const auto& body = rules.game.clients[0];
+  CHECK_MSG(body.stats[gc::kRtcwStatPlayerClass] == 2,
+            std::to_string(body.stats[gc::kRtcwStatPlayerClass]));
+
+  // Put somewhere else with a clock far ahead of the server's, he is held a moment at most.
+  sv::PlayerPlace place;
+  CHECK(sv::rtcw_place_of(rules, 0, place));
+  cn::rtcw_joined(cn::rtcw_remote(*he), [](auto& q) { return q.move_time += 60'000; });
+  CHECK(module.serve_player_at(*he, server.state, place));
+  CHECK(body.command_time <= rules.game.level_time + 200);
 }

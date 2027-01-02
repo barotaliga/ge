@@ -25,7 +25,7 @@ server's behaviour is [`server.md`](server.md); recordings and TV are [`demos.md
 | Shooter kit | `genres/shooter/usercmd.hpp`, `predict.hpp` | The client's commands and prediction (`movement.md`) |
 | Shell | `games/shooters_edge/net/protocol.hpp` | The family named in the game's net namespace |
 | Genre | `genres/shooter/antilag.hpp` | Lag compensation: the past places, the moment, the rewound shot, cover |
-| Shell | `games/shooters_edge/net/qw_hits.hpp` | Shots and hits per weapon |
+| Shell | `games/shooters_edge/games/q1/net/qw_hits.hpp` | Shots and hits per weapon |
 | Shell | `games/shooters_edge/games/q1/net/qw_browse.hpp` | The classic status query and master list for the engine's server list |
 | Shell | `games/shooters_edge/games/q1/net/qw_trial.hpp` | One classic session over the simulated network, measured (`se-net`) |
 
@@ -116,7 +116,8 @@ side and where players stand.
   changes on its console; it answers a server list's info and status asks and beats to the
   masters `sv_master1` to `sv_master5` name, `games/q3/net/q3_browse.hpp`; it tells clients its packs,
   holds them to a proof of the same packs under `sv_pure` (a client reads and proves the packs
-  the server names alone, so one of the player's own puts nobody out) and sends a pack a client
+  the server names alone, so one of the player's own puts nobody out, and proves them once nothing it
+  lacks is still to come; put out all the same, he is told which pack is missing) and sends a pack a client
   lacks down the connection, `kits/gen3/packs.hpp` (Quake III Arena's part in
   `games/q3/net/q3_packs.hpp`), and our client end proves itself and fetches the same
   way); open: their wiring into the window (a fetched pack written to the player's folder and
