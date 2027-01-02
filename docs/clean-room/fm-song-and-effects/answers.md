@@ -180,3 +180,19 @@ What a recording made with B carries that the card does not. Its version is the 
 - A recording of the chip's commands has times in whole milliseconds, leaves out a write that changes nothing and
   the timers, and starts at the first key-on with what was set before it. (read)
 - The best witness for the music is therefore the command recording, not the sound. (derived)
+
+Round 2. What was measured on the original game by the builder, over round 1.
+
+- To 3: a fixed note is not moved into 0 to 95; 96 is played as 96. The first round's rule holds for other
+  notes. (measured)
+- To 5: notes let go at the same moment are released oldest first. (measured)
+
+Round 3. This replaces, in answer 5, the three points from "When none is free" to "when it is on a higher
+channel". They told the choice step by step; build from these instead.
+
+- When none is free, one voice is let go so that the new note can sound. If no second voice of an instrument
+  is sounding, it is the newest voice on the highest channel in use. If some are, everything older than the
+  newest of them is safe, and the same rule picks among that one and what began after it. (derived)
+- So loudness never counts, and age only parts voices on one channel. Drums are the highest channel and usually
+  go first, while the low channels, where the tune mostly lies, hold. The new note is never refused,
+  even on a higher channel. (derived)
