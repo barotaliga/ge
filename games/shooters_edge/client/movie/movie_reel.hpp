@@ -120,6 +120,8 @@ class MovieReel {
   // is loaded beside the pictures, a step a call; false while the moment's own is not there.
   bool ready(ge::gpu::Device& device, const ge::movie::Plan& plan, const ge::movie::Moment& moment,
              const ReelTarget& to);
+  // The files a level is drawn and heard with were made again: each is read anew when next drawn.
+  void read_again();
   // How tall a figure or a model stands, units.
   double tall(std::string_view figure, std::string_view model);
   // What `draw` would show of the moment, as numbers; nothing is drawn. Asked in rising time.

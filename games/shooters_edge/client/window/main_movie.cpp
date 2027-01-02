@@ -54,7 +54,8 @@ struct WindowFilms {
                      .picture = &e.picture,
                      .hand = &e.view_settings,
                      .record_set = record_set},
-            .device = &*stages->device};
+            .device = &*stages->device,
+            .rounds = e.game_menu.enhanced_rounds()};
     return &open;
   }
 
@@ -67,6 +68,13 @@ struct WindowFilms {
         return "The ruleset " + std::string(r->name) +
                " doesn't allow films in a match. Leave the match first.";
     return "";
+  }
+
+  // A game's first run enhances it beside the window: a picture to keep is taken with all of it.
+  std::string unfinished() const {
+    return e.game_menu.enhancing() && ge::classic::reads_made_files(e.picture.ce)
+               ? "textures are being enhanced"
+               : "";
   }
 
   void left() {
@@ -90,6 +98,7 @@ WindowFilmsPtr window_films(MainEarly& early, MainRun* const& stages) {
   gm::MovieHost host;
   host.refuses = [f] { return f->refuses(); };
   host.left = [f] { f->left(); };
+  host.unfinished = [f](const gm::Moment&) { return f->unfinished(); };
   host.to_game = [f] { f->to_game(); };
   host.folder = [f] { return std::filesystem::path(f->e.files.own); };
   host.synth = &early.synth;

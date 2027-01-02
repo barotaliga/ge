@@ -33,7 +33,10 @@ MovieReel& FilmPlayer::reel() {
   if (reel_ == nullptr || is != opened_) {
     reel_ = std::make_unique<MovieReel>(now.reel);
     opened_ = is;
+  } else if (rounds_ != now.rounds) {
+    reel_->read_again();
   }
+  rounds_ = now.rounds;
   return *reel_;
 }
 
