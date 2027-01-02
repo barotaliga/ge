@@ -1,14 +1,14 @@
-// A DAMAGED ARCHIVE is refused or read whole, never read out of range: a pack, a zip and a wad of
-// our own mutated thousands of ways from a seeded stream (bytes flipped, the file cut short, words
-// written over headers and directories). Each mutant mounted on a search path is either refused
-// with a reason naming the archive, or read into a directory whose every file lies inside it and
-// reads (a zip entry unpacks or is refused on its checksum); a wad's every lump lies inside it and
-// every picture's pixels are there. Every packed and archived form `unpack_one` peels (gzip, zstd,
-// xz, tar.gz, 7z) mutated the same ways is refused with a reason or unpacked to a file. The
-// sanitizer rows make an out-of-range read a failure here.
+// A DAMAGED ARCHIVE is refused or read whole, never read out of range: a pack, a zip, a wad and
+// a lump archive of our own mutated thousands of ways from a seeded stream (bytes flipped, the file
+// cut short, words written over headers and directories). Each mutant mounted on a search path is
+// either refused with a reason naming the archive, or read into a directory whose every file lies
+// inside it and reads (a zip entry unpacks or is refused on its checksum); a wad's every lump lies
+// inside it and every picture's pixels are there. Every packed and archived form `unpack_one` peels
+// (gzip, zstd, xz, tar.gz, 7z) mutated the same ways is refused with a reason or unpacked to a
+// file. The sanitizer rows make an out-of-range read a failure here.
 //
-// ge:summary Test: thousands of mutated packs, zips and wads refused naming them or read in range
-// ge:keywords test vfs fuzz mutate damage refuse bounds pak zip wad picture search-path sanitizer
+// ge:summary Test: thousands of mutated packs, zips, wads and lump archives refused or read in range
+// ge:keywords test vfs fuzz mutate damage refuse bounds pak zip wad iwad picture search-path sanitizer
 // ge:keywords unpack gzip zstd xz tar 7z
 // ge:skill vfs testing
 #include <string>
@@ -16,6 +16,7 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
+#include "vfs/lumps.hpp"
 #include "vfs/lzma.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -166,4 +167,45 @@ TEST(mutated_packed_and_archived_files_are_refused_or_unpacked) {
     CHECK(refused > 50);
     CHECK(read + refused == 300);
   }
+}
+
+TEST(mutated_lump_archives_are_refused_or_read_in_range) {
+  std::vector<uint8_t> good;
+  std::string error;
+  CHECK(vfs::write_lumps(vfs::LumpArchiveKind::base,
+                         {{"PALETTE", std::vector<uint8_t>(64, 5)},
+                          {"MAP1", {}},
+                          {"THINGS", {1, 2, 3}},
+                          {"F_START", {}},
+                          {"FLOOR", {4, 5}},
+                          {"F_END", {}}},
+                         &good, &error));
+  const vfs::MarkerRange range = {{"F_START"}, {"F_END"}};
+  constexpr std::string_view kMembers[] = {"THINGS"};
+  core::Rng rng = core::make_rng(20270102u);
+  int read = 0, refused = 0;
+  for (int trial = 0; trial < 1500; ++trial) {
+    std::vector<uint8_t> b = good;
+    for (int k = core::int_in(rng, 1, 3); k > 0 && !b.empty(); --k) mutate(rng, b);
+    const size_t size = b.size();
+    vfs::SearchPath sp;
+    if (!vfs::add_archive(&sp, "fuzz.wad", std::move(b), "game", &error)) {
+      ++refused;
+      CHECK(error.find("fuzz.wad") != std::string::npos && sp.sources.empty());
+      continue;
+    }
+    ++read;
+    uint32_t sum = 0;  // every byte of every lump touched, for the sanitizers
+    for (const vfs::Lump& l : sp.sources[0].lumps.lumps) {
+      const auto lump = vfs::lump_bytes(sp.sources[0].bytes, l);
+      CHECK(lump.size() <= size);
+      for (const uint8_t byte : lump) sum += byte;
+    }
+    std::vector<vfs::FileRef> refs;
+    vfs::lumps_between(sp, range, &refs, &error);
+    for (const vfs::FileRef& r : refs) sum += uint32_t(vfs::view(sp, r).size());
+    CHECK(vfs::lump_group(sp, "MAP1", kMembers).size() <= 1);
+    CHECK(sum < 0xffffffffu);
+  }
+  CHECK(read > 50 && refused > 50);
 }

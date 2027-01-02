@@ -59,7 +59,8 @@ struct ArchiveOrigin {
   uint32_t dir_offset = 0;  // a pack's: its directory's offset
 };
 
-// The archive the search path found `file` in; false for a loose file (a directory's).
+// The archive the search path found `file` in; false for a loose file (a directory's)
+// and for a lump, which means nothing out of its archive.
 bool archive_origin(const SearchPath& sp, const FileRef& file, ArchiveOrigin* out);
 
 // The partial's name for an archive: "pak1.pak" -> "pak1.partial.pak"; "" for a name that is not

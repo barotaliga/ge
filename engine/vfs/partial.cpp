@@ -275,7 +275,8 @@ bool append_to_pack(const fs::path& partial, const ArchiveOrigin& o, std::string
 bool archive_origin(const SearchPath& sp, const FileRef& file, ArchiveOrigin* out) {
   if (file.source >= sp.sources.size()) return false;
   const Source& s = sp.sources[file.source];
-  if (s.kind == SourceKind::directory) return false;
+  // A lump archive is no set of files to fill one at a time: its lumps mean nothing out of place.
+  if (s.kind == SourceKind::directory || s.kind == SourceKind::lumps) return false;
   *out = ArchiveOrigin{};
   out->archive = fs::path(s.path).filename().string();
   // A partial a server is itself filling is no archive to fill from: its files go loose.

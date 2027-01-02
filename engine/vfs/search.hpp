@@ -27,6 +27,12 @@
 // `maps/2forts5.<ending>`) is that map's pack (map_pack.hpp) and is left as a file for the map's
 // lookup. A source's `path` says where it was found: `<the outer archive>/<its entry>`.
 //
+// LUMP ARCHIVES (`IWAD`, `PWAD`: lumps.hpp) mount as packs and zips do, each lump a file of its
+// plain name, the last of a name winning inside one archive too. Lump names are not unique, so
+// pictures told by their place and levels are asked for with lumps.hpp's `lumps_between` and
+// `lump_group`. A game whose directory holds them names their ending in `zip_endings`: every
+// archive is told by its first bytes.
+//
 // Names (directory entries, archive entries, the files' own) are compared as the archives' systems
 // did: ASCII case folded and '\\' read as '/' (`same_name`). A directory is listed when it is
 // mounted and read from disk when a file of it is read; an archive's directory is checked at mount
@@ -37,8 +43,8 @@
 // THE LOOKUP (`find`) is a hash table of every folded name built at mount: a name is hashed and
 // compared as it is folded, so a lookup never allocates. `read` hands a file's bytes (a pack's
 // and a stored zip entry's by copy, a deflated one unpacked and checked, a loose file from disk);
-// `view` hands a pack's or a stored zip entry's bytes without a copy, and nothing for the others.
-// `list` is every name and its winner, in name order (what `ge pak ls` prints).
+// `view` hands a pack's, a lump's or a stored zip entry's bytes without a copy, and nothing for the
+// others. `list` is every name and its winner, in name order (what `ge pak ls` prints).
 //
 // Mounting is deterministic: the same files give the same table on every platform.
 //
@@ -51,6 +57,7 @@
 // ge:keywords shut_sources shut-archive hide-source
 // ge:keywords add_archive_from read-by-place remote-archive
 // ge:keywords nested-archive pak-in-pak archive-inside-archive inner-archive
+// ge:keywords iwad pwad lump-archive
 // ge:skill vfs
 // ge:test tests/vfs_search_test.cpp
 #pragma once
@@ -64,21 +71,24 @@
 
 #include "core/shared_file.hpp"
 #include "vfs/bytes_at.hpp"
+#include "vfs/lumps.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
 namespace ge::vfs {
 
-enum class SourceKind : uint8_t { directory, pack, zip };
+enum class SourceKind : uint8_t { directory, pack, zip, lumps };
 
-// One mounted source: a directory (a game's loose files, or a .pk3dir), a pack or a zip.
+// One mounted source: a directory (a game's loose files, or a .pk3dir), a pack, a zip or a lump
+// archive (`IWAD`, `PWAD`).
 struct Source {
   SourceKind kind = SourceKind::directory;
   std::string path;  // on disk (the directory or the archive), or the name it was mounted under
   std::string game;  // the game directory it belongs to
-  core::FileBytes bytes;             // a pack's or a zip's whole file, shared with whoever has it
+  core::FileBytes bytes;             // an archive's whole file, shared with whoever has it
   Pak pak;                           // a pack's directory
   Zip zip;                           // a zip's directory
+  LumpDirectory lumps;               // a lump archive's directory
   std::vector<std::string> files;    // a directory's files, '/' separated, in name order
   std::vector<uint64_t> file_sizes;  // a directory's files' sizes
   BytesAt from;                      // an archive read by place (`add_archive_from`), no `bytes`
@@ -146,8 +156,8 @@ bool archive_has(const std::string& at, std::string_view path);
 // question ("is this the full game?") that `add_game` would answer by checking every archive.
 bool game_has_file(const std::string& root, const std::string& game, std::string_view path,
                    const GameLayout& layout = {});
-// Mounts one archive from memory (a pack or a zip, told by its first bytes) under `name`, and the
-// archives in its top folder over it (above).
+// Mounts one archive from memory (a pack, a zip or a lump archive, told by its first bytes) under
+// `name`, and the archives in its top folder over it (above).
 bool add_archive(SearchPath* sp, const std::string& name, std::vector<uint8_t> bytes,
                  const std::string& game, std::string* error);
 // The same from bytes already shared (another search path's source, mounted again): no copy.
@@ -195,7 +205,8 @@ bool read(const SearchPath& sp, const FileRef& file, std::vector<uint8_t>* out, 
 // A zip entry's packed bytes as they lie in its archive when they are a raw deflate stream
 // (method 8), for a peer that inflates them itself; false for any other file.
 bool deflated(const SearchPath& sp, const FileRef& file, std::span<const uint8_t>* out);
-// The file's bytes without a copy (a pack's file, a stored zip entry); empty for the others.
+// The file's bytes without a copy (a pack's file, a lump, a stored zip entry); empty for the
+// others.
 std::span<const uint8_t> view(const SearchPath& sp, const FileRef& file);
 // The name the file is stored under in its source (its case kept).
 std::string_view stored_name(const SearchPath& sp, const FileRef& file);

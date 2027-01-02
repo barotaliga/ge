@@ -17,7 +17,37 @@ bool refuse(std::string* error, const std::string& what) {
   return false;
 }
 
+// Whole tables of `each` bytes, `at_least` of them or more.
+bool whole_tables(std::span<const uint8_t> bytes, size_t each, size_t at_least, const char* what,
+                  std::string* error) {
+  if (bytes.size() % each == 0 && bytes.size() / each >= std::max<size_t>(at_least, 1)) return true;
+  return refuse(error, std::string(what) + ": " + std::to_string(bytes.size()) +
+                           " bytes, not at least " + std::to_string(std::max<size_t>(at_least, 1)) +
+                           " whole tables of " + std::to_string(each) + " bytes");
+}
+
 }  // namespace
+
+bool read_palettes(std::span<const uint8_t> bytes, size_t at_least, std::vector<Palette>* out,
+                   std::string* error) {
+  out->clear();
+  const size_t each = Palette{}.rgb.size();
+  if (!whole_tables(bytes, each, at_least, "palettes", error)) return false;
+  out->resize(bytes.size() / each);
+  for (size_t i = 0; i < out->size(); ++i)
+    std::copy_n(bytes.data() + i * each, each, (*out)[i].rgb.begin());
+  return true;
+}
+
+bool read_light_rows(std::span<const uint8_t> bytes, size_t at_least, std::vector<LightRow>* out,
+                     std::string* error) {
+  out->clear();
+  if (!whole_tables(bytes, kPaletteColours, at_least, "light rows", error)) return false;
+  out->resize(bytes.size() / kPaletteColours);
+  for (size_t i = 0; i < out->size(); ++i)
+    std::copy_n(bytes.data() + i * kPaletteColours, kPaletteColours, (*out)[i].begin());
+  return true;
+}
 
 bool read_palette(std::span<const uint8_t> bytes, Palette* out, std::string* error) {
   if (bytes.size() != out->rgb.size()) {
