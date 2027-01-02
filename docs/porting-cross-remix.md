@@ -38,16 +38,18 @@ named wider part, else the map keeps its own. Weapons and items still have table
 
 ## A 3D weapon in a sprite game
 
-- **In the hand**: the converted map is real 3D, so the lender's weapon is drawn as at home, in the
-  view model's slot, over the sprite game's world, lit by the sector it stands in and by its own
-  flash. Its bob is the lender's, as every part of the hand is.
-- **On the floor**: its model, turning and bobbing as in its own game, standing on the sector's
+This direction is the later stage of § A model drawn as sprites.
+
+- **In the hand**: its model pictured from the eye at each of its frames, drawn as a flat layer in the
+  view model's slot, lit by the sector it stands in and by its own flash. Its bob is the lender's,
+  as every part of the hand is.
+- **On the floor**: pictures of its model from eight sides, standing on the sector's
   floor. A sprite game's things have no height of their own; the lender's size gives it.
 - **Its shots**: the host's world answers them in 3D on the converted map. Whether the host helps
   the aim up and down is a rule of the host (`cr_physics`, its aim setting), never of the weapon.
 - **No clips or reloading** where the host has none, as today (`classic/lent_things.hpp`).
 - **In other players' hands**: a sprite game's player is a picture with a gun drawn into it, so the
-  carried weapon is not seen until that player's figure is a model (`cr_player`).
+  carried weapon is not seen.
 
 ## A sprite weapon in a 3D game
 
@@ -94,6 +96,8 @@ named wider part, else the map keeps its own. Weapons and items still have table
 
 ## A 3D monster in a sprite game's map
 
+This direction is the later stage too: the monster is drawn as sprites made from its model.
+
 - **The world it asks** is the converted map with the sector machine's moving floors, doors and
   crushers, through the same `Body` calls. Its step height and whether it drops from a ledge are
   its own; the lines that stop only monsters stop it.
@@ -102,15 +106,14 @@ named wider part, else the map keeps its own. Weapons and items still have table
 - **Numbers**: sprite maps hold far more monsters than 3D ones, and weaker. The lender's
   monster takes the health and the damage a second of the one it replaces (`cr_monsters_match`),
   which is what evens a level out; with that off it keeps its own.
-- **Death**: as at home, on a skeleton with the ragdoll where its game's look has it; a crusher
-  tears it apart by its own gibs.
-- **Cost**: many models at once is a budget to measure on the fullest maps before the row closes.
+- **Death**: by its own death frames, as a sprite dies; a crusher leaves the host's pool.
 
-## A model drawn as sprites (kept open, not built)
+## A model drawn as sprites (a later stage)
 
-A later setting may draw a 3D game's things in a sprite game as that game's own kind of picture:
-the model posed at each of its frames, pictured from as many sides as the host's figures have,
-at the host's pixel size and in its palette. What keeps it a setting and not a rebuild:
+In a sprite game a 3D game's things are always drawn as that game's own kind of picture, never as
+3D (the owner, 2026-12-30): the model posed at each of its frames, pictured from as many sides as
+the host's figures have, at the host's pixel size and in its palette. A sprite is never turned into
+3D. Until this stage is built, a sprite game borrows nothing from a 3D game. What it needs:
 
 - **One place picks the kind.** Each thing is drawn through one call that takes its state and gives
   back a picture, `model` or `sprite`; the choice is made there and nowhere else. No rule, shot,
@@ -137,7 +140,7 @@ at the host's pixel size and in its palette. What keeps it a setting and not a r
 
 ## What the three sprite games share, and what each says
 
-**Shared, written with Doom's port** (`kits/morph`'s sprite form, `kits/sector`, `classic/`): pictures
+**Shared, written with Doom's port** (`kits/morph`'s sprite form, `kits/gen1`, `classic/`): pictures
 with an origin and views, runs of frames in a game's own ticks, the held layer, the upright
 figure with its views, light and shadow, the sector machine, the monster's box and head share.
 
@@ -167,8 +170,8 @@ every host, in one lab, so a missing pair is a failed cell and not something a p
 
 ## Decided (the owner, 2026-12-25)
 
-1. **3D things in a sprite game stay 3D to begin with.** Drawing them as sprites made from their
-   models must stay possible as a setting: § A model drawn as sprites.
+1. **3D things in a sprite game are always sprites made from their models**, in a later stage (changed
+   on 2026-12-30): § A model drawn as sprites.
 2. **Sprite things in a 3D game stay flat pictures**, sharpened and lit above quality 0.
 3. **A dead sprite monster keeps facing the eye**, as in its own game.
 4. **Every monster keeps its own numbers**, and the balance setting evens them out when it is on.

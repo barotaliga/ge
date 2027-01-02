@@ -4,10 +4,10 @@ For whoever brings the first **sector-based sprite shooter** into Shooter's Edge
 early-1990s shooters whose maps are a flat plan of rooms with a floor and a ceiling height, and
 whose monsters, items and held weapons are flat pictures. `docs/porting-games.md` says where each
 piece of any classic game lives; this page is the research for this family, kept so the port can
-start from it. It is the M61 row (`docs/goals/M61.md`). Nothing here is built yet. § Checked
-against the engine (2026-11-30) says what the engine has gained since this was first written and
-how the plan changed for it; § Where each piece lives places every piece in the module layout
-of the module split (M60).
+start from it. It is the M61 row (`docs/goals/M61.md`), whose first game is Doom. § Checked against
+the engine (2027-01-02) says what the engine has for it and what is new; § Where each piece lives
+places every piece; everything the game does is listed, item by item with its home and its row, in
+`porting/shooters-edge/doom-ledger-*.md`; § The order of work is that list as roadmap rows.
 
 **Its settings keep their own meanings.** This family's console names (its `crosshair`, gamma,
 sound and mouse settings) are settled name by name from its source before any is registered,
@@ -43,14 +43,15 @@ LICENCE TIERS; a session that reads it writes only GPL-2.0-or-later code), and w
 `porting/`. The first round of those notes is kept: the move, blocking,
 auto-aim, every line and sector special with its speeds and waits, sight and sound, randomness,
 demos, the lockstep network play, the drawing rules, the held weapon and every monster's size,
-health and attacks (`porting/shooters-edge/sector-family.md`).
+health and attacks (`porting/shooters-edge/sector-family.md`). The ledger holds the rest: each
+kind of line and room, each thing with its runs of pictures, each screen, setting and message.
 
 ## The maps: one file, two worlds
 
 A sector map is 2.5D: no room over a room, every sector's floor and ceiling flat (slopes come in
 later games), walls always vertical. That turns into 3D cleanly.
 
-**The converter** (a plugin, `kits/sector/`, so every game of the family shares it):
+**The converter** (in `kits/gen1`, so every game of the family shares it):
 
 1. Each sector's outline is walked from its sides into closed loops, with holes. Broken sectors
    (an unclosed loop, a line with the same sector on both sides) are mended or reported with the
@@ -133,11 +134,10 @@ that only block monsters or only the player. Each is a rule in the converter wit
   bright colours, which no light level of `COLORMAP` darkens, become the glow map. Each is one
   classic-enhance switch, as every effect is.
 
-- **3D figures and items in a sector map**: the converted map is real 3D, so another game's 3D
-  models stand in it as they do in their own maps and stay models (drawing them as
-  sprites made from the model stays open: `docs/porting-cross-remix.md`). Under the classic look the
-  palette and banded-light pass covers the whole frame, models included. What an item does comes
-  from the game that lends it, never from how it is drawn.
+- **Another game's things in a sprite game** are always drawn as sprites made from their models,
+  never as 3D, and a sprite is never turned into 3D. That direction is a later stage
+  (`docs/porting-cross-remix.md` § A model drawn as sprites). What an item does comes from the game
+  that lends it, never from how it is drawn.
 
 ## The look and the sound
 
@@ -155,10 +155,12 @@ that only block monsters or only the player. Each is a rule in the converter wit
 
 ## Where each piece lives
 
-The module split (M60l, `docs/goals/M60.md`) gives each classic game a folder, a library and a
-licence of its own, picked at build time (`SE_GAMES`), behind one game module table that the
-shared code calls instead of asking which game runs. The family's first game (Doom, phase 1.4)
-lands as one more row of that table and touches no other game's module.
+Each classic game has a folder, a library and a licence of its own, picked at build time
+(`SE_GAMES`), and is one row of each module table the shared code calls. `docs/porting/hooks.md` lists
+every table and its members. Doom is `games/shooters_edge/games/doom/` (id `doom`), and Doom II a second
+install of the same module. What the two share, and any later game of the family would, is
+`kits/gen1`, as `kits/gen3` is for the third generation: the kit never includes the module and never names
+a game, and the module hands it names, tables, limits and callbacks.
 
 | Layer | The family's pieces | Licence, and what may be read for it |
 | --- | --- | --- |
@@ -166,24 +168,22 @@ lands as one more row of that table and touches no other game's module.
 | Shooter kit (`genres/shooter`) | Unchanged: the movers kit runs the sector machine's brush models, the rules runner's seam takes the module's rules, `map_spec` and the bots' view see the converted map | GPL-2.0-or-later, as today |
 | Bots (`kits/shooterbots`) | Unchanged: the nav is built on the converted brush map as on any other; the game's arsenal and maps' book come from the module | GPL-2.0-or-later |
 | Classic (`games/shooters_edge/classic`) | The content row (`content/profile.hpp`) and load order for the family's archives; its items' roles in `item_roles` (the game's `Reads` and `Spawns` lists); its palettes and light maps (14 palettes, 34 light levels) beside Quake's one palette and 64 | GPL-2.0-or-later |
-| `kits/sector/` (new, GPL) | The map reader (binary, extended and text forms) with refusals by line, the converter to the compiler's source, the sector machine (specials and light effects), the 2D move and its blockmap | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
-| `kits/morph` | The column-post pictures, the sprite families with eight rotations and their mirrors, the textures built from patches | GPL-2.0-or-later |
+| `kits/gen1` (new, GPL) | The column-post pictures, wall textures built from patches, flats, sprites with their eight rotations and mirrors, and sounds, read from lumps; the map reader with refusals by line; the converter to the compiler's source; the sector machine; the state machine a thing runs on; the 2D collision, sight, auto-aim and monster walk; the quality-0 picture | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
+| `kits/morph` | Its sprite form gains rotations, so the sprite pass and remix take the family's figures like any other sprite | GPL-2.0-or-later |
 | `games/shooters_edge/enhance` | The upscaler, depth and glow on sprites and flats; its switches in `games/shooters_edge/classic/enhance_switches.hpp` | GPL-2.0-or-later |
-| Game module (`games/shooters_edge/doom/`, `shooters_edge_doom`, `SE_GAMES=doom`) | Its row of the module table; its rules, monsters and their thinking, weapons' numbers, the specials' table, animated textures and switch pairs by name, its menus and status bar, its settings in its own layer, its input demo format (`.lmp`) | GPL-2.0-or-later (`LICENSE.md`); the source is read directly. Includes plugins only, never another game's module |
+| Game module (`games/shooters_edge/games/doom/`, `SE_GAMES=doom`) | Its row of the module table; its rules, monsters and their thinking, weapons' numbers, the specials' table, animated textures and switch pairs by name, its menus and status bar, its settings in its own layer, its input demo format (`.lmp`) | GPL-2.0-or-later (`LICENSE.md`); the source is read directly. Includes plugins only, never another game's module |
 
-What the module table asks of it, by the entries the split names (`/mnt/project-files/m60/b2-map.md`
-lists them for Quake II): make its rules, its net game (the native protocol, M18x, so the family
-plays over the same server, TV and hub as every other game), its demo reader, its look of an
-entity, its held weapon (the 2D layer below), its bar, its bots' arsenal and nav move, its manual
-rows, and its remix entries (its monsters on another game's rules and theirs on its own, its arms,
-its items by role). The original's lockstep network play is not ported: matches run on the
-engine's server like every other game's.
+What the tables ask of it: its install and facts (`Profile`, `GameProfile`), its files opened
+(`GameAdapter`), its rules (`GameModule`), its network over our own server and protocol (`NetModule`), its
+window (`ClientModule`), its effects (`FxModule`), its 2D (`GameScreen`), its menus (`OwnLook`), its bots
+(`BotModule`, `BotTable`), its place on the hub (`HubLook`, `HubBoard`) and its staged pictures (`StageHooks`).
+The original's lockstep network play is not ported.
 
 ## Risks
 
 | Risk | Weight | What answers it |
 | --- | --- | --- |
-| Demos playing back as recorded need every rule exact to the bit, bugs included | High | Choose the parity goal first: the spirit (fun, close) first, exact only if old demos must play. The fixed-point sim makes exact possible later |
+| Demos playing back as recorded need every rule exact to the bit, bugs included | High | Its own move, auto-aim and monsters match the original, in 16.16 fixed point over the map's own lines and not over the 3D map, and staged runs are compared tic by tic from the first row on. Whether the recordings must play to their end is asked of the owner (`docs/goals/M61.md`) |
 | Converting real maps: broken sectors and tricks | Medium | The converter's rules, a lab that converts every map of the player's own files and reports each failure by line |
 | Moving sectors as brush models where several sectors share a move or a special changes a sector's floor texture | Medium | The sector machine owns the heights; brush models follow; a texture change swaps the slab's material |
 | Maps played with jumps and free aim break their intended routes | Medium | Clip brushes over sky areas; accepted as remix |
@@ -191,38 +191,33 @@ engine's server like every other game's.
 | Licensing of the data | Low | The player brings the game's files; the free shareware file may sit in the project folder for labs, never in the tree |
 | The original's source is GPL | Resolved | The port lands in the GPL-2.0-or-later directories; the source is read directly, code copied closely keeps its notice |
 
-## Checked against the engine (2026-11-30)
+## Checked against the engine (2027-01-02)
 
-The plan was written on 2026-11-15. What the engine has gained since, and what each changes:
+| Piece | The engine now | What is new for the family |
+| --- | --- | --- |
+| The archive | `engine/vfs/wad.hpp` reads Quake's `WAD2` only | A reader for the 16-byte directory of `IWAD` and `PWAD` with its marker ranges, and archives over archives |
+| Palette and light | `engine/vfs/palette.hpp`: one palette of 256 colours and a map of 64 levels | 14 palettes and 34 maps; the light bands by wall direction and distance |
+| Music | `engine/audio/music.hpp` streams FLAC, OGG, MP3 and WAV, with loop marks | The short MIDI form, standard MIDI (the free replacement archives ship only that) and an FM voice with the archive's instruments |
+| Sounds | The synth's sampled voices, spatial sound, a channel limit | The lump reader, and the original's loudness, sides and three voices at quality 0 |
+| Pictures | Palette pictures of Quake's wads | Column-post pictures, textures made of patches, flats |
+| Sprites | `kits/morph`'s sprite form has frames and groups, no rotations; `engine/render/sprites.hpp` stands a picture `upright`, cut out, blended or added, with an origin | Eight rotations and mirrors, a light table for each sprite, the shadow look, pictures cut by steps as the original cuts them |
+| Map to 3D | `kits/bsp/compile`: source of convex brushes and entities to a version 29 or 38 map with hulls, light and moving models; `kits/bsp/rebake.hpp` lights a map again | The rooms read, cut and closed; the original's picture places kept on each face |
+| Movers | `genres/shooter/mover_motion.hpp`: its steps are data, so 35 a second fits | The sector machine that says where each plane is; the movers follow |
+| Its own move | The move seam takes a game's own move; `kits/move` holds bodies in real 3D | Movement, collision, sight and auto-aim over lines, in fixed point |
+| Rules | `genres/shooter/program.hpp` and the rules rows; `GameModule` in the module table | The state machine, the monsters, weapons and items |
+| Held weapon | `engine/viewmodel` holds models with hands | A flat picture layer with its swing, light and flash |
+| HUD, menus | `GameScreen`, `OwnLook`, the shared HUD file, one modern menu | The bar, the face, the automap and its own pages |
+| Remix | Items by role (`classic/item_roles.hpp`), monsters by part (`classic/monster_parts.hpp`), and rows a module lends at run time (`classic/lent_things.hpp`, `classic/lent_monsters.hpp`) | Its rows, said once in its own module |
+| Server, TV, proxy, forward, hub, lists, accounts | Shared by every game through `NetModule`, `HubLook` and `HubBoard` | Its rows |
+| Recordings, films, replays | Every game's own recordings beside our `.ged` | Its `.lmp` recordings read, played by running the game |
+| Bots | `kits/shooterbots` on any brush map, `BotModule` and `bot/<id>` | Its arsenal and its maps' book, on the converted map |
+| Modern picture | `r_quality` 0 to 10, living lamps, liquids, skies, decals, blood, the enhancer | Lamps told from pictures and things, its floors as liquids, its sprites lit (M61c) |
+| The gates | The features list (`docs/porting/features.md`) and the hooks list (`docs/porting/hooks.md`) | A row for each in the ledger |
 
-| Piece | The plan said | The engine now | The change |
-| --- | --- | --- | --- |
-| Map to 3D | Brushes fed to the trace's hulls and lit by the bake | The map compiler (`kits/bsp/compile`): a plan or a `.map` to a version 29 or 38 map with hulls, light and brush entities, and the reader back to source | The converter writes compiler source; no hull or light code of its own |
-| Movers | Moving brush models | The movers kit (`mover_motion.hpp`), Quake II's movers on it bit for bit | Sector specials drive the kit's movers |
-| The archive | Lump directory "beside its wads" | `engine/vfs/wad.hpp` reads Quake's `WAD2` only (32-byte entries, typed lumps) | A second reader for the 16-byte `IWAD`/`PWAD` directory and its marker ranges; the ledger's "its archive read" was too strong |
-| Palette and light | Fits a post pass | `engine/vfs/palette.hpp`: one palette and a 64-level colour map (Quake's) | The family's 14 palettes and 34-level map are a second shape; the classic look's banded light (`games/shooters_edge/classic/app/look.hpp`) takes the level count as data |
-| Sprites | Rotations in the sprite form | `kits/morph`'s `Sprite` is frames facing the viewer, no rotations; `engine/render/sprites.hpp` has `upright` | Eight rotations and mirrors added to the form; the pass picks the frame by the eye's angle |
-| Held weapon | A flat layer in the view model | `engine/viewmodel` draws 3D forms with the hands and their light | A 2D layer is new: the picture, its bob and its frames, lit by the view model's light |
-| Music | MIDI on an FM voice | `engine/audio/music.hpp` plays kept FLAC recordings | The sequencer and FM voice are still new; General MIDI on the synth's voices first |
-| Items and remix | By role | `games/shooters_edge/classic/item_roles.hpp`: each game lists its items once | The family adds its two lists; no pairwise rows |
-| Network, server, TV, hub, accounts | The shooter's shared machinery | The engine's server core, the native protocol (M18x), TV, the hub and accounts serve every shooter | The family plays over them; its own lockstep play is left out |
-| Bots | Nav on the converted map | `kits/shooterbots` reads a view and `map_spec`, any brush map | Unchanged: the converted map is a brush map |
-| Homes and licences | A game module | The module split (M60l): a folder, library and `LICENSE.md` per game, `SE_GAMES`, a module table | § Where each piece lives, above |
-| Porting guide | `docs/porting-games.md` | `docs/porting/`: a page a system and the ledger | Each step keeps its system's page and the ledger's sector column current |
+## The order of work
 
-## The plan, when the port starts (after M60l's module split lands)
-
-1. **Notes**: the remaining facts from the source (the specials' table in full, the monsters'
-   state tables, the weapons' frames), kept in `porting/shooters-edge/sector-family.md`.
-2. **The archive and the pictures**: the `IWAD`/`PWAD` directory, the column-post pictures, the
-   patch textures and flats, the family's palettes; a content row and a lab that lists and draws
-   a real archive of the player's files.
-3. **The map in 3D**: the reader and the converter to compiler source, built into a version 29
-   map; a `sector-map` lab that converts every map of the player's files, reports each failure by
-   line, and draws one from inside, walked with the first classic game's move.
-4. **The sector machine**: doors, lifts, stairs and crushers on the movers kit, light effects as
-   light styles.
-5. **The module**: `games/shooters_edge/doom/` as a row of the module table, its rules on the
-   rules runner's seam, sprites with rotations, items by role, the 2D held weapon.
-6. **Its own move**: the 2D move, auto-aim and the monsters at 35 tics, with goldens.
-7. **Sound and music**, then classic enhance on all of it, then remix both ways (`docs/porting-cross-remix.md`, M61a and M61b).
+`docs/goals/M61.md` holds the rows, what each waits on and which run side by side. In short: the
+archive, the music, the module's folder and the kit start together; then the 3D map, the sector machine,
+the move and the bar; then the picture beside the original's (the first goal), the weapons, the
+monsters and the level's start and end (playable from start to exit); then the rest of the game, matches,
+what watches them, bots, the 3D move, the modern picture, the second game, and the last features.
