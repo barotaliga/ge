@@ -72,14 +72,12 @@ Most audible of all: the instrument's own loudness for its carrier is NOT used.
   released note's tail rings as long as it can. (read)
 - A note let go keeps its pitch and fades by its release. A repeated key does not stop the earlier one; each
   lasts until the key is let go, which releases every voice of that channel and key. (read)
-- When none is free, one voice gives way before the new one starts. The sounding voices compete from oldest to
-  newest. A voice beats the one chosen so far if it is the second voice of an instrument, or if its channel
-  number is the same or higher. The last winner is let go. (read)
-- In effect: with no second voices about, the newest voice of the highest channel. A second voice is
-  taken gladly, but a later voice on its channel or a higher one is taken before it. (derived)
-- It goes by channel number, never by loudness or age alone. Drums count as the highest channel, so they give way
-  first and the low channels, where the tune usually lies, hold. The new note is never refused, even
-  when it is on a higher channel. (read)
+- When none is free, one voice is let go so that the new note can sound. If no second voice of an instrument
+  is sounding, it is the newest voice on the highest channel in use. If some are, everything older than the
+  newest of them is safe, and the same rule picks among that one and what began after it. (derived)
+- So loudness never counts, and age only parts voices on one channel. Drums are the highest channel and usually
+  go first, while the low channels, where the tune mostly lies, hold. The new note is never refused,
+  even on a higher channel. (derived)
 - A bend makes that channel's voices the newest. (read)
 - Open: A numbers a song's channels by first use, as a by-product of turning the song into another format. The game
   works on the song's own numbers, 0 to 14 and 15 for drums, and those are the ones to use. (guess)
@@ -180,3 +178,9 @@ What a recording made with B carries that the card does not. Its version is the 
 - A recording of the chip's commands has times in whole milliseconds, leaves out a write that changes nothing and
   the timers, and starts at the first key-on with what was set before it. (read)
 - The best witness for the music is therefore the command recording, not the sound. (derived)
+
+Round 2: measured on the original game by the builder, over round 1.
+
+- To 3: a fixed note is not moved into 0 to 95; 96 is played as 96. The first round's rule holds for other
+  notes. (measured)
+- To 5: notes let go at the same moment are released oldest first. (measured)
