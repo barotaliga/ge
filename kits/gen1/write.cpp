@@ -67,11 +67,11 @@ Map sample_map() {
     map.plan.corners.push_back({from_units(x), from_units(y)});
   map.plan.rooms = {{{}, from_units(128), "FLOOR_A", "CEIL_A", 160, 0, 0},
                     {from_units(16), from_units(112), "FLOOR_B", "SKY", 255, 9, 7}};
-  const Side west{0, 0, "-", "-", "WALL_A", 0}, east{0, 0, "-", "-", "WALL_B", 1};
+  const Side west{{}, {}, "-", "-", "WALL_A", 0}, east{{}, {}, "-", "-", "WALL_B", 1};
   map.plan.sides = {west, west, west, east, east, east};
   // The joining line's sides: its right hand, going north, is the east room.
   map.plan.sides.push_back({from_units(8), from_units(-4), "-", "-", "-", 1});
-  map.plan.sides.push_back({0, 0, "UP", "STEP", "-", 0});
+  map.plan.sides.push_back({{}, {}, "UP", "STEP", "-", 0});
   // Each wall runs with its own room on the right hand.
   map.plan.lines = {joined(1, 0, kBlocks, 0, kNone),
                     joined(0, 3, kBlocks, 1, kNone),
@@ -85,10 +85,10 @@ Map sample_map() {
   map.things = {{from_units(64), from_units(128), 90, 1, kEasy | kMedium | kHard},
                 {from_units(320), from_units(64), 180, 3004, kHard | kWaits}};
   const uint32_t quarter = 1u << 30;
-  map.pieces = {{1, 0, 2 * quarter, 0, false, 0}, {0, 3, quarter, 1, false, 0},
-                {3, 2, 0, 2, false, 0},           {2, 1, 3 * quarter, 6, true, 0},
-                {4, 1, 2 * quarter, 3, false, 0}, {1, 2, quarter, 6, false, 0},
-                {2, 5, 0, 5, false, 0},           {5, 4, 3 * quarter, 4, false, 0}};
+  map.pieces = {{1, 0, 2 * quarter, 0, false, {}}, {0, 3, quarter, 1, false, {}},
+                {3, 2, 0, 2, false, {}},           {2, 1, 3 * quarter, 6, true, {}},
+                {4, 1, 2 * quarter, 3, false, {}}, {1, 2, quarter, 6, false, {}},
+                {2, 5, 0, 5, false, {}},           {5, 4, 3 * quarter, 4, false, {}}};
   map.leaves = {{0, 4, 0}, {4, 4, 1}};
   Branch cut;
   cut.x = from_units(256);
