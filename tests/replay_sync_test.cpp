@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "core/prng.hpp"
 #include "replay/sync.hpp"
 #include "replay/sync_trial.hpp"
 
@@ -210,6 +211,33 @@ TEST(a_recording_whose_own_clock_runs_unevenly_is_followed) {
     for (const int64_t l :
          {int64_t{-500}, int64_t{0}, int64_t{70000}, int64_t{300000}, int64_t{900000}})
       CHECK(off(gr::to_local(s[1], gr::to_timeline(s[1], l)), l) <= 1);
+  }
+}
+
+// Sums are bound to the order they are taken in, and two machines sort equal times differently.
+TEST(samples_at_one_moment_say_the_same_in_any_order) {
+  for (uint32_t seed = 1; seed <= 20; seed++) {  // one order alone may round to the same bits
+    ge::core::Rng rng{seed};
+    gr::ViewTimeline v;
+    v.player = 0;
+    v.end_ms = 2 * kMatchMs;
+    int64_t ms = 0;
+    for (int i = 0; i < 60; i++) {
+      ms += 1 + static_cast<int64_t>(ge::core::next(rng) * 20000);
+      for (int k = 0; k < 4; k++) {
+        const auto late = static_cast<int64_t>(ge::core::next(rng) * 90);
+        v.clock.push_back({ms, ms + ms / 499 + late});
+      }
+    }
+    gr::ViewTimeline turned = v;
+    for (size_t i = 0; i + 3 < turned.clock.size(); i += 4)
+      std::swap(turned.clock[i], turned.clock[i + 3]);
+    std::vector<gr::ViewSync> a, b;
+    CHECK(gr::sync_views(std::vector{v}, {}, a));
+    CHECK(gr::sync_views(std::vector{turned}, {}, b));
+    CHECK_BITS(a[0].drift_ppm, b[0].drift_ppm);
+    CHECK(a[0].drift_ppm != 0);
+    CHECK(a[0].offset_ms == b[0].offset_ms);
   }
 }
 

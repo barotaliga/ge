@@ -32,8 +32,10 @@ struct Fix {
 // The offset and the drift the fixes agree on: the median alone when they are few or close
 // together in time, else a line through them. `error` is the worst fix's distance from it.
 void settle(std::vector<Fix>& fixes, ViewSync& s) {
-  std::sort(fixes.begin(), fixes.end(),
-            [](const Fix& a, const Fix& b) { return a.local_ms < b.local_ms; });
+  // Fixes of one moment in order too: the sums below come out the same wherever they are sorted.
+  std::sort(fixes.begin(), fixes.end(), [](const Fix& a, const Fix& b) {
+    return a.local_ms != b.local_ms ? a.local_ms < b.local_ms : a.offset_ms < b.offset_ms;
+  });
   double slope = 0;
   const int64_t reach = fixes.back().local_ms - fixes.front().local_ms;
   if (fixes.size() >= 4 && reach >= 60000) {
