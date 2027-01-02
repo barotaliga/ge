@@ -28,5 +28,7 @@ const ge::server::ServerGame& scaled_server_game(const ge::server::ServerGame& g
 // client's own words (net/native.hpp): QuakeWorld's and Quake II's, and the third generation's.
 std::string native_ask_words();
 std::string gen3_ask_words();
+// The third generation's with the request's own word; a row still to move to gen3_ask_words.
+std::string native_ask_words(const char* ask);
 
 }  // namespace shooters_edge::net
