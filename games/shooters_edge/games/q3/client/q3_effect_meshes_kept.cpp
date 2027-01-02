@@ -515,7 +515,7 @@ void Q3EffectMeshes::fall(const ge::bsp::Map& map) {
   }
   fall_told(map);
   std::erase_if(gibs_, [&](const Q3Gib& gib) { return now_ms_ >= gib.ends_ms; });
-  if (on_.blood)
+  if (on_.blood && !gibs_hidden_)  // cl_gibfilter: a piece not drawn lays no trail
     for (const Vec3f& at : bled_) keep_drip(at, now_ms_, kDripMs);
   gib_blood_fall(map);
   for (Q3Gib& shell : shells_) {
