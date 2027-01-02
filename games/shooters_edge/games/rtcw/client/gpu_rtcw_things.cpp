@@ -153,7 +153,7 @@ class RtcwThings final : public WorldThings {
     constexpr uint32_t finer = RtcwMoved::kFaces;  // heads a film moves
     return {lent.meshes + kFigures * figure_.meshes + kModels * model_.meshes + glows.meshes +
                 hits.meshes + air.meshes + hand.meshes + beams.meshes + shades.meshes +
-                signs.meshes + dead.meshes + left.meshes,
+                signs.meshes + dead.meshes + left.meshes + finer,
             lent.vertices + kFigures * figure_.vertices + kModels * model_.vertices +
                 glows.vertices + finer * RtcwMoved::kVertices + hits.vertices + air.vertices +
                 hand.vertices + beams.vertices + shades.vertices + signs.vertices + dead.vertices +
@@ -185,6 +185,10 @@ class RtcwThings final : public WorldThings {
                    const Figure& fig, const gc::RtcwFigurePose& pose, gc::RtcwPosedFigure* posed);
   bool fits(const Size& more) const;
   void pose_figure(const RtcwSceneFigure& told, int32_t now);
+  // Somebody else stands in this row than when the level was read.
+  bool replaced(const RtcwScene& scene, size_t row) const {
+    return row < scene.people.size() && row < looks_.size() && scene.people[row] != looks_[row];
+  }
   void stand_guest(const RtcwSceneFigure& told, const RtcwWornModel& model,
                    gc::RtcwFigurePose& pose, int32_t now);
   void add_guests(const ThingsFrame& f, const RtcwScene& scene);
@@ -514,6 +518,11 @@ void RtcwThings::read(const ThingsRead& r) {
     shocked_[n] = ba::add_entity_material(*r.scene, *r.book, *r.pictures, kShocked[n]);
   }
   hits_.read(r);
+  const ba::PictureSource inside = [](std::string_view, ge::assets::Image* picture) {
+    *picture = inside_picture();
+    return true;
+  };
+  materials_.emplace(kRtcwInside, ba::add_entity_material(*r.scene, *r.book, inside, kRtcwInside));
   fallen_.read(r, &materials_);
   glows_.reset();
   shades_.read(r);
@@ -732,8 +741,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
     pose.feet = &fig.feet, gc::pose_rtcw_figure(fig.figure, pose, &posed),
     fallen_.ease_up(told, pose.bare, posed);
   if (told.moved != nullptr && !other) {
-    const auto bones =
-        told.moved->limbs.empty() ? nullptr : fallen_.bones_of(told.look, told.damage);
+    const auto bones = moves_body(*told.moved) ? fallen_.bones_of(told.look, told.damage) : nullptr;
     moved_.wear({told.entity, &fig.figure, bones.get()}, *told.moved, posed);
   }
   pose.feet = nullptr;  // kept below for longer than the figure's files may be
@@ -1763,7 +1771,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   // A look that joined after the level was read is asked for at once: whoever has it is not drawn
   // until it is read, so waiting until they are met would leave their place empty.
   for (size_t row = 1; row < static_cast<size_t>(scene->looks); ++row)
-    stood_in_ = stood_in_ || row >= looks_.size() || looks_[row].empty();
+    stood_in_ = stood_in_ || row >= looks_.size() || looks_[row].empty() || replaced(*scene, row);
   std::vector<RtcwMoved::Near> faces;
   for (const RtcwSceneFigure& told : scene->figures) {
     if (told.moved == nullptr || ge::face::still(told.moved->face)) continue;
@@ -1774,7 +1782,9 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     faces.push_back({away, told.entity});
   }
   moved_.begin(std::move(faces));
-  for (const RtcwSceneFigure& told : scene->figures) pose_figure(told, scene->time_ms);
+  for (const RtcwSceneFigure& told : scene->figures)
+    if (told.look <= 0 || !replaced(*scene, static_cast<size_t>(told.look)))
+      pose_figure(told, scene->time_ms);
   own_hand(f, *scene);
   step_models(*scene);
   step_lines(*scene);

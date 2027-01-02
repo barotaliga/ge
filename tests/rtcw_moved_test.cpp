@@ -135,6 +135,16 @@ TEST(a_smile_lifts_the_corners_of_a_finer_mouth) {
   CHECK(is.positions.size() / 3 < cl::RtcwMoved::kVertices);
   CHECK(is.indices.size() < cl::RtcwMoved::kIndices);
   CHECK(std::ranges::all_of(is.indices, [&](uint32_t i) { return i < is.positions.size() / 3; }));
+  // The balls of his eyes hang beside the skin, out of sight behind it until they open wide.
+  CHECK(posed.meshes.size() == stands.meshes.size() + 1);
+  const gc::RtcwMesh eyes = posed.meshes.back();
+  CHECK(eyes.part == "head" && eyes.material == cl::kRtcwInside);
+  CHECK(eyes.st.size() * 3 == eyes.positions.size() * 2 && !eyes.indices.empty());
+  cl::MovedBody scared;
+  scared.face.lid[0] = scared.face.lid[1] = -1;
+  posed = stands;
+  moved.wear({.entity = 1, .look = &f}, scared, posed);
+  CHECK(posed.meshes.back().positions != eyes.positions);
   // Past the most finer heads of a picture, those farthest off keep their own.
   std::vector<cl::RtcwMoved::Near> all;
   all.reserve(9);
@@ -182,6 +192,47 @@ TEST(the_gun_goes_with_the_hand_that_holds_it) {
   for (size_t v = 0; v < at.size(); ++v)
     most = std::max(most, away(&posed.meshes[0].positions[v * 3], at[v]));
   CHECK(most < 1e-3);
+}
+
+TEST(a_row_of_teeth_moves_as_one) {
+  gc::RtcwFigure f = figure_of(16);
+  ge::morph::Model& m = f.head.model.levels[0];
+  const gf::FrontMarks marks = marks_of(cl::rtcw_front_face(kHead)->marks);
+  const auto first = static_cast<uint32_t>(m.st.size() / 2);
+  m.surfaces.push_back({.name = "h_teeth",
+                        .materials = {},
+                        .first_vertex = first,
+                        .vertex_count = 3,
+                        .first_index = static_cast<uint32_t>(m.indices.size()),
+                        .index_count = 3});
+  std::vector<float> row;
+  for (uint32_t i = 0; i < 3; ++i) {
+    m.indices.push_back(first + i);
+    m.st.insert(m.st.end(), 2, 0.0f);
+    const double along = marks.mouth[0][0] + (marks.mouth[1][0] - marks.mouth[0][0]) * 0.5 * i;
+    row.insert(row.end(), {0, static_cast<float>(along), static_cast<float>(marks.mouth[0][1])});
+  }
+  for (ge::morph::Frame& frame : m.frames)
+    frame.positions.insert(frame.positions.end(), row.begin(), row.end());
+  gc::RtcwPosedFigure posed = posed_of(f);
+  gc::RtcwMesh& teeth = posed.meshes.emplace_back();
+  teeth.part = "head", teeth.surface = "h_teeth";
+  teeth.positions = row, teeth.normals = {1, 0, 0, 1, 0, 0, 1, 0, 0};
+  cl::RtcwMoved moved;
+  moved.begin({{.away = 1, .entity = 1}});
+  cl::MovedBody grins;
+  grins.face.corner[0] = 1, grins.face.corner[1] = -1, grins.face.open = 1;
+  moved.wear({.entity = 1, .look = &f}, grins, posed);
+  CHECK(posed.meshes.size() == 3);
+  const std::vector<float>& is = posed.meshes[1].positions;
+  double went = 0, apart = 0;
+  for (size_t v = 0; v < 3; ++v)
+    for (size_t a = 0; a < 3; ++a) {
+      const double by = double{is[v * 3 + a]} - double{row[v * 3 + a]};
+      went = std::max(went, std::fabs(by));
+      apart = std::max(apart, std::fabs(by - (double{is[a]} - double{row[a]})));
+    }
+  CHECK_MSG(went > 1e-3 && apart < 1e-5, std::to_string(went) + " " + std::to_string(apart));
 }
 
 TEST(every_marked_head_reads) {
