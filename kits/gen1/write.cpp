@@ -23,7 +23,7 @@ struct Out {
     u16(int(v & 0xffff));
     u16(int(v >> 16));
   }
-  void place(Fixed f) { u16(f >> kFixedBits); }
+  void place(Fixed f) { u16(core::floor_of(f)); }
   void name(const std::string& s) {
     for (size_t i = 0; i < 8; i++) u8(i < s.size() ? s[i] : 0);
   }
@@ -65,7 +65,7 @@ Map sample_map() {
   for (const auto& [x, y] :
        {std::array{0, 0}, {256, 0}, {256, 256}, {0, 256}, {384, 0}, {384, 256}})
     map.plan.corners.push_back({from_units(x), from_units(y)});
-  map.plan.rooms = {{0, from_units(128), "FLOOR_A", "CEIL_A", 160, 0, 0},
+  map.plan.rooms = {{{}, from_units(128), "FLOOR_A", "CEIL_A", 160, 0, 0},
                     {from_units(16), from_units(112), "FLOOR_B", "SKY", 255, 9, 7}};
   const Side west{0, 0, "-", "-", "WALL_A", 0}, east{0, 0, "-", "-", "WALL_B", 1};
   map.plan.sides = {west, west, west, east, east, east};
@@ -93,8 +93,8 @@ Map sample_map() {
   Branch cut;
   cut.x = from_units(256);
   cut.dy = from_units(256);
-  cut.box = {Box{from_units(256), 0, from_units(384), from_units(256)},
-             Box{0, 0, from_units(256), from_units(256)}};
+  cut.box = {Box{from_units(256), {}, from_units(384), from_units(256)},
+             Box{{}, {}, from_units(256), from_units(256)}};
   cut.child = {Child{true, 1}, Child{true, 0}};
   map.branches = {cut};
   map.sight = {0b1000};

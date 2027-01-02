@@ -53,7 +53,7 @@ TEST(a_map_reads_back) {
   CHECK(map.plan.rooms[1].floor == from_units(16) && map.plan.rooms[1].ceiling_picture == "SKY");
   const g1::Line& join = map.plan.lines[6];
   CHECK(join.front_room == 1 && join.back_room == 0 && join.slant == g1::Slant::along_y);
-  CHECK(join.dx == 0 && join.dy == from_units(256) && map.plan.lines[0].dx == from_units(-256));
+  CHECK(join.dx.raw == 0 && join.dy == from_units(256) && map.plan.lines[0].dx == from_units(-256));
   CHECK(map.plan.lines[0].back == g1::kNone && map.plan.lines[0].back_room == g1::kNone);
   CHECK(map.leaves[0].room == 0 && map.leaves[1].room == 1);
   CHECK(map.plan.sides[6].shift_y == from_units(-4));
@@ -130,7 +130,7 @@ TEST(a_flag_with_no_back_side_is_mended) {
 }
 
 TEST(where_wall_pictures_hang) {
-  g1::WallHeights h{0, from_units(128), from_units(24), from_units(96), false};
+  g1::WallHeights h{{}, from_units(128), from_units(24), from_units(96), false};
   const g1::Fixed tall = from_units(64);
   CHECK(g1::hang_upper(0, h, tall) == from_units(160));
   CHECK(g1::hang_upper(g1::kUpperFromTop, h, tall) == from_units(128));

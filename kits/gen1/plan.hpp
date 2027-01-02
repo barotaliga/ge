@@ -4,7 +4,7 @@
 // it holds no number of any file's: a reader translates its file into the flags below, and a
 // room's or a line's `kind` and `tag` are passed through for the game to read.
 //
-// - **Places** are 16.16 fixed point (fixed.hpp), x east and y north.
+// - **Places** are the engine's fixed point (core/fixed_point.hpp), x east and y north.
 // - **Order is kept**: lines are in the file's order, because the order they are tried in decides
 //   what a game does.
 // - **Two-sided** is asked in two ways, and they are kept apart: by the flag (the picture, shots,
@@ -25,9 +25,14 @@
 #include <string>
 #include <vector>
 
-#include "gen1/fixed.hpp"
+#include "core/fixed_point.hpp"
 
 namespace ge::gen1 {
+
+using core::Fixed;
+
+// A file's whole units as a place.
+constexpr Fixed from_units(int units) { return core::fixed_of(units, core::Over::wrap); }
 
 inline constexpr int kNone = -1;
 
@@ -43,12 +48,12 @@ inline constexpr uint32_t kNeverMapped = 128;
 inline constexpr uint32_t kAlwaysMapped = 256;
 
 struct Corner {
-  Fixed x = 0, y = 0;
+  Fixed x, y;
 };
 
 // Least and greatest x and y.
 struct Box {
-  Fixed left = 0, bottom = 0, right = 0, top = 0;
+  Fixed left, bottom, right, top;
 };
 
 enum class Slant : uint8_t { along_x, along_y, rising, falling };
@@ -59,19 +64,19 @@ struct Line {
   int kind = 0, tag = 0;
   int front = 0, back = kNone;            // sides
   int front_room = 0, back_room = kNone;  // the sides' rooms
-  Fixed dx = 0, dy = 0;
+  Fixed dx, dy;
   Slant slant = Slant::along_x;
   Box box;
 };
 
 struct Side {
-  Fixed shift_x = 0, shift_y = 0;
+  Fixed shift_x, shift_y;
   std::string upper, lower, middle;  // picture names, upper case; "-" for none
   int room = 0;
 };
 
 struct Room {
-  Fixed floor = 0, ceiling = 0;
+  Fixed floor, ceiling;
   std::string floor_picture, ceiling_picture;
   int light = 0;
   int kind = 0, tag = 0;
@@ -80,7 +85,7 @@ struct Room {
 struct RoomLines {
   uint32_t first = 0, count = 0;  // in `Plan::room_line_list`
   Box box;
-  Fixed middle_x = 0, middle_y = 0;  // the box's middle: where the room's own sounds come from
+  Fixed middle_x, middle_y;  // the box's middle: where the room's own sounds come from
 };
 
 struct Plan {

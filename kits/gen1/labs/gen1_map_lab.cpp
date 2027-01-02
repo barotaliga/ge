@@ -34,6 +34,7 @@
 
 namespace {
 
+namespace core = ge::core;
 namespace g1 = ge::gen1;
 namespace lab = ge::lab;
 namespace vfs = ge::vfs;
@@ -83,9 +84,9 @@ bool inside(const g1::Map& map, const g1::Leaf& leaf, g1::Fixed x, g1::Fixed y) 
   for (int i = 0; i < leaf.count; i++) {
     const g1::WallPiece& p = map.pieces[size_t(leaf.first) + size_t(i)];
     const g1::Corner &a = map.plan.corners[size_t(p.from)], &b = map.plan.corners[size_t(p.to)];
-    const int64_t dx = (int64_t{b.x} - a.x) >> g1::kFixedBits;
-    const int64_t dy = (int64_t{b.y} - a.y) >> g1::kFixedBits;
-    if (dx * (int64_t{y} - a.y) - dy * (int64_t{x} - a.x) > 0) return false;
+    const int64_t dx = (int64_t{b.x.raw} - a.x.raw) >> core::kFixedBits;
+    const int64_t dy = (int64_t{b.y.raw} - a.y.raw) >> core::kFixedBits;
+    if (dx * (int64_t{y.raw} - a.y.raw) - dy * (int64_t{x.raw} - a.x.raw) > 0) return false;
   }
   return true;
 }
@@ -97,9 +98,9 @@ Picture from_above(const g1::Map& map, const Look& look, int longest) {
            std::max(all.right, l.box.right), std::max(all.top, l.box.top)};
   }
   constexpr int kEdge = 32;  // units of void round the map
-  const int left = (all.left >> g1::kFixedBits) - kEdge, top = (all.top >> g1::kFixedBits) + kEdge;
-  const int wide = (all.right >> g1::kFixedBits) + kEdge - left;
-  const int high = top - ((all.bottom >> g1::kFixedBits) - kEdge);
+  const int left = core::floor_of(all.left) - kEdge, top = core::floor_of(all.top) + kEdge;
+  const int wide = core::floor_of(all.right) + kEdge - left;
+  const int high = top - (core::floor_of(all.bottom) - kEdge);
   const int most = std::max(wide, high);
   Picture p = lab::create_picture(std::max(1, wide * longest / most),
                                   std::max(1, high * longest / most), kVoid);
@@ -119,7 +120,7 @@ Picture from_above(const g1::Map& map, const Look& look, int longest) {
     }
   }
   const auto at = [&](g1::Fixed v, int from) {
-    return (g1::to_units(v) - from) * double(longest) / double(most);
+    return (core::to_double(v) - from) * double(longest) / double(most);
   };
   for (const g1::Line& l : map.plan.lines) {
     const g1::Corner &a = map.plan.corners[size_t(l.from)], &b = map.plan.corners[size_t(l.to)];

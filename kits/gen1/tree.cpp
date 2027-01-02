@@ -19,15 +19,15 @@ bool left_of_axis(Fixed place, Fixed cut, bool low_is_left, bool high_is_left) {
 }  // namespace
 
 bool left_of_cut(const Branch& cut, Fixed x, Fixed y) {
-  if (cut.dx == 0) return left_of_axis(x, cut.x, cut.dy > 0, cut.dy < 0);
-  if (cut.dy == 0) return left_of_axis(y, cut.y, cut.dx < 0, cut.dx > 0);
-  const Fixed right = wrap_sub(x, cut.x), up = wrap_sub(y, cut.y);
+  if (cut.dx.raw == 0) return left_of_axis(x, cut.x, cut.dy.raw > 0, cut.dy.raw < 0);
+  if (cut.dy.raw == 0) return left_of_axis(y, cut.y, cut.dx.raw < 0, cut.dx.raw > 0);
+  const Fixed right = x - cut.x, up = y - cut.y;
   // The two products of the test have different signs: no need to work them out.
-  const bool climb_negative = (cut.dy < 0) != (right < 0);
-  const bool reach_negative = (cut.dx < 0) != (up < 0);
+  const bool climb_negative = (cut.dy.raw < 0) != (right.raw < 0);
+  const bool reach_negative = (cut.dx.raw < 0) != (up.raw < 0);
   if (climb_negative != reach_negative) return climb_negative;
-  const Fixed climb = fixed_mul(cut.dy >> kFixedBits, right);
-  const Fixed reach = fixed_mul(up, cut.dx >> kFixedBits);
+  const Fixed climb = core::mul({core::floor_of(cut.dy)}, right, core::Over::wrap);
+  const Fixed reach = core::mul(up, {core::floor_of(cut.dx)}, core::Over::wrap);
   return reach >= climb;
 }
 

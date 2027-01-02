@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "gen1/fixed.hpp"
 #include "gen1/plan.hpp"
 
 namespace ge::gen1 {
@@ -34,7 +33,7 @@ inline constexpr uint32_t kWaits = 8;  // hears a shot and still waits until it 
 inline constexpr uint32_t kOnlyNetGames = 16;
 
 struct Thing {
-  Fixed x = 0, y = 0;
+  Fixed x, y;
   int degrees = 0;  // 0 east, 90 north
   int type = 0;
   uint32_t flags = 0;
@@ -46,7 +45,7 @@ struct WallPiece {
   uint32_t angle = 0;  // a whole turn is 2^32
   int line = 0;
   bool on_back = false;  // runs along the line's back side
-  Fixed along = 0;       // how far down the line it starts
+  Fixed along;           // how far down the line it starts
 };
 
 // A convex piece of a room: a run of wall pieces.
@@ -63,7 +62,7 @@ struct Child {
 
 // A cut through the map: [0] is what lies on its right hand, [1] on its left.
 struct Branch {
-  Fixed x = 0, y = 0, dx = 0, dy = 0;
+  Fixed x, y, dx, dy;
   std::array<Box, 2> box;
   std::array<Child, 2> child;
 };
@@ -72,11 +71,11 @@ struct Branch {
 // them. Map builders start every list with a 0 that the games walk as line 0, so line 0 is tried
 // from every block: it is kept, because what a shot meets depends on it.
 struct Grid {
-  static constexpr int kBlockShift = 7 + kFixedBits;
+  static constexpr int kBlockShift = 7;
   struct Run {
     uint32_t first = 0, count = 0;
   };
-  Fixed left = 0, bottom = 0;
+  Fixed left, bottom;
   int columns = 0, rows = 0;
   std::vector<Run> blocks;
   std::vector<int> lines;
@@ -104,7 +103,9 @@ inline std::span<const int> grid_lines(const Grid& grid, int column, int row) {
   return std::span<const int>(grid.lines).subspan(run.first, run.count);
 }
 // The column or the row a place is in, from the grid's left or bottom; it may lie outside.
-inline int grid_block(Fixed at, Fixed edge) { return wrap_sub(at, edge) >> Grid::kBlockShift; }
+inline int grid_block(Fixed at, Fixed edge) {
+  return core::floor_of(at - edge) >> Grid::kBlockShift;
+}
 
 // Whether the sight table says nobody in room `looker` can ever see into room `seen`. False
 // says nothing: the line of sight is then walked.

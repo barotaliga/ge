@@ -21,7 +21,7 @@ names none: names, limits and tables are the module's, handed in (row M61; the l
 | `gen1/picture.hpp/.cpp` | Pictures in columns (`read_picture`, `flatten`) and floors (`read_flat`) |
 | `gen1/texture.hpp/.cpp` | The patch list, the wall picture lists, `find_texture`, `build_texture` |
 | `gen1/sound.hpp/.cpp` | Sampled sounds; `body` leaves the padding out |
-| `gen1/fixed.hpp`, `gen1/pixels.hpp` | Stand-ins for the engine's own (M61ai, M61ag): add nothing to them |
+| `gen1/pixels.hpp` | A stand-in for the engine's own (M61ag): add nothing to it |
 | `gen1/write.hpp/.cpp` | Lumps for tests, and `sample_map`, two rooms |
 | `gen1/labs/gen1_map_lab.cpp` | The `gen1-map` lab: a map from above with its floors; with `--archive=<file>` every lump of these kinds read |
 

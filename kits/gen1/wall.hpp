@@ -19,14 +19,14 @@ namespace ge::gen1 {
 
 // The heights of the room on the side looked at, and of the one behind the line.
 struct WallHeights {
-  Fixed floor = 0, ceiling = 0;
-  Fixed back_floor = 0, back_ceiling = 0;
+  Fixed floor, ceiling;
+  Fixed back_floor, back_ceiling;
   bool both_sky = false;  // both ceilings are sky: no upper part is drawn between them
 };
 
 // The part over the opening: its last row on the opening's top, or its first on the ceiling.
 constexpr Fixed hang_upper(uint32_t flags, const WallHeights& h, Fixed picture_height) {
-  return (flags & kUpperFromTop) != 0 ? h.ceiling : wrap_add(h.back_ceiling, picture_height);
+  return (flags & kUpperFromTop) != 0 ? h.ceiling : h.back_ceiling + picture_height;
 }
 // The part under the opening: its first row on the step, or hung from the ceiling above.
 constexpr Fixed hang_lower(uint32_t flags, const WallHeights& h) {
@@ -35,11 +35,11 @@ constexpr Fixed hang_lower(uint32_t flags, const WallHeights& h) {
 }
 // A wall with no opening: its first row on the ceiling, or its last on the floor.
 constexpr Fixed hang_solid(uint32_t flags, const WallHeights& h, Fixed picture_height) {
-  return (flags & kLowerFromBottom) != 0 ? wrap_add(h.floor, picture_height) : h.ceiling;
+  return (flags & kLowerFromBottom) != 0 ? h.floor + picture_height : h.ceiling;
 }
 // A see-through picture in an opening, drawn once: hung from its top, or stood on its bottom.
 constexpr Fixed hang_grate(uint32_t flags, const WallHeights& h, Fixed picture_height) {
-  return (flags & kLowerFromBottom) != 0 ? wrap_add(std::max(h.floor, h.back_floor), picture_height)
+  return (flags & kLowerFromBottom) != 0 ? std::max(h.floor, h.back_floor) + picture_height
                                          : std::min(h.ceiling, h.back_ceiling);
 }
 

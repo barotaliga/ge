@@ -13,15 +13,15 @@ namespace ge::gen1 {
 namespace {
 
 void measure(Line& line, const Corner& a, const Corner& b) {
-  line.dx = wrap_sub(b.x, a.x);
-  line.dy = wrap_sub(b.y, a.y);
+  line.dx = b.x - a.x;
+  line.dy = b.y - a.y;
   line.box = {std::min(a.x, b.x), std::min(a.y, b.y), std::max(a.x, b.x), std::max(a.y, b.y)};
-  if (line.dx == 0) {
+  if (line.dx == Fixed{}) {
     line.slant = Slant::along_y;
-  } else if (line.dy == 0) {
+  } else if (line.dy == Fixed{}) {
     line.slant = Slant::along_x;
   } else {
-    line.slant = (line.dx > 0) == (line.dy > 0) ? Slant::rising : Slant::falling;
+    line.slant = (line.dx > Fixed{}) == (line.dy > Fixed{}) ? Slant::rising : Slant::falling;
   }
 }
 
@@ -43,8 +43,8 @@ void group_lines(Plan& plan) {
       g.box = {std::min(g.box.left, b.left), std::min(g.box.bottom, b.bottom),
                std::max(g.box.right, b.right), std::max(g.box.top, b.top)};
     }
-    g.middle_x = wrap_add(g.box.left, g.box.right) / 2;
-    g.middle_y = wrap_add(g.box.bottom, g.box.top) / 2;
+    g.middle_x = {(g.box.left + g.box.right).raw / 2};
+    g.middle_y = {(g.box.bottom + g.box.top).raw / 2};
     plan.room_line_list.insert(plan.room_line_list.end(), list.begin(), list.end());
     plan.room_groups.push_back(g);
   }
