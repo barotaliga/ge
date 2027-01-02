@@ -480,6 +480,12 @@
       "name": "collision_by_number",
       "level": "warn",
       "why": "skeleton: a switch from 1, 2 and 3 to our three sets"
+    },
+    {
+      "file": "kits/gen1/chance_table.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, names, numbers: the 256 numbers a recording of the first engine generation is played with. The file format fixes them: a recording holds only the players' commands, and with any other number in the list the same commands play another game. One array of data under the origin's copyright line and nothing else in the file; the two counters that walk it are our code in gen1/numbers"
     }
   ]
 }
