@@ -6,7 +6,7 @@ Priority: 25
 Phase: 1.5
 
 A part of Doom's port (M61), split from its ledger on 2027-01-02. Its items are the rows marked
-`M61aa` in `porting/shooters-edge/doom-ledger-*.md` (52 missing when it was split).
+`M61aa` in `porting/shooters-edge/doom-ledger-*.md` (52 missing on 2027-01-02).
 
 - **Written in:** all but the engine; the thread works under GPL-2.0-or-later.
 - **Starts after:** everything above.

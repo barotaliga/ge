@@ -4,7 +4,7 @@ Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ec
 
 This half: each hook of `docs/porting/hooks.md` and each shared feature of `docs/porting/features.md`, one row each, so that none is forgotten. The docs say how each is connected; the port is not done while one is missing here.
 
-Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
+Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
 
 ## Totals
 

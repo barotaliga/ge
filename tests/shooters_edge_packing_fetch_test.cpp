@@ -97,10 +97,13 @@ TEST(the_next_address_is_tried_when_one_gives_something_else) {
   CHECK_MSG(fs::path(f.where) == root / "qizmo", f.where);
   CHECK(read(root / "qizmo" / "compress.dat") == "the tables");
   CHECK(read(root / "qizmo" / "qizmo") == "the program");
-  // Nothing else of the archive is kept, and the program can't be started by accident.
+  // Nothing else of the archive is kept, and the program can't be started by accident (Windows
+  // keeps no such mark: a file is a program by its name there, and this one has no .exe).
   CHECK(std::distance(fs::directory_iterator(root / "qizmo"), {}) == 2);
+#ifndef _WIN32
   CHECK((fs::status(root / "qizmo" / "qizmo").permissions() & fs::perms::owner_exec) ==
         fs::perms::none);
+#endif
   CHECK(web.asked.size() == 3);
   web.close();
   sn::qizmo_look_in({});

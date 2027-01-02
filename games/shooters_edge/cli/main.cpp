@@ -8,9 +8,11 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "cli/game/gamecli.hpp"
 #include "server/process.hpp"
+#include "shooters_edge/cli/no_boxes.hpp"
 #include "shooters_edge/cli/spec.hpp"
 
 int main(int argc, char** argv) {
+  shooters_edge::cli::no_program_boxes();
   shooters_edge::cli::prepare_recordings({argv + 1, argv + argc},
                                          ge::server::self_dir(argc > 0 ? argv[0] : nullptr));
   return ge::gamecli::main(argc, argv, shooters_edge::cli::spec());

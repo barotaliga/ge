@@ -4,7 +4,7 @@ Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ec
 
 This half: what the map does: every kind of line and room, the machine behind them, how levels start and end, saves and cheats.
 
-Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
+Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
 
 ## Totals
 
@@ -12,15 +12,25 @@ Counts: `make ledger` counts this ledger's rows by section and the missing rows 
 
 Starting missing count, 2027-01-02, against main `7807752a`: 216 (192 at rank 1, 21 at rank 2, 3 at rank 3).
 
+## Shared pieces built first
+
+Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02).
+
+| id | thing | what it is / does | home | row | status | ours / note |
+|---|---|---|---|---|---|---|
+| room.form | one neutral form of rooms and walls | rooms with a floor and a ceiling height, walls with one or two sides, pictures with their places, light by room; checked, with what is wrong told; no game's words or numbers in it | sectors | M61al | missing | rank 1; `kits/gen1` fills it in |
+| room.form.later | room left in the form | sloped floors and ceilings, rooms joined over and under each other, and tile maps turned into rooms | sectors | M61al | missing | rank 1; the shape only, refused by the converter until a game needs it |
+| room.form.change | what moves while it is played | a height, a picture or a light changed in the form, and told to whoever draws, collides or listens | sectors | M61al | missing | rank 1 |
+
 ## The sector machine (`sector.*`)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| sector.machine | one machine moves floors and ceilings | each tic a plane goes toward its goal at its speed, and answers whether it went, arrived or met a body; both movements stand on what it says | gen1 | M61k | missing | rank 1 |
-| sector.movers | the same moves as solids in the 3D map | the converter's moving solids are placed by the machine, on the shared mover rows, so Quake's movement rides, opens and is blocked alike | gen1 | M61k | missing | rank 1 |
-| sector.fit | things moved with their room | each thing in the room is raised or lowered with the floor, or told it no longer fits | gen1 | M61k | missing | rank 1 |
-| sector.crush | crushing | 10 points every fourth tic with blood, corpses turned to a pool, dropped items removed; a door that is blocked goes back up | gen1 | M61k | missing | rank 1 |
-| sector.neighbours | heights asked of the rooms beside | lowest, highest, next above, lowest ceiling, over every two-sided line; the next floor asks at most 20 rooms in the original | gen1 | M61k | missing | rank 1 |
+| sector.machine | one machine moves floors and ceilings | each tic a plane goes toward its goal at its speed, and answers whether it went, arrived or met a body; both movements stand on what it says | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| sector.movers | the same moves as solids in the 3D map | the converter's moving solids are placed by the machine, on the shared mover rows, so Quake's movement rides, opens and is blocked alike | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| sector.fit | things moved with their room | each thing in the room is raised or lowered with the floor, or told it no longer fits | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| sector.crush | crushing | 10 points every fourth tic with blood, corpses turned to a pool, dropped items removed; a door that is blocked goes back up | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| sector.neighbours | heights asked of the rooms beside | lowest, highest, next above, lowest ceiling, over every two-sided line; the next floor asks at most 20 rooms in the original | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
 | sector.tags | lines and rooms joined by a tag | a line moves every room with its tag; a room already moving is left alone | gen1 | M61k | missing | rank 1 |
 | sector.door | doors | 2 units a tic, 8 for the fast ones, open to 4 under the lowest ceiling beside, wait 150 tics | module | M61k | missing | rank 1; the kit holds the machine, the module the numbers and sounds |
 | sector.lift | lifts and platforms | 4 units a tic for a lift, 8 for the fast one, wait 105 tics, half and quarter speeds for the ones that change a picture | module | M61k | missing | rank 1 |
@@ -28,7 +38,7 @@ Starting missing count, 2027-01-02, against main `7807752a`: 216 (192 at rank 1,
 | sector.ceiling | ceilings and crushers | 1 unit a tic, 2 for the fast crusher; a slow crusher slows to an eighth when it meets a body | module | M61k | missing | rank 1 |
 | sector.stairs | stairs | each step a floor higher, found by following lines into rooms with the same floor picture; a quarter unit a tic, or 4 | gen1 | M61k | missing | rank 1 |
 | sector.donut | the ring and the middle | found by the first two-sided lines; half a unit a tic | gen1 | M61k | missing | rank 1 |
-| sector.lights | lights that change | flicker, two blinks, blinks in step, glow, fire: each with its own times | gen1 | M61k | missing | rank 1 |
+| sector.lights | lights that change | flicker, two blinks, blinks in step, glow, fire: each with its own times | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
 | sector.switch | switches | the picture flips and back after 35 tics; a switch used once stays; a closing sound, another for the level's end | gen1 | M61k | missing | rank 1 |
 | sector.switch.pictures | 40 pairs of switch pictures | 19 in every game, 10 more in the full one, 11 more in Doom II; the four-episode edition uses only the first 19 in the original | module | M61k | missing | rank 1 |
 | sector.use | use | a line 64 units ahead; the nearest line with a kind answers; a wall with none grunts | gen1 | M61k | missing | rank 1 |
@@ -36,7 +46,7 @@ Starting missing count, 2027-01-02, against main `7807752a`: 216 (192 at rank 1,
 | sector.walk | walked over | a line answers when a body's middle passes it; missiles of six kinds never set one off; up to 8 lines a step in the original | gen1 | M61k | missing | rank 1 |
 | sector.shot | shot lines | a bullet or a fist that meets the line | gen1 | M61k | missing | rank 1 |
 | sector.monsters | what monsters may use | doors by hand without a key, the two door and lift lines, teleporters; never a secret line | module | M61k | missing | rank 1 |
-| sector.stop | a lift or crusher stopped and started again | the same tag wakes what was stopped | gen1 | M61k | missing | rank 1 |
+| sector.stop | a lift or crusher stopped and started again | the same tag wakes what was stopped | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
 | sector.limits | 30 lifts, 30 crushers, 16 switches at once | past them the original stops with a line | none | none | not-taken | our design: no limit |
 | sector.texture48 | a wall that slides left | line kind 48, a pixel a tic | module | M61k | missing | rank 1 |
 | teleport.spot | the goal | the teleport mark in the room with the tag; only from the line's front | gen1 | M61k | missing | rank 1 |
@@ -223,7 +233,7 @@ Starting missing count, 2027-01-02, against main `7807752a`: 216 (192 at rank 1,
 |---|---|---|---|---|---|---|
 | line.48 | kind 48 | the wall picture slides left for ever | module | M61k | missing | rank 1 |
 | line.78 | kinds 78 and 85 | no meaning in the original | none | none | not-taken | does nothing in the original either |
-| line.15b | kinds from Boom and later | lines other programs added for free levels | none | none | not-taken | not in the original; asked of the owner with the free levels |
+| line.later | kinds from Boom and later | lines other programs added for free levels | none | none | not-taken | not in the original; `doom-ledger-levels.md` lists them |
 
 ## Room kinds (`room.*`)
 
@@ -268,7 +278,7 @@ Starting missing count, 2027-01-02, against main `7807752a`: 216 (192 at rank 1,
 | level.boss.map07 | all mancubi, then all arachnotrons dead | the floor with tag 666 sinks, then the one with 667 rises | module | M61z | missing | rank 3 |
 | level.boss.map32 | the hanging figures dead | the door with tag 666 opens | module | M61z | missing | rank 3 |
 | level.boss.map30 | the brain shot | rockets burst along it, then the game ends | module | M61z | missing | rank 3 |
-| level.body.queue | 32 dead players kept | the oldest is taken away | module | M61u | missing | rank 2 |
+| level.body.queue | 32 dead players kept | the oldest is taken away | classic | M61u | missing | rank 2; Quake III Arena keeps such a queue in its module: one shared piece, the count handed in |
 | level.console | maps as the other games have them | `map`, `restart`, `changelevel`, the map list and its completion | classic | M61o | missing | rank 1 |
 | save.slots | six places | `doomsav0.dsg` to `doomsav5.dsg` with a name of 24 letters | classic | M61s | missing | rank 2; in our own save form, with the series' list |
 | save.what | what is kept | players, things, rooms, lines and all that moves | module | M61s | missing | rank 2 |

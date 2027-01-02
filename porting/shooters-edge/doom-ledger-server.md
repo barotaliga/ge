@@ -4,7 +4,7 @@ Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ec
 
 This half: what the original did over a network, what our server does instead, its things in the other games, and the look above quality 0.
 
-Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
+Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
 
 ## Totals
 
@@ -33,8 +33,8 @@ Starting missing count, 2027-01-02, against main `7807752a`: 36 (2 at rank 1, 17
 | serve.deathmatch | deathmatch | weapons stay, items do not come back | module | M61u | missing | rank 2 |
 | serve.altdeath | the second deathmatch | items come back after 30 seconds, weapons too | module | M61u | missing | rank 2 |
 | serve.spawn | deathmatch starts | 20 tries at a free one; needs four; never in another body, unless none is free | module | M61u | missing | rank 2 |
-| serve.frags | frags | a kill counts one, one's own death takes one | module | M61u | missing | rank 2 |
-| serve.timer | a time limit | the level ends after so many minutes | module | M61u | missing | rank 2 |
+| serve.frags | frags | a kill counts one, one's own death takes one | classic | M61u | missing | rank 2; the series' match rules (`serve.fraglimit`), its numbers handed in |
+| serve.timer | a time limit | the level ends after so many minutes | classic | M61u | missing | rank 2; the series' match rules (`serve.fraglimit`), its numbers handed in |
 | serve.fraglimit | the series' match rules | frag and time limits, warm-up, teams, overtime, votes, referees | classic | M61u | missing | rank 2 |
 | serve.more | more than four players | the original has four; the server takes as many as the series does, with colours from the shared list | classic | M61u | missing | rank 2 |
 | serve.view | seeing through another's eyes | F12 in co-op; in a deathmatch not | module | M61u | missing | rank 2 |

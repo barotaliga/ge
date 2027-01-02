@@ -21,6 +21,7 @@
 //   has a model made for lying about; food and ammunition half used up show that model of theirs.
 //   Every item keeps a little light of its own.
 // - **Missiles** point along their flight and roll about it as they fly.
+// - **Flagpoles** of a match show what the server says of them, from when it was first seen.
 // - **Doors, lifts and script movers** are the map's brush models, or a model where the entity
 //   names one; one that names both shows the model alone.
 // - **Numbers.** The server's own game keeps the campaign's type numbers in both releases; a
@@ -51,6 +52,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_hung.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_lamps.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_poles.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_signs.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_snow.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_spirits.hpp"
@@ -251,7 +253,8 @@ struct RtcwSceneIn {
   float between = 1;        // the share of the way from the last server frame to this one
   bool wire = false;        // `entities` carry a multiplayer client's type numbers
   const ge::classic::RtcwWorn* worn = nullptr;
-  RtcwTagModels* tags = nullptr;  // null: hung things stand at their owners' middles
+  RtcwTagModels* tags = nullptr;         // null: hung things stand at their owners' middles
+  std::span<const RtcwPole> poles = {};  // since when each does what it does
 };
 
 // The turn of a thing that flies along `along` (up when it is at rest), rolled `degrees` about it.
