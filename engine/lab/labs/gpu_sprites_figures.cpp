@@ -22,6 +22,7 @@ namespace sf = sprite_figure;
 constexpr uint32_t kShirts = 4;
 constexpr uint32_t kWalker = sf::kSteps * sf::kDrawnSides;  // pictures a shirt
 constexpr uint32_t kLantern = kWalker * kShirts, kFlash = kLantern + 1;
+constexpr uint32_t kNumbers = kFlash + 3;  // past the lantern's two and the two large ones
 constexpr float kScale = 0.04f;
 
 gr::FrameView eye_at(double y, double z, double pitch) {
@@ -89,12 +90,13 @@ double mean(const Picture& p) {
 uint32_t add_frames(std::vector<gr::SpriteFrame>& frames) {
   const auto first = static_cast<uint32_t>(frames.size());
   const std::vector<uint8_t> palette = sf::palette();
-  const std::vector<sf::Numbers> walk = sf::walker();
+  const std::vector<ge::vfs::HoledPicture> walk = sf::walker();
   for (uint8_t shirt = 0; shirt < kShirts; ++shirt) {
     const std::vector<uint8_t> table = sf::shirt_table(static_cast<uint8_t>(sf::kShirt + shirt));
-    for (const sf::Numbers& n : walk) frames.push_back(sf::coloured(n, palette, table));
+    for (const ge::vfs::HoledPicture& n : walk)
+      frames.push_back(gr::colour_picture(n, palette, table));
   }
-  for (bool lit : {false, true}) frames.push_back(sf::coloured(sf::lantern(lit), palette, {}));
+  for (bool lit : {false, true}) frames.push_back(gr::colour_picture(sf::lantern(lit), palette));
   // Two pictures nearly a page each, drawn by nothing: every other one lands past the first page.
   for (int i = 0; i < 2; ++i) {
     gr::SpriteFrame f;
@@ -103,6 +105,8 @@ uint32_t add_frames(std::vector<gr::SpriteFrame>& frames) {
     f.rgba.assign(size_t{f.width} * f.height * 4, 255);
     frames.push_back(std::move(f));
   }
+  // The walker once more as numbers, coloured as they are drawn.
+  for (const ge::vfs::HoledPicture& n : walk) frames.push_back(gr::number_frame(n));
   return first;
 }
 
@@ -113,6 +117,15 @@ gr::SpriteShadow shadow_look() {
   s.row_step = 1;
   for (float& k : s.keep) k = 0.45f;
   return s;
+}
+
+void set_colours(ge::gpu::Device& device, gr::Sprites& sprites) {
+  std::vector<uint8_t> tables;
+  for (uint8_t shirt = 0; shirt < kShirts; ++shirt) {
+    const std::vector<uint8_t> t = sf::shirt_table(static_cast<uint8_t>(sf::kShirt + shirt));
+    tables.insert(tables.end(), t.begin(), t.end());
+  }
+  gr::set_sprite_colours(device, sprites, sf::palette(), tables);
 }
 
 std::vector<std::string> shot_ids() { return {"sides", "recoloured", "shadow", "stage"}; }
@@ -144,12 +157,23 @@ void shoot(Lab& lab, uint32_t first, int width, const Draw& draw) {
     for (uint32_t k = 0; k < kShirts; ++k) {
       row.push_back(walker(v, first, k, 0, -1.8 + 1.2 * k, 4, 2.7, B::cutout));
     }
+    const Picture coloured = draw(v, row, {}).pic;
+    for (uint32_t k = 0; k < kShirts; ++k) {
+      row[k].frame += kNumbers - k * kWalker;
+      row[k].palette.table = k + 1;
+    }
+    const int off = changed(coloured, draw(v, row, {}).pic, 0, width);
+    lab.metric("recoloured.numbers-differ", off, "px", Det::measured);
+    if (off != 0) {
+      lab.fail("the same figures drawn from palette numbers differ from the ones coloured first",
+               "Check texel in engine/render/sprites.wgsl and set_sprite_colours. Skill: render.");
+    }
     lab.shot({"recoloured",
               "FOUR SHIRTS FROM ONE PICTURE",
               "The same palette numbers coloured through four tables.",
               "green, red, blue and gold shirts with the same shading; skin, legs and pack alike",
               {{"tables", "4"}}},
-             draw(v, row, {}).pic, Det::measured);
+             coloured, Det::measured);
   }
   {
     // Farthest first in the list or not, the order is the distance's: a red one behind a shadow, a

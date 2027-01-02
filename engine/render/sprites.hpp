@@ -41,6 +41,12 @@
 //   of the frame's sky and sun on the face turned to the eye plus the draw's own `ambient`, all
 //   times the texel's colour and the draw's `colour`. The haze is applied, an added sprite's only
 //   its fading (the air adds nothing to light it adds).
+// - PALETTE NUMBERS: a frame may hold numbers in place of colours (`number_frame`), coloured as it
+// is
+//   drawn by the palette and the recolouring table `set_sprite_colours` hands in
+//   (`PaletteLook::table`: a team's colours). The same frames and the same draws go into a palette
+//   frame as numbers (render/palette_frame.hpp), dark by its light table (`PaletteLook`'s light,
+//   rule and row).
 // - SHARP or SMOOTH per draw: the texel the point falls in (the classic look), or bilinear over
 //   premultiplied texels so a cutout's edge never darkens.
 //
@@ -50,6 +56,7 @@
 // ge:summary Sprites drawn: facing the camera, oriented or before the eye; cut, blended, shadows
 // ge:keywords render sprite sprites billboard quad facing parallel upright oriented atlas
 // ge:keywords on-top no-depth-test hazed mirrored flip pages painter-order painted shadow spectre
+// ge:keywords number_frame set_sprite_colours palette-numbers recolour translation
 // ge:keywords invisible held-weapon stage 2d layer set_sprite_shadow bind_sprite_targets
 // ge:keywords cutout alpha-test additive premultiplied glow fullbright frames animation
 // ge:keywords create_sprites prepare_sprites encode_sprites sprite_basis pack_sprite_atlas
@@ -65,6 +72,7 @@
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
 #include "render/view.hpp"
+#include "vfs/holed_picture.hpp"
 
 namespace ge::render {
 
@@ -81,6 +89,18 @@ struct SpriteFrame {
   uint32_t width = 0, height = 0;
   std::vector<uint8_t> rgba;  // sRGB colour, alpha coverage, four a texel, rows from the top
   float origin[2] = {0, 0};   // the texel at the sprite's position: x right, y down
+  bool numbers = false;       // red is a palette number (number_frame)
+};
+// A picture of palette numbers as a frame; an empty one when a list is not the picture's size.
+SpriteFrame number_frame(const vfs::HoledPicture& picture);
+
+// How a frame of palette numbers is drawn.
+struct PaletteLook {
+  uint32_t table = 0;  // the recolouring table, 0 none
+  // In a palette frame: the rule (palette_light.hpp) and the level of light it takes, or one row of
+  // the light table whatever the distance (-1: by the rule).
+  uint32_t rule = 0, light = 0;
+  int32_t row = -1;
 };
 
 enum class SpriteFacing : uint8_t {
@@ -112,6 +132,7 @@ struct SpriteDraw {
   bool hazed = true;      // the air between fades it; false: drawn as if there were none
   bool mirrored = false;  // turned over about the origin
   uint32_t shadow_start = 0;  // `shadow`: where its pattern starts, below 2^24
+  PaletteLook palette{};      // a frame of palette numbers'
 };
 
 // THE SHADOW LOOK. Pixel (x, y) of the screen, counted in squares of `pixel` from the top left,
@@ -125,6 +146,7 @@ struct SpriteShadow {
   uint32_t column_step = 0, row_step = 1;
   float pixel = 1;                  // the screen's pixels along a square's side
   float keep[3] = {0.5, 0.5, 0.5};  // linear
+  uint32_t row = 0;                 // a palette frame's: the light table's row instead of `keep`
 };
 
 // The grid `SpriteFacing::stage` draws are placed on: it covers the whole picture.
@@ -160,7 +182,7 @@ struct SpriteBox {
 };
 
 struct Sprites {
-  wgpu::Buffer frames, draws, shadow;
+  wgpu::Buffer frames, draws, shadow, colours;
   wgpu::Texture atlas;
   wgpu::Texture behind;  // the picture's copy a shadow reads; a texel until the targets are bound
   wgpu::BindGroupLayout layout;
@@ -183,6 +205,11 @@ struct Sprites {
 // Upload `frames` once. False when they do not fit the atlas's pages.
 bool create_sprites(gpu::Device& device, gpu::PipelineSet& pipelines, Sprites& sprites,
                     const wgpu::BindGroupLayout& frame, std::span<const SpriteFrame> frames);
+// The palette (256 colours of red, green and blue) frames of numbers are coloured by, and the
+// recolouring tables, 256 numbers each, table 1 first (0 changes nothing). Again at any time: a
+// palette of another tint costs its upload. With as many tables as before nothing is made anew.
+void set_sprite_colours(gpu::Device& device, Sprites& sprites, std::span<const uint8_t> palette,
+                        std::span<const uint8_t> tables = {});
 // What shadows need, both at a load: the look, and a copy of a `width` x `height` picture (again
 // when the targets are made again).
 void set_sprite_shadow(gpu::Device& device, Sprites& sprites, const SpriteShadow& look);
@@ -190,6 +217,9 @@ void bind_sprite_targets(gpu::Device& device, Sprites& sprites, uint32_t width, 
 // This frame's draws: turned, sorted and staged relative to `view`'s eye.
 void prepare_sprites(gpu::Device& device, Sprites& sprites, std::span<const SpriteDraw> draws,
                      const FrameView& view, const SpriteStage& stage = {});
+// The copy a run asks for, `picture`'s part into `copy`'s, for a pass that draws the runs itself.
+void copy_behind(const SpriteRun& run, wgpu::CommandEncoder& encoder, const wgpu::Texture& picture,
+                 const wgpu::Texture& copy);
 // The draws over the targets: after the sky and the clouds, where the particles are drawn (the
 // blended ones lie over what is behind them, the sky included).
 void encode_sprites(const Sprites& sprites, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
