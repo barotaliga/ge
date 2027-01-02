@@ -166,7 +166,7 @@ TEST(a_film_is_packed_sent_and_drawn_with_every_game_s_files) {
   // visitor's own map; any other keeps the plain viewer.
   put(root / "viewer/test_play.js", "js");
   page = ask(spec, m, "/movie/night", site).body;
-  CHECK(has(page, "test_viewer.js") && !has(page, "test_play.js"));
+  CHECK(has(page, "/viewer/test_viewer.js\"") && !has(page, "/viewer/test_play.js\""));
   Site free_site = site;
   free_site.free_dir = (root / "free").string();
   put(root / "free/readme.txt", "free");
@@ -176,7 +176,7 @@ TEST(a_film_is_packed_sent_and_drawn_with_every_game_s_files) {
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
   CHECK(has(page, "--film=/movie-files/night.gesz"));
-  CHECK(has(page, "test_play.js") && !has(page, "test_viewer.js"));
+  CHECK(has(page, "/viewer/test_play.js\"") && !has(page, "/viewer/test_viewer.js\""));
   // Read back with no look into the film: it need not be there.
   FilmContent again;
   CHECK(film_content(site, spec, m.list[0].live.sha, "nowhere.gesz", again, error));
