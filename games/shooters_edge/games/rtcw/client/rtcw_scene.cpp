@@ -1003,7 +1003,8 @@ std::vector<RtcwSceneHeld> rtcw_scene_held(RtcwRelease release) {
     RtcwSceneHeld& held = out[static_cast<size_t>(item.tag)];
     if (!held.gun.empty()) continue;  // the first row of a weapon is the one shown
     held.gun = item.models[0];
-    held.skeletal = item.models[2];
+    // The campaign's figures hold the same gun whatever their body is.
+    if (release == RtcwRelease::kMulti) held.skeletal = gc::rtcw_mp_hand_model(item.tag);
     held.spun_barrel = item.tag == venom;
     set_fire(release, item.tag, held);
   }

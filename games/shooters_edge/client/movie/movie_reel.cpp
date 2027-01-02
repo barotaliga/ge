@@ -160,7 +160,9 @@ const SearchPath& MovieReel::files() {
   if (!std::exchange(mounted_, true)) {
     for (const KnownGame& g : game_.installed ? game_.installed() : std::vector<KnownGame>{})
       if (g.id != game_.id && lends_cast(client_module(g.id))) guests_.push_back(g);
-    if (!guests_.empty()) {
+    if (!guests_.empty() && game_.mixed != nullptr) {
+      remix_.files = *game_.mixed;
+    } else if (!guests_.empty()) {
       RemixState all;
       all.on = true;
       all.other = guests_.front().id, all.other_basedir = guests_.front().basedir;

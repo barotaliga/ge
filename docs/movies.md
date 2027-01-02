@@ -507,7 +507,7 @@ actor marine figure quake2:player skin male/grunt holds railgun at 464 -806 -120
 actor chthon figure chthon scale 1.7 at 400 -1060 -400 hidden
 ```
 
-- **The name**: the game and its own name for it, `quake:player`, `quake2:tank`, `quake3:sarge`. Where no game before
+- **The name**: the game and its own name for it, `quake:player`, `quake2:tank`, `quake3:sarge`, `wolfenstein:axis_medic`. Where no game before
   it has the same name the game can be left out (`chthon`). `movie_has <film> figures` lists them all.
 - **The size**: each at its own game's size; `scale` makes one larger or smaller.
 - **What it holds** is its own game's weapon of that name, and what it fires flies, sounds and bursts as that weapon's.

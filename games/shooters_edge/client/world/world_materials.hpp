@@ -39,6 +39,7 @@
 // ge:test tests/shooters_edge_world_materials_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -47,6 +48,7 @@
 #include <string_view>
 #include <vector>
 
+#include "assets/image.hpp"
 #include "bsp/app/bsp_draw.hpp"
 #include "bsp/app/bsp_sky.hpp"
 #include "bsp/app/material_draw.hpp"
@@ -120,7 +122,8 @@ const ge::bsp::MaterialBook& materials_book(const MaterialsRead& r);
 // `skins` (r_models_upscale): the enhanced caches whose model pictures (`cached_skin`) stand in
 // for the packs' wherever a material names one; null: the packs' own. `own_items`: armour
 // and health of our own in the game's places, `own_weapons`: our weapons and ammunition
-// (ThingsRead).
+// (ThingsRead). `sky_box`: the six pictures (rt, bk, lf, ft, up, dn) of a sky the player named,
+// drawn in both looks in place of the one the map's materials make; null: the map's own.
 using MakeThings = std::unique_ptr<WorldThings> (*)(const ThingsRead& read);
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::bsp::Map& map,
                           ge::bsp::app::SkyPick& sky, std::string& error,
@@ -129,7 +132,8 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::b
                           std::span<const std::string> models = {},
                           ge::classic::GameCaches* skins = nullptr,
                           const ge::classic::OwnItems* own_items = nullptr,
-                          const ge::classic::OwnWeapons* own_weapons = nullptr);
+                          const ge::classic::OwnWeapons* own_weapons = nullptr,
+                          const std::array<ge::assets::Image, 6>* sky_box = nullptr);
 
 // THE GPU'S HALF.
 struct WorldMaterials;

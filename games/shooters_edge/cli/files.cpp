@@ -65,7 +65,8 @@ struct Opened {
 // The game folder the window plays, or the one `--game` names.
 bool open_files(const gc::Ctx& ctx, Opened& o, std::string* error) {
   const std::string folder = ctx.has("game") ? ctx.flag("game") : cl::game_of(o.root, *o.game);
-  return cl::open_game_dir(o.root, folder, o.files, *error, *o.game);
+  // Both programs' packs of a game that has two: a picture of either is the game's.
+  return content::open_whole_game(o.root, folder, o.files, *error, *o.game);
 }
 
 // The game the first word names, taken off the words; false when it was refused (`*exit`).
@@ -510,7 +511,8 @@ int cmd_files(gc::Ctx& ctx) {
                                 {"folder", json_str(s.game)},
                                 {"files", number(n)}}));
     text += "  " + s.path + (folder ? " (loose files, " : " (") + std::to_string(n) +
-            (folder ? ")" : " files)") + "\n";
+            (folder ? ")" : " files)") +
+            (i < o.files.other_program ? ", the multiplayer game's alone" : "") + "\n";
     if (!folder) continue;
     for (const std::string& f : s.files) {
       const std::string key = content::own_key(f);
@@ -747,9 +749,7 @@ std::string check_text(const Looked& l) {
   some("Put in, but it will not look or sound right:", c.minds.size(),
        [&](size_t i) { return c.minds[i].from + ": " + c.minds[i].why; });
   for (const std::string& sky : c.skies)
-    text += l.o.game->id == "q3" || l.o.game->id == "rtcw"
-                ? "A sky: drawn on a map whose script names env/" + sky + "\n"
-                : "A sky: r_skyname " + sky + " draws it over every map\n";
+    text += "A sky: r_skyname " + sky + " draws it over every map\n";
   for (const auto& [track, on] : l.played)
     text += track + " is heard on " + (on.empty() ? "no map of the game's" : joined(on, 40)) + "\n";
   some("Left out:", c.left.size(), [&](size_t i) { return c.left[i].from + ": " + c.left[i].why; });

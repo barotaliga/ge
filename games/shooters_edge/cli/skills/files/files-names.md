@@ -70,7 +70,7 @@ written `#`.
 | Menu | `gfx/qplaque`, `gfx/ttl_main` | `pics/m_main_game` | `menu/art/fight_0` |
 | A model's skin | `textures/models/player_0` or `progs/player.mdl_0` | `players/male/grunt`, `models/monsters/soldier/skin` | `models/players/sarge/blue` |
 | Crosshair | `crosshairs/<name>`, then `crosshair_image <name>` in the console | the same | the same |
-| A sky | `env/<name>rt` and `lf ft bk up dn`, then `r_skyname <name>` | the same; under the map's own sky's name it needs no `r_skyname` | the pictures the map's own shader names |
+| A sky | `env/<name>rt` and `lf ft bk up dn`, then `r_skyname <name>` | the same; under the map's own sky's name it needs no `r_skyname` | `env/<name>_rt` and `lf ft bk up dn`, then `r_skyname <name>`; under the pictures the map's own shader names it needs no `r_skyname` |
 | A map's picture | `levelshots/dm3` | `levelshots/base1` | `levelshots/q3dm17` |
 
 The modern look paints a sky of its own over every map, until the map's sky is the user's: then theirs is the one drawn. A

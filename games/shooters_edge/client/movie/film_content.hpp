@@ -8,9 +8,13 @@
 // - **The level** of its own scenes is set up here (record_set.hpp) and comes along made
 //   (`set_file`): the page has no server to do it with. It holds where things stand and none of
 //   the game's files.
+// - **Guests** (film_guests.hpp): a figure, a weapon, an effect or a file of another game's is that
+//   game's, each in a list of its own. A game is asked only when the film names something its own
+//   has not.
 //
 // ge:summary The content paths a .ges film needs of its game, and its level set up beforehand
-// ge:keywords film_needs film_files film content hub-film gesz content-pack set_file game-of-film
+// ge:keywords film_needs film_files guest-files film content
+// ge:keywords hub-film gesz content-pack set_file game-of-film
 // ge:skill movie net shooter
 // ge:test tests/shooters_edge_film_content_test.cpp
 #pragma once
@@ -39,6 +43,12 @@ struct FilmNeeds {
   std::vector<std::string> names;  // as `demo_files` names them
   // Files made for the film, by the name the page finds them under.
   std::vector<std::pair<std::string, std::vector<uint8_t>>> made;
+  // What it takes of each other game, the one its bare names are looked for in first at the front.
+  struct Guest {
+    std::string game;
+    std::vector<std::string> names;
+  };
+  std::vector<Guest> guests;
 };
 
 // What `film` needs. `source`: a game's files by its id, null when they are not here. `set`: how a
