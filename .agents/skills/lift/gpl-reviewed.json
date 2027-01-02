@@ -726,6 +726,12 @@
       "name": "needs",
       "level": "warn",
       "why": "skeleton: a switch from each of our log levels to its verbosity"
+    },
+    {
+      "file": "engine/audio/fm_driver.cpp",
+      "name": "kCurve",
+      "level": "fail",
+      "why": "numbers: the original game's own loudness curve, solved from 4,288 readings of the chip commands its program sends while it plays songs of ours; the readings leave one possible value for 124 of the 128 entries, two notes more settled the two that matter, and the auditor solved it again from the recordings (docs/clean-room/fm-song-and-effects/audit.md, 15)"
     }
   ]
 }
