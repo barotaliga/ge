@@ -274,8 +274,9 @@ their names with no line (`movie_has` lists them). A letter a font lacks (a char
 in the engine's font. `titles` and `subtitles` set the film's own for all of them.
 
 **Transitions.** `with <how> [<t>]` at the end of a `scene` or `page` line is how it follows the one
-before: `dissolve`, `black`, `white`, `flash`, `wipe left|right|up|down`; without it, a cut. What is left
-stands still while a dissolve or a wipe runs, so it may be of another map.
+before: `dissolve`, `black`, `white`, `flash`, `melt` (the old picture runs down in strips), `wipe left|right|up|down`;
+without it, a cut. What is left stands still while a dissolve, a melt or a wipe runs, so it may be of
+another map.
 
 ## Films cut from demos
 

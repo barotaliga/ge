@@ -15,6 +15,7 @@
 
 #include "capture/phone.hpp"
 #include "ui/font.hpp"
+#include "ui/melt.hpp"
 #include "ui/raster.hpp"
 
 namespace ge::movie {
@@ -84,6 +85,14 @@ std::string typed(const std::string& text, double share) {
   auto left = static_cast<size_t>(share * static_cast<double>(n));
   for (i = 0; i < text.size() && left > 0; left--) ui::next_codepoint(text, i);
   return text.substr(0, i);
+}
+
+// A film's melt: 160 strips, set off within half a second of each other, falling faster and faster.
+ui::Melt film_melt() {
+  ui::Melt m;
+  m.waits = ui::uneven_waits(160, 160, 16);
+  m.falls = {1, 2, 3, 4, 5, 6, 7, 8};
+  return m;
 }
 
 struct Painter {
@@ -216,6 +225,11 @@ struct Painter {
   // The picture last shown, what is left of it.
   void held(const Joined& j, float w, float h) const {
     if (j.turn < Turn::dissolve || !over.held || over.held->empty()) return;
+    if (j.turn == Turn::melt) {
+      const ui::Melt melt = film_melt();
+      ui::draw_melt(list, *over.held, melt, j.share * ui::melt_ticks(melt), {0, 0, w, h});
+      return;
+    }
     ui::Box box;
     box.rect = {0, 0, w, h};
     box.image = over.held;

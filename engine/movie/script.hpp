@@ -258,7 +258,8 @@ enum class Turn : uint8_t {
   wipe_left,
   wipe_right,
   wipe_up,
-  wipe_down
+  wipe_down,
+  melt
 };
 struct Transition {
   Turn turn = Turn::cut;

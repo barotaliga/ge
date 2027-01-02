@@ -210,7 +210,7 @@ Good kills: begin 2 to 4 seconds before, so one sees what they are up against; s
 last half second; end a second after. Show the victim's side once. Not every kill needs slow motion.
 
 `with <how> [<seconds>]` at the end of a `scene` or `page` line is how it follows the one before:
-`dissolve`, `black`, `white`, `flash`, `wipe left` (or `right`, `up`, `down`); a cut without it. Most
+`dissolve`, `black`, `white`, `flash`, `melt`, `wipe left` (or `right`, `up`, `down`); a cut without it. Most
 should be cuts; a dissolve says time or place changed.
 
 ## Actors

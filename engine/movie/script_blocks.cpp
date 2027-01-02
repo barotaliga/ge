@@ -156,7 +156,8 @@ Transition read_transition(Words& w) {
   static constexpr std::pair<const char*, Turn> kTurns[] = {{"dissolve", Turn::dissolve},
                                                             {"black", Turn::black},
                                                             {"white", Turn::white},
-                                                            {"flash", Turn::flash}};
+                                                            {"flash", Turn::flash},
+                                                            {"melt", Turn::melt}};
   Transition t{Turn::cut, 1};
   for (const auto& [name, turn] : kTurns)
     if (t.turn == Turn::cut && w.take(name)) t.turn = turn;
@@ -169,7 +170,8 @@ Transition read_transition(Words& w) {
                                : Turn::cut;
     if (t.turn == Turn::cut) w.refuse("wipe left, right, up or down?");
   }
-  if (t.turn == Turn::cut) w.refuse(w.found() + " where dissolve, black, white, flash or wipe may");
+  if (t.turn == Turn::cut)
+    w.refuse(w.found() + " where dissolve, black, white, flash, melt or wipe may");
   if (w.number_next()) t.seconds = w.positive("how long");
   return t;
 }

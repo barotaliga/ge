@@ -1077,6 +1077,23 @@ figures, a shadow and a lantern before the eye, and holds every pixel to a twin 
 within 1/512 of a pixel of an edge is counted apart, since there a GPU's own rounding may pick the
 neighbour.
 
+### A low stage
+
+`render/low_stage.hpp` holds a picture of a game's own small size, drawn into as any target is, and
+enlarges it into the window with no smoothing. The game hands in a pixel's shape (1.2 for 320 by 200 on
+a screen of four to three), and asks for whole multiples or doubled columns. `fit_stage` says where it
+lies and `stage_pixel` which pixel is under the mouse, both in whole numbers.
+
+- **Runs of pictures** (`loop/picture_run.hpp`): a list of pictures, each held so many ticks, that loops,
+  stops or goes on to another run. The picture at a tick is a pure function, for walls, floors, sprites,
+  a held weapon and a 2D game's figures. Places on one clock move in step.
+- **The melt** (`ui/melt.hpp`): the old picture runs down off the new one in strips, by a strip's width,
+  the strips' waits and their falls. It is put on the 2D layer's list, so a level's end, a menu and a
+  film (`with melt`) share it.
+
+The `gpu-low-stage` lab draws a 2D yard in three windows, moves it at 35 and at 60 ticks a second and
+melts day into night, each picture byte for byte its CPU twin.
+
 **Made frames** (`render/sprite_shapes.hpp`): the pictures a game draws in place of a pack's flat
 effect sprites, made once at load, pure functions of their size. `flare_frame` is a light's glow,
 a warm core and a soft halo fading to nothing at the frame's edge, drawn `add`ed. `bubble_frame` is

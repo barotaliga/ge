@@ -74,6 +74,7 @@ if(GE_GPU)
     engine/render/bolts.wgsl engine/render/xray.wgsl
     engine/render/morph.wgsl engine/render/sprites.wgsl engine/render/sprites_numbers.wgsl
     engine/render/palette_frame.wgsl engine/render/palette_show.wgsl
+    engine/render/low_stage.wgsl
     engine/render/wet_lens.wgsl engine/render/snow_probe.wgsl
     engine/render/lens.wgsl
     engine/render/fog.wgsl engine/render/fog_integrate.wgsl
