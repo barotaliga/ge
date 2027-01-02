@@ -368,7 +368,9 @@ std::string relay_demos_html(const RelayDemos& r, const HubSpec& spec, const Dem
     if (rows.empty()) {
       h += "<p class=\"none\">No recording matches.</p>";
     } else {
-      h += "<table class=\"demos\"><tr><th>when</th><th>mode</th><th>" +
+      // A name holds its server's local time and no zone, and a relay's list says none either.
+      h += "<p><small>Times are each server's own local time.</small></p>";
+      h += "<table class=\"demos relayed\"><tr><th>when</th><th>mode</th><th>" +
            html_escape(spec.map_word) + "</th><th>sides</th><th></th></tr>";
       for (const RelayDemoRow* row : rows) {
         std::string sides;
@@ -376,7 +378,7 @@ std::string relay_demos_html(const RelayDemos& r, const HubSpec& spec, const Dem
           sides += (i ? " vs " : "") + html_escape(row->sides[i]);
         if (sides.empty()) sides = "<small>" + html_escape(row->name) + "</small>";
         h += "<tr><td>" + (row->time_s > 0 ? utc_text(row->time_s) : std::string("-")) +
-             "<br><small>" + html_escape(row->relay) + "</small></td><td>" +
+             "<br> <small>" + html_escape(row->relay) + "</small></td><td>" +
              html_escape(row->mode) + "</td><td>" + html_escape(row->map) + "</td><td>" + sides +
              "</td><td><div class=\"act\"><a class=\"btn watch\" href=\"" + relay_demo_path(*row) +
              "\">Watch</a>" +

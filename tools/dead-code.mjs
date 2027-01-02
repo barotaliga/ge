@@ -36,6 +36,7 @@ const KEEP = new Set([
   'sim_pedals', // M19d: separate pedals, tested on simulated ones
   'clear_far_land', // engine/render: left to the render threads (M104, M105) mid-flight
   'bind_grass_shadows', // the same
+  'read_fixed', // M61ai: a fixed-point number read back from text, for the rows that start on it (M61l)
 ]);
 
 if (!existsSync(build)) {

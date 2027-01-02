@@ -567,7 +567,9 @@ bytes at most) and ends in one of the game's `demo_endings`, 200 a relay. The ga
 name's mode, map, sides and time (`HubSpec::relay_demo`); the Demos page's first page lists them
 below the archive's own, newest first, under the same search (mode, map or name, player or name),
 50 at most, each with Watch and a Download straight from the relay, and folds away the relays
-whose list did not come with the reason. Watch (`/relay-demo?at=<relay>&name=<file>`) fetches the
+whose list did not come with the reason. On a phone each is a block of three lines with its map,
+and a tap anywhere on it is Watch. The times are the recording server's own local time: the name
+holds no zone, so the page says so and turns none into the reader's. Watch (`/relay-demo?at=<relay>&name=<file>`) fetches the
 recording once (a second visitor joins the fetch; 64 MB at most, failed after 15 s with no byte),
 on a page that counts the kilobytes and refreshes each second; the bytes go through the game's
 `demo_pack` into the archive tagged `relay` and the reader is sent to the demo's own page. A
