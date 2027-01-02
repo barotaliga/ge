@@ -306,7 +306,9 @@ TEST(a_levels_track_and_its_kept_file) {
   save(dir / "music/track04.flac", {'f', 'L', 'a', 'C'});
   CHECK(fs::path(content::track_path(dir.string(), 4)) == dir / "music" / "track04.flac");
   save(dir / "music/Track06.MP3", {'I', 'D', '3'});
-  CHECK(fs::path(content::track_path(dir.string(), 6)) == dir / "music" / "Track06.MP3");
+  // By the file, not its letters: a disk that takes any case (Windows, macOS) finds track06.mp3.
+  const std::string six = content::track_path(dir.string(), 6);
+  CHECK_MSG(!six.empty() && fs::equivalent(six, dir / "music" / "Track06.MP3"), six);
   CHECK(content::track_path(dir.string(), 5).empty() && content::track_path("", 4).empty());
 }
 
