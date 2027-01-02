@@ -388,6 +388,8 @@ gh::HubSpec games_spec() {
   s.plays = {game("keep", "Castle Keep", {"tower", "crypt", "bridges", "foundry", "cellar"}),
              game("reactor", "Reactor II", {"tower", "coolant", "turbine"}),
              game("orbit", "Low Orbit", {})};
+  s.plays[0].popular_maps = {"foundry", "tower"};
+  s.plays[0].built_in_maps = {"crypt", "cellar"};
   return s;
 }
 
@@ -672,9 +674,13 @@ void run(gl::Lab& lab) {
        game_page("games-servers-reactor"), 1280, 420, true,
        "GET /?game=reactor: the game's own page with no server of it on.",
        "its tab picked, the switch still there, 'No Reactor II matches right now.'"},
-      {"games-play", "PLAY ON A HUB OF SEVERAL GAMES", game_page("games-play"), 1280, 620, true,
-       "GET /play: the maps of every game, a heading each.",
-       "two headings; the map 'tower' under both, each its own game's."},
+      {"games-play", "PLAY ON A HUB OF SEVERAL GAMES", game_page("games-play"), 1280, 900, true,
+       "GET /play: the maps of every game, a heading each, and the search over them.",
+       "the search; two headings; the first game's maps as Popular (foundry, tower), Built in "
+       "(crypt, cellar) and More maps, the second's with no such words, as it names none; the map "
+       "'tower' under both, each its own game's."},
+      {"games-play-phone", "THE MAPS ON A PHONE", game_page("games-play"), 390, 800, true,
+       "GET /play at a phone's width.", "two maps a row under the search, no sideways scroll."},
       {"games-demos-phone", "ONE GAME'S DEMOS ON A PHONE", game_page("games-demos-reactor"), 390,
        700, true, "GET /demos?game=reactor at a phone's width.",
        "the switch wrapping under the bar, one demo, no sideways scroll."},

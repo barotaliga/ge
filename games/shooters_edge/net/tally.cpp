@@ -10,6 +10,7 @@
 #include <climits>
 
 #include <cstdlib>
+#include <iterator>
 #include "core/num.hpp"
 
 namespace shooters_edge::net {
@@ -92,6 +93,16 @@ const char* match_mode(bool teamplay, bool coop, int seats) {
   if (coop) return "coop";
   if (teamplay) return seats <= 4 ? "2on2" : "4on4";
   return seats <= 2 ? "1on1" : "ffa";
+}
+
+std::string board_mode(std::string_view word, int seats) {
+  static constexpr std::string_view kNamed[] = {"1on1", "2on2", "4on4", "ffa",
+                                                "ctf",  "coop", "race"};
+  const std::string_view base = word.substr(0, word.find('-'));  // "ffa-instagib": an ffa
+  if (base == "duel" || base == "tournament") return "1on1";
+  if ((base == "team" || base == "tdm") && (seats == 4 || seats == 8))
+    return match_mode(true, false, seats);
+  return std::string(std::ranges::find(kNamed, base) != std::end(kNamed) ? base : word);
 }
 
 void status_teams(ge::net::Status& st) {

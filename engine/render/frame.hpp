@@ -265,9 +265,10 @@ struct FrameRecorder {
 // samples the depth as a texture: the particles). Draws of several kinds that share these targets
 // go into ONE such pass (draw_morph, draw_sprites, draw_particles), so a tile GPU loads and stores
 // the frame once for all of them instead of once each; the pass is timed under `name`.
+// One that must be ended for a copy of the picture goes on as part `part` of `parts` (render_part).
 wgpu::RenderPassEncoder open_over_pass(FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                                        const FrameTargets& t, std::string_view name,
-                                       bool depth_writes = true);
+                                       bool depth_writes = true, int part = 0, int parts = 1);
 
 // ONE PASS FOR EVERYTHING SEE-THROUGH: an over pass (above, the depth read only) that opens at the
 // first draw that needs it, so a frame with nothing to draw opens none, and that every kind after

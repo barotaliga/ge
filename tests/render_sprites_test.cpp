@@ -1,12 +1,14 @@
 // Sprites (engine/render/sprites.hpp), their CPU twins: each facing rule turns a sprite as it
 // says (in the screen's plane, upright to the eye's point, upright with the camera, by its own
-// rotation, rolled in the screen's plane), and the atlas packs frames without overlap or fails
-// when they cannot fit.
+// rotation, rolled in the screen's plane, flat on the stage), and the atlas packs frames without
+// overlap over as many pages as they fill, or fails when they cannot fit.
 //
 // ge:summary Tests for sprites' CPU twins: the five facing rules and the atlas
 // ge:keywords test sprites sprite_basis facing parallel upright oriented roll atlas
 // ge:keywords pack_sprite_atlas
 // ge:skill render testing
+#include <algorithm>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -83,24 +85,48 @@ TEST(parallel_oriented_rolls_in_the_screens_plane) {
   CHECK(u[0] > 0.999999);
 }
 
-TEST(the_atlas_packs_without_overlap_and_refuses_what_cannot_fit) {
-  std::vector<SpriteFrame> frames(60);
+TEST(the_stage_lies_flat_whatever_the_camera_does) {
+  SpriteDraw d;
+  d.facing = SpriteFacing::stage;
+  double r[3], u[3];
+  sprite_basis(d, kEye, kRight, kUp, kFwd, r, u);
+  CHECK(near(r, 1, 0, 0) && near(u, 0, 1, 0));
+}
+
+TEST(the_atlas_packs_without_overlap_over_its_pages) {
+  std::vector<SpriteFrame> frames(1200);
   for (size_t i = 0; i < frames.size(); ++i) {
     frames[i].width = 16 + static_cast<uint32_t>(i * 29 % 180);
     frames[i].height = 16 + static_cast<uint32_t>(i * 47 % 150);
   }
   std::vector<SpriteRect> r;
+  CHECK(pack_sprite_atlas(std::span(frames).first(60), r) && r.size() == 60);
+  for (const SpriteRect& a : r) CHECK(a.page == 0);  // what fits one page takes one
   CHECK(pack_sprite_atlas(frames, r) && r.size() == frames.size());
+  uint32_t pages = 0;
   for (size_t a = 0; a < r.size(); ++a) {
+    pages = std::max(pages, r[a].page + 1);
     CHECK(r[a].w == frames[a].width && r[a].h == frames[a].height);
     CHECK(r[a].x + r[a].w <= kSpriteAtlasSize && r[a].y + r[a].h <= kSpriteAtlasSize);
     for (size_t b = a + 1; b < r.size(); ++b) {
-      const bool apart = r[a].x + r[a].w <= r[b].x || r[b].x + r[b].w <= r[a].x ||
-                         r[a].y + r[a].h <= r[b].y || r[b].y + r[b].h <= r[a].y;
-      CHECK_MSG(apart, "frames " + std::to_string(a) + " and " + std::to_string(b) + " overlap");
+      const bool apart = r[a].page != r[b].page || r[a].x + r[a].w <= r[b].x ||
+                         r[b].x + r[b].w <= r[a].x || r[a].y + r[a].h <= r[b].y ||
+                         r[b].y + r[b].h <= r[a].y;
+      if (!apart) CHECK_MSG(apart, std::to_string(a) + " and " + std::to_string(b) + " overlap");
     }
   }
-  std::vector<SpriteFrame> huge(5);
+  CHECK_MSG(pages > 1 && pages < 6, std::to_string(pages) + " pages");
+}
+
+TEST(the_atlas_refuses_what_cannot_fit) {
+  std::vector<SpriteRect> r;
+  std::vector<SpriteFrame> huge(kSpritePages);
   for (SpriteFrame& f : huge) f.width = f.height = 1200;
+  CHECK(pack_sprite_atlas(huge, r) && r.back().page == kSpritePages - 1);
+  huge.push_back(huge[0]);
+  CHECK(!pack_sprite_atlas(huge, r));
+  huge.assign(1, {});
+  huge[0].width = 4;
+  huge[0].height = kSpriteAtlasSize + 1;
   CHECK(!pack_sprite_atlas(huge, r));
 }

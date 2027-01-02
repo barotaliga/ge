@@ -1,8 +1,7 @@
-Status: open
+Status: done
 Milestone: **Sprites with sides**: pictures in the world seen from up to sixteen sides, recoloured, shadowed, or held in front of the eye
 Exit: `engine/render/sprites.hpp` draws a made-up figure from every side with its mirrors, in four recolourings, as a shadow, and as a layer in front of the view; the lab shows each and its cost for 1,000 sprites; the five ways sprites are stood today draw the same bytes as before
 Labs: `gpu-sprites` (widened)
-Priority: 25
 Phase: 1.5
 
 Asked for by the owner on 2027-01-02: what another game needs goes in the engine, and sprite drawing is the
@@ -35,3 +34,6 @@ width and height. M61c adds the sprite's own shadow and light to this.
 - **Written in:** engine; the thread works under MPL-2.0.
 - **Starts after:** nothing.
 - **Can run beside:** M61d to M61g, M61ai, M61ak.
+
+Done: `engine/render/sprites.hpp` and `engine/render/sprite_set.hpp` (`docs/rendering.md` § Sprites with
+sides). The older shots of `gpu-sprites`, `gpu-glows` and `gpu-thrown-fire` are the same bytes as before.

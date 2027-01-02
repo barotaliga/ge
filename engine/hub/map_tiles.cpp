@@ -19,9 +19,9 @@ std::string map_tiles(const Stills* stills, const std::vector<MapTile>& maps, in
     const GameSkin* skin = stills ? stills->skin(m.game) : nullptr;
     const StillState still = stills ? stills->ask(m.game, m.map, true) : StillState::lacking;
     if (still == StillState::waiting) waiting++;
-    h += "<li" + (skin ? " class=\"" + skin_class(m.game) + "\"" : std::string()) +
-         "><a style=\"--h:" + std::to_string(map_hue(m.map)) + "\" href=\"" + html_escape(m.href) +
-         "\">";
+    h += "<li" + (skin ? " class=\"" + skin_class(m.game) + "\"" : std::string()) + " data-map=\"" +
+         html_escape(m.map) + "\"><a style=\"--h:" + std::to_string(map_hue(m.map)) + "\" href=\"" +
+         html_escape(m.href) + "\">";
     if (still == StillState::ready)
       h += "<img src=\"/still/" + m.game + "/" + m.map +
            ".jpg\" width=\"960\" height=\"540\" loading=\"lazy\" alt=\"\">";
