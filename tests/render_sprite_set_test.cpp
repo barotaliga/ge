@@ -101,14 +101,23 @@ TEST(palette_numbers_are_coloured_through_the_table_with_their_holes) {
     for (size_t k = 0; k < 3; ++k) palette[i * 3 + k] = static_cast<uint8_t>(i ^ (k * 85));
   }
   table[7] = 200;
-  const std::vector<uint8_t> numbers = {7, 8, 0, 255}, there = {1, 1, 0, 1};
-  const float origin[2] = {1, 2};
-  const SpriteFrame f = colour_picture(2, 2, numbers, there, palette, table, origin);
+  ge::vfs::HoledPicture p;
+  p.picture.width = p.picture.height = 2;
+  p.picture.indices = {7, 8, 0, 255};
+  p.there = {1, 1, 0, 1};
+  p.origin[0] = 1;
+  p.origin[1] = 2;
+  const SpriteFrame f = colour_picture(p, palette, table);
   CHECK(f.width == 2 && f.height == 2 && f.origin[1] == 2);
   CHECK(f.rgba[0] == 200 && f.rgba[1] == (200 ^ 85) && f.rgba[3] == 255);
   CHECK(f.rgba[4] == 8);
   CHECK(f.rgba[11] == 0);  // the hole
   CHECK(f.rgba[12] == 255 && f.rgba[15] == 255);
-  CHECK(colour_picture(2, 2, numbers, {}, palette, {}, origin).rgba[0] == 7);
-  CHECK(colour_picture(3, 2, numbers, {}, palette, {}, origin).rgba.empty());
+  const SpriteFrame n = number_frame(p);
+  CHECK(n.numbers && n.rgba[0] == 7 && n.rgba[3] == 255 && n.rgba[11] == 0 && n.rgba[12] == 255);
+  CHECK(n.origin[0] == 1 && n.origin[1] == 2);
+  p.there.clear();
+  CHECK(colour_picture(p, palette).rgba[0] == 7);
+  p.picture.width = 3;
+  CHECK(colour_picture(p, palette).rgba.empty() && number_frame(p).rgba.empty());
 }

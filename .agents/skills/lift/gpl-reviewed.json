@@ -8,6 +8,12 @@
       "why": "numbers: WebAssembly opcode ranges, defined by the WebAssembly specification; a large table of numbers holds them too"
     },
     {
+      "file": "tests/audio_channels_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "numbers: round tenths, the loudness our own staged sounds get under the test's own distances"
+    },
+    {
       "file": "tests/texgen_look_test.cpp",
       "name": "TEST",
       "level": "warn",

@@ -72,7 +72,8 @@ if(GE_GPU)
     engine/render/ui_pass.wgsl engine/render/eye.wgsl engine/render/eye_adapt.wgsl engine/render/explosions.wgsl
     engine/render/explosions_up.wgsl
     engine/render/bolts.wgsl engine/render/xray.wgsl
-    engine/render/morph.wgsl engine/render/sprites.wgsl
+    engine/render/morph.wgsl engine/render/sprites.wgsl engine/render/sprites_numbers.wgsl
+    engine/render/palette_frame.wgsl engine/render/palette_show.wgsl
     engine/render/wet_lens.wgsl engine/render/snow_probe.wgsl
     engine/render/lens.wgsl
     engine/render/fog.wgsl engine/render/fog_integrate.wgsl
