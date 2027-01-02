@@ -51,7 +51,7 @@ kind of line and room, each thing with its runs of pictures, each screen, settin
 A sector map is 2.5D: no room over a room, every sector's floor and ceiling flat (slopes come in
 later games), walls always vertical. That turns into 3D cleanly.
 
-**The converter** (in `kits/gen1`, so every game of the family shares it):
+**The converter** (in `kits/sectors`, from a neutral form of rooms and walls, so every sector game shares it):
 
 1. Each sector's outline is walked from its sides into closed loops, with holes. Broken sectors
    (an unclosed loop, a line with the same sector on both sides) are mended or reported with the
@@ -116,8 +116,8 @@ that only block monsters or only the player. Each is a rule in the converter wit
 
 ## Sprite monsters and sprite weapons
 
-- **Figures**: a sprite family reads into `kits/morph`'s sprite form with eight rotations and
-  their mirrors, and the engine's sprite pass (`engine/render/sprites.hpp`) stands it `upright` and
+- **Figures**: a sprite family reads into the engine's set of frames with sides and
+  mirrors (M61af), and the engine's sprite pass (`engine/render/sprites.hpp`) stands it `upright` and
   picks the rotation from the angle between the eye and the figure's heading. Under free aim a
   figure seen from far above looks flat; classic enhance can add a generated depth for its light,
   and a figure stays a picture by design.
@@ -164,12 +164,13 @@ a game, and the module hands it names, tables, limits and callbacks.
 
 | Layer | The family's pieces | Licence, and what may be read for it |
 | --- | --- | --- |
-| Engine | The lump directory (`IWAD`/`PWAD`, its marker ranges) beside the wad reader in `engine/vfs`; the MIDI sequencer, the compact MIDI form and an FM voice in `engine/audio`, beside the music player | MPL: written from the public format specifications and the FM chip's datasheet only, never from the game's source (`clean-room` skill when a behaviour is only in the source) |
+| Engine | The lump directory (`IWAD`/`PWAD`, its marker ranges) beside the wad reader in `engine/vfs`; the MIDI sequencer, the compact MIDI form and an FM voice in `engine/audio`, beside the music player; sprites with sides, recolouring, the shadow look and the held layer (M61af); palette pictures through light tables (M61ag); the low stage, runs of pictures and the melt (M61ah); fixed point (M61ai); the line map and typed words (M61aj); sound rules as data (M61ak) | MPL: written from the public format specifications and the FM chip's datasheet only, never from the game's source (`clean-room` skill when a behaviour is only in the source) |
 | Shooter kit (`genres/shooter`) | Unchanged: the movers kit runs the sector machine's brush models, the rules runner's seam takes the module's rules, `map_spec` and the bots' view see the converted map | GPL-2.0-or-later, as today |
 | Bots (`kits/shooterbots`) | Unchanged: the nav is built on the converted brush map as on any other; the game's arsenal and maps' book come from the module | GPL-2.0-or-later |
 | Classic (`games/shooters_edge/classic`) | The content row (`content/profile.hpp`) and load order for the family's archives; its items' roles in `item_roles` (the game's `Reads` and `Spawns` lists); its palettes and light maps (14 palettes, 34 light levels) beside Quake's one palette and 64 | GPL-2.0-or-later |
-| `kits/gen1` (new, GPL) | The column-post pictures, wall textures built from patches, flats, sprites with their eight rotations and mirrors, and sounds, read from lumps; the map reader with refusals by line; the converter to the compiler's source; the sector machine; the state machine a thing runs on; the 2D collision, sight, auto-aim and monster walk; the quality-0 picture | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
-| `kits/morph` | Its sprite form gains rotations, so the sprite pass and remix take the family's figures like any other sprite | GPL-2.0-or-later |
+| `kits/gen1` (new, GPL) | The column-post pictures, wall textures built from patches, flats, sprite names and sounds, read from lumps into the engine's types; the map reader with refusals by line, filling `kits/sectors`' form; the state machine a thing runs on; the 2D collision, sight, auto-aim and monster walk; the exact rules of the quality-0 picture, handed to the engine | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
+| `kits/sectors` (new, GPL) | Rooms and walls in a form that names no game (M61al), the converter to the compiler's source (M61h), the machine that moves floors, ceilings and lights (M61k); room left for sloped floors and rooms over rooms, which Duke Nukem 3D has | GPL-2.0-or-later (`LICENSE.md`) |
+| `kits/morph` | Its sprites are handed to the same set of frames and sides, so remix takes the family's figures like any other sprite | GPL-2.0-or-later |
 | `games/shooters_edge/enhance` | The upscaler, depth and glow on sprites and flats; its switches in `games/shooters_edge/classic/enhance_switches.hpp` | GPL-2.0-or-later |
 | Game module (`games/shooters_edge/games/doom/`, `SE_GAMES=doom`) | Its row of the module table; its rules, monsters and their thinking, weapons' numbers, the specials' table, animated textures and switch pairs by name, its menus and status bar, its settings in its own layer, its input demo format (`.lmp`) | GPL-2.0-or-later (`LICENSE.md`); the source is read directly. Includes plugins only, never another game's module |
 

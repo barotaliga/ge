@@ -141,9 +141,10 @@ the host's figures have, at the host's pixel size and in its palette. A sprite i
 
 ## What the three sprite games share, and what each says
 
-**Shared, written with Doom's port** (`kits/morph`'s sprite form, `kits/gen1`, `classic/`): pictures
-with an origin and views, runs of frames in a game's own ticks, the held layer, the upright
-figure with its views, light and shadow, the sector machine, the monster's box and head share.
+**Shared, written with Doom's port.** In the engine: pictures with an origin and sides, the upright figure, its
+light and shadow, the held layer, runs of frames in a game's own ticks, palette light, the low stage (M61af to
+M61ah, M61c). In `kits/sectors`: rooms and walls, their 3D form, the machine that moves them (M61al, M61h,
+M61k). In `classic/`: the monster's box and head share.
 
 | | Doom and Doom II (M61) | Wolfenstein 3D (M112) | Duke Nukem 3D (M113) |
 | --- | --- | --- | --- |

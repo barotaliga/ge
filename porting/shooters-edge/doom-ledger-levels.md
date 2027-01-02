@@ -33,11 +33,11 @@ Starting missing count, 2027-01-02: 34 (34 at rank 3).
 | boom.lines.more | the new fixed line kinds | every trigger for every old effect, silent and line-to-line teleports, lines that stop or push | module | M61ad | missing | rank 3 |
 | boom.rooms.general | room kinds made of bits | light, damage, secret, friction and wind in one number | gen1 | M61ad | missing | rank 3 |
 | boom.heights | false floors and ceilings | deep water and bridges by a second room's heights, seen from below and above, with its own colours | gen1 | M61ad | missing | rank 3 |
-| boom.lights | floor and ceiling light from another room | each told by a line | gen1 | M61ad | missing | rank 3 |
-| boom.scroll | pictures and bodies carried | walls, floors and ceilings that slide, steady or by a moving room | gen1 | M61ad | missing | rank 3 |
+| boom.lights | floor and ceiling light from another room | each told by a line | sectors | M61ad | missing | rank 3; on the neutral form (M61al) |
+| boom.scroll | pictures and bodies carried | walls, floors and ceilings that slide, steady or by a moving room | sectors | M61ad | missing | rank 3; on the neutral form (M61al) |
 | boom.friction | ice and mud | by a line's length | gen1 | M61ad | missing | rank 3 |
 | boom.push | wind, currents and pull | by a line or a thing | gen1 | M61ad | missing | rank 3 |
-| boom.glass | walls seen through | with a table for the mixing | gen1 | M61ad | missing | rank 3 |
+| boom.glass | walls seen through | with a table for the mixing | sectors | M61ad | missing | rank 3; on the neutral form (M61al) |
 | boom.sky | a sky given to rooms by a line | MBF's way, turned if asked | gen1 | M61ad | missing | rank 3 |
 | boom.lumps | moving pictures and switches as lumps | `ANIMATED` and `SWITCHES` replace the built-in lists | gen1 | M61ad | missing | rank 3 |
 | boom.colormaps | extra light tables | between their own markers, used under water | gen1 | M61ad | missing | rank 3 |
@@ -45,7 +45,7 @@ Starting missing count, 2027-01-02: 34 (34 at rank 3).
 | boom.dehacked | patches of things, states, weapons and words | `DEHACKED` lumps and files in the old and the named form | module | M61ad | missing | rank 3 |
 | boom.things | the pusher, the puller and the dog | and friendly monsters that fight for the player | module | M61ad | missing | rank 3 |
 | boom.options | the pack's own choices | MBF's `OPTIONS` lump | module | M61ad | missing | rank 3 |
-| boom.convert | these levels in real 3D | deep water as liquid, bridges as solids, glass as glass | gen1 | M61ad | missing | rank 3 |
+| boom.convert | these levels in real 3D | deep water as liquid, bridges as solids, glass as glass | sectors | M61ad | missing | rank 3; on the neutral form (M61al) |
 | boom.slopes | extended forms of the tree | the forms newer map builders write | gen1 | M61ad | missing | rank 3 |
 
 ## Level packs of today: MBF21, UMAPINFO, UDMF and ID24 (`modern.*`)

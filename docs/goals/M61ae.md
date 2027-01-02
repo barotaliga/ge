@@ -6,7 +6,7 @@ Priority: 25
 Phase: 1.5
 
 Asked for by the owner on 2027-01-02, in this port and not after it. Its items are the rows marked `M61ae` in
-`porting/shooters-edge/doom-ledger-levels.md` (8 missing when it was split).
+`porting/shooters-edge/doom-ledger-levels.md` (8 missing on 2027-01-02).
 
 - **Written in:** kits/gen1, the module; the thread works under GPL-2.0-or-later, from the standards' published texts.
 - **Starts after:** M61ad.

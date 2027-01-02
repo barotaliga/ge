@@ -4,7 +4,7 @@ Reference: repository niclaslindstedt/doom, commit 500b7f3b1d2cedd1a3359f51d56ec
 
 This half: the rules of a fight, and every thing a map can hold. A run of pictures is written as letters with the tics each is shown; `*` is a picture at full light, no number is a picture that stays.
 
-Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
+Columns: **home** is where the piece is built (`engine`, `gen1` for `kits/gen1`, `sectors` for `kits/sectors` (rooms and walls of any sector game), `classic` for the layer every classic game shares, `module` for `games/shooters_edge/games/doom/`); **row** is the roadmap row that builds it (`docs/goals/M61.md`). Rank 1 is needed to play E1M1 from start to exit, rank 2 for the whole of Doom, rank 3 for Doom II, remix, the modern picture and the last shared features.
 
 ## Totals
 
@@ -123,14 +123,14 @@ Starting missing count, 2027-01-02, against main `7807752a`: 245 (185 at rank 1,
 | item.map | computer map | until the level ends | module | M61r | missing | rank 2 |
 | item.keys | six keys | card and skull in three colours, either opens; stay in a net game | module | M61k | missing | rank 1 |
 | item.count | items counted | bonuses, spheres and powers count toward the level's items | module | M61o | missing | rank 1 |
-| item.respawn | things come back | 30 seconds after, in the second deathmatch; never spheres of invulnerability and invisibility | module | M61u | missing | rank 2 |
+| item.respawn | things come back | 30 seconds after, in the second deathmatch; never spheres of invulnerability and invisibility | classic | M61u | missing | rank 2; Quake and Quake III Arena each have their own: one shared piece, times handed in |
 | item.lent | its items as rows the other games take | by role, with pictures, words and sounds | classic | M61a | missing | rank 3 |
 
 ## How a monster thinks (`ai.*`)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| ai.state | a thing is a run of pictures | each state has a picture, a time in tics, an action and the next state; a state may last for ever or nothing | gen1 | M61n | missing | rank 1 |
+| ai.state | a thing is a run of pictures | each state has a picture, a time in tics, an action and the next state; a state may last for ever or nothing | gen1 | M61n | missing | rank 1; the runs of pictures are the engine's (`engine.runs`); what a step does is the kit's |
 | ai.look | waiting | looks for a player in sight ahead, or behind when nearer than 64, or wakes at a noise; a mark on the thing makes it wait for sight even after noise | gen1 | M61n | missing | rank 1 |
 | ai.look.order | which player is found | looks at two players a try, going round | gen1 | M61n | missing | rank 1 |
 | ai.chase | walking after its target | 8 ways of walking, turned toward a step of 45 degrees at a time, a new way after a few steps or at a wall, the straight way first and back last | gen1 | M61n | missing | rank 1 |
