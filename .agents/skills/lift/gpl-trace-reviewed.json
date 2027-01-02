@@ -486,6 +486,12 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, names, numbers: the 256 numbers a recording of the first engine generation is played with. The file format fixes them: a recording holds only the players' commands, and with any other number in the list the same commands play another game. One array of data under the origin's copyright line and nothing else in the file; the two counters that walk it are our code in gen1/numbers"
+    },
+    {
+      "file": "kits/gen1/stock/line_rows.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: the kinds of lines a map file names, in rising order with the gaps the format has (78 and 85 are none). A map says what a line does by this number alone, so a row under another number is another door. What each kind does stands beside it in rows of our own (who sets it off, how often, which order of the one machine it gives), built from written facts and held to the original's answers in tests/golden/gen1_stock_rooms.txt"
     }
   ]
 }

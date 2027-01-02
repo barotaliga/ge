@@ -231,7 +231,7 @@ int course_line(const Map& course, int kind) {
   return kNone;
 }
 
-std::vector<std::string> run_rooms_course(const Map& course, std::vector<CourseAct> acts,
+std::vector<std::string> run_rooms_course(const Map& course, const std::vector<CourseAct>& acts,
                                           int tics) {
   Run run;
   run.play = make_play(make_level(course));

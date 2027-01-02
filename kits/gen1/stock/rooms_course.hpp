@@ -39,7 +39,8 @@ struct CourseAct {
 
 // Plays it for `tics`, or to an exit, and returns a line for each change, sorted within a tic:
 // "36 room 3 floor 2031616".
-std::vector<std::string> run_rooms_course(const Map& course, std::vector<CourseAct> acts, int tics);
+std::vector<std::string> run_rooms_course(const Map& course, const std::vector<CourseAct>& acts,
+                                          int tics);
 
 // What a run told, in short, as it is kept of the original's.
 struct CourseDigest {
