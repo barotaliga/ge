@@ -8,7 +8,7 @@ and the day (new snow, settling, tracks filling in, grooming, melt and crust), a
 heard from the same numbers.
 
 The roadmap rows are M29a–M29k in [`goals.md`](goals.md); each row's status is
-`goals/M29<x>.md`. This page is the design those rows build to. Every number in it is a
+`goals/M29<x>.md`. Built are M29a to M29e; drawing it (M29f, g), its spray and sound (M29h) and the rest are open, and there this page is the plan. Every number in it is a
 starting value: the row that builds it measures it in its lab and corrects it here.
 
 ## What the games ask of it

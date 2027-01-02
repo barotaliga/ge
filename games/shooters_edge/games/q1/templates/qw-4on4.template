@@ -1,0 +1,30 @@
+topic: qw-4on4
+title: QuakeWorld, teams of four
+about: Two teams of four, twenty minutes, five more while it is tied: the league match of QuakeWorld.
+game: q1
+kind: qw
+source: QHLAN 2026's rules (https://www.quakeworld.nu/wiki/QHLAN2026/Tournament_Info)
+source: The guide to the modes (https://www.quakeworld.nu/guide/gamemodes)
+note: A team is everybody with the same team name (team red in the console).
+---
+sv_hostname "QuakeWorld, teams of four"  // the name in the server list
+sv_maxclients 8                          // who plays
+sv_maxspectators 8                       // who watches, a TV among them
+sv_map dm3                               // the first map
+sv_maprotation "dm2 e1m2 dm3"            // the maps after it, in turn
+deathmatch 1                             // 1: a weapon taken is gone for 30 s
+teamplay 2                               // 2: a shot at your own team hurts it, 1: it does not
+sv_teamsize_min 3                        // the fewest in a team before a match starts
+timelimit 20                             // minutes
+fraglimit 0                              // none: the clock ends it
+sv_overtime 1                            // a tie plays on
+sv_overtime_minutes 5                    // for that long, again while it is still tied
+sv_pauses 1                              // how many timeouts a side may call in a map
+sv_lockjoin 1                            // nobody new joins a match that is played
+sv_lobby 1                               // the map warms up until everybody typed ready, then the match
+sv_countdown 10                          // the seconds counted down before it
+sv_intermission 15                       // the seconds the scores stay up
+sv_autorecord 1                          // each match recorded, into demos/
+sv_antilag 2                             // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                                // the most moves a second, as leagues play
+// sv_ruleset smackdown                  // only players who keep to the league's ruleset in their own game

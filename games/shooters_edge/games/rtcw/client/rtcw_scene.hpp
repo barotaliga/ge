@@ -35,11 +35,14 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "gen3/figure.hpp"
+#include "shooters_edge/client/figures/moved_body.hpp"
+#include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_beams.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_bolts.hpp"
@@ -123,6 +126,8 @@ struct RtcwSceneFigure : ge::classic::RtcwFigureTold {
   // An older game's monster in his place (rtcw_guest_scene.hpp), and the frame it is in; 0:
   // himself.
   int32_t guest = 0, guest_frame = 0;
+  ToldDeath death{};                         // a film's: how it died and how long ago
+  std::shared_ptr<const MovedBody> moved{};  // a film's: its face and limbs as that has them
 };
 
 // What such a monster fired that strikes at once: a rail, or its lightning or tongue.

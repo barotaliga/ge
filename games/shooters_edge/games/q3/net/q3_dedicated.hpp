@@ -45,6 +45,8 @@ struct Q3Serve;
 constexpr uint16_t kPortQ3 = 27960;
 
 const ge::server::ServerGame& q3_dedicated_game();
+// Its row for `sesv --scale` (net/scale_games.hpp).
+ge::server::ScaleEntry q3_scale();
 // The settings the server keeps beside its rules' (`sv_pure`, `sv_maxrate`, `sv_master1`...), made
 // with no game, as entries for the reference manual in `layer` (NetModule::server_manual).
 std::vector<ge::console::ManualEntry> q3_server_manual(std::string_view layer);

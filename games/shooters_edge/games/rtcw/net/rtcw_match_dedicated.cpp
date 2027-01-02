@@ -120,6 +120,7 @@ void bind_own_settings(Game& g) {
   bind_bot_settings(g.cvars, g.roster);
   rtcw_other_maps_bind(g.cvars, g.others);
   rtcw_owner_bind(g.owner, g.cvars);
+  bind_gen3_voice(g.cvars, g.serve.voice.set);
   g3::bind_match_log(g.cvars, g.log, "");
 }
 
@@ -604,6 +605,7 @@ gs::ServerGame made() {
   s.default_port = kPortRtcw;
   s.default_map = kFirstMatchMap;
   s.base_dir = "main";
+  s.scope_names = "rtcw";
   s.create = create;
   s.destroy = [](void* game) {
     Game& g = of(game);

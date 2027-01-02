@@ -358,6 +358,15 @@ void add_gate(con::Cvars& v, RtcwRulesSettings& set) {
           .kind = con::CvarKind::text,
           .values = "\"\": none (the default); a line"},
          &set.motd);
+  v.bind({.name = "g_hostPlays",
+          .fallback = "",
+          .flags = con::kServer,
+          .help = "The side, class and weapon a played recording of someone's controls joins with.",
+          .kind = con::CvarKind::text,
+          .values = "\"\": what you last picked (the default); three numbers, as mp_team, "
+                    "mp_playerType and mp_weapon count",
+          .related = "mp_team mp_playerType mp_weapon"},
+         &set.host_plays);
 }
 
 void add_bodies(con::Cvars& v, RtcwRulesSettings& set) {

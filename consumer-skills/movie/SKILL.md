@@ -90,7 +90,8 @@ last save name it on the command line (`+set r_quality 10`, the best; 0 is the p
 | `movie_pack night` | `night.gesz`: the film with all its files and a checksum of each, to pass on; whoever plays it is told of a damaged or missing file, and of a map that is another version than yours |
 
 Tell the player how: start the game, open the console (the key left of 1) and type the line. The video lands in
-`movies`, which `<game's CLI> path` shows.
+`movies`, which `<game's CLI> path` shows (name the game there too when the program plays several). Saved on Linux,
+it does not open on a phone: § When it goes wrong has the one `ffmpeg` line that mends it.
 
 ## A whole film
 
@@ -236,7 +237,7 @@ scene "Everything they do"
   knox plays wave                     # an animation of its figure, once
   knox plays fall and stays           # and its last picture kept
   rook holds shotgun                  # or: holds nothing
-  rook fires at crate
+  rook fires at crate                 # a rocket launcher's rocket flies and bursts there: no `effect rocket` beside it
   crate moves to 60 200 40 over 3 evenly     # carried, not walked: a lift, a flying thing
   rook jumps to desk high 60          # one throw through the air, its top 60 over the higher end
   rook stands                         # stops what it is doing

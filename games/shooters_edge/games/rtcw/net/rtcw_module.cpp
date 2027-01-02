@@ -79,7 +79,6 @@ constexpr void answer_nothing(NetModule& m) {
   unanswered(m.remote_settings);
   unanswered(m.remote_frame);
   unanswered(m.remote_teleporters);
-  unanswered(m.remote_live_mic);
 }
 
 // The player of the window that hosts the game, in the rules the server runs (a recording of the
@@ -132,7 +131,9 @@ bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& a
   // recording's own.
   const int32_t sent = rtcw_joined(rtcw_remote(r), [](const auto& q) { return q.move_time; });
   int32_t& done = rules.game.clients[size_t(slot)].command_time;
-  done = std::max(done, sent);
+  // A clock far ahead of the server's would hold him still until the server caught up.
+  constexpr int32_t kOnTheirWayMs = 200;
+  done = std::max(done, std::min(sent, rules.game.level_time + kOnTheirWayMs));
   return true;
 }
 
@@ -167,8 +168,14 @@ void serve_past_opening(const Remote& r, void* served) {
   }
   if (!sideless) return server::rtcw_rules_typed(rules, slot, {"cameraInterrupt"});
   const auto kept = [&r](const char* name) { return gen3_remote_detail::setting_text(r, name); };
-  const std::string asks =
-      menu::RtcwMatchPick::kept(kept("mp_team"), kept("mp_playerType"), kept("mp_weapon")).asks();
+  // One cut from a match that was watched names the watched player's, not what was picked here.
+  const std::vector<std::string_view> named = ge::gen3::split_words(rules.set.host_plays);
+  const menu::RtcwMatchPick pick =
+      named.size() == 3
+          ? menu::RtcwMatchPick::kept(std::string(named[0]), std::string(named[1]),
+                                      std::string(named[2]))
+          : menu::RtcwMatchPick::kept(kept("mp_team"), kept("mp_playerType"), kept("mp_weapon"));
+  const std::string asks = pick.asks();
   server::rtcw_rules_typed(rules, slot, ge::gen3::split_words(asks));
 }
 
@@ -184,6 +191,9 @@ constexpr void answer_joined(NetModule& m) {
   m.remote_foot = &foot;
   m.remote_spectator = &on_spectator;
   m.remote_status = &status;
+  m.remote_live_mic = [](const Remote& r) {
+    return rtcw_joined(rtcw_remote(r), [](const auto& q) { return q.shared.voice_on; });
+  };
   m.remote_stop = &rtcw_remote_stop;
   m.remote_free = &freed;
   m.remote_multiplayer = [](const Remote& r) {

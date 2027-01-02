@@ -1,8 +1,8 @@
 # Networking
 
 How games on this engine play together over a network: the design `engine/net` is built to,
-the decisions behind it, and the order it lands in (`docs/goals.md` M17). Where a part is not
-built yet, this page is the plan. Change it in the same PR that changes the plan.
+the decisions behind it, and the order it was built in (`docs/goals.md` M17). It is built and the games play over it; still open
+is Fall Line's own multiplayer (M17k).
 
 ## What a game asks of the network
 
@@ -1100,4 +1100,4 @@ player picks the map and their skier, and the host starts it. Races are not part
 uses, so G4 holds: the free ride (up to 32 skiers on one mountain, the server authoritative,
 each client predicting its own skier and interpolating the others), the lobby,
 teams for the hunt, chat, private messages and voice, and an account with friends to invite. Its message ids, its snapshot's fields and
-its lobby settings live in `games/fall_line/net/` (M17k).
+its lobby settings will live beside its other code, in `games/fall_line/` (M17k, open).

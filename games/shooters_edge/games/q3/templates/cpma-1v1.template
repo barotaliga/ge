@@ -1,0 +1,21 @@
+topic: cpma-1v1
+title: CPMA, duel
+about: Two players, the others wait in line, with Challenge ProMode's movement and weapons.
+game: q3
+kind: q3
+mod: cpma
+get: Free: Challenge ProMode Arena 1.53 and its map pack from https://playmorepromode.com/downloads, unpacked into cpma/ beside baseq3/ (the maps' pk3 files go into baseq3/). It does not start without the map pack.
+mod-sets: g_gametype sv_lobby g_dowarmup
+mod-settings: mode_start server_gameplay
+source: Challenge ProMode's guides (https://playmorepromode.com/guides)
+source: The maps of a CPM duel cup, November 2026 (https://www.plusforward.net/post/101224/)
+note: CPMA asks the public master servers by itself to list the server. To keep it private, close its port to the internet or use --private.
+note: Its settings for a mode are in cpma/modes; players ready up in the game (readyup).
+---
+sv_hostname "CPMA, duel"  // the name in the server list
+sv_maxclients 8           // who plays and who watches
+sv_map cpm22              // the first map
+sv_maprotation "cpm24 cpm15 pro-q3dm6 pro-q3tourney4 cpm22"  // the maps after it, in turn
+set mode_start "1V1"      // the mode the mod starts in
+set server_gameplay CPM   // CPM: the mod's own fast movement and weapons; CQ3, VQ3: the game's own
+pmove_fixed 1             // the moves in steps of one length, so a jump is the same at any frame rate

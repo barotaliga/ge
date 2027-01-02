@@ -51,10 +51,10 @@ edges. `docs/shooters-edge.md` is the design;
 | `shooterbots/hops.hpp/.cpp` | A track (a demo's player, a bot's run) read as a bunny hopper's: velocity, ground, chained jumps, the air's turn against `max_turn`, the view's lag, the summary |
 | `games/shooters_edge/labs/se_moves_lab.cpp`, `se_hop_lab.cpp`, `move_study.hpp`, `wire_view.hpp`, `wire_inside.hpp` | The `se-moves` and `se-hop` labs: a demo's player on a real map as wireframes (above, at an angle, from inside), his trips against the pilot's ways, tricks flagged |
 | `games/shooters_edge/labs/se_kills_lab.cpp` | The `se-kills` lab: many demos of one map compiled into kill lines and rocket flights over its wireframe, gold shots (xyz) by weapon, heat of deaths and landings, `gold.tsv` for bots |
-| `games/bot/runs/pilot_run.hpp`, `labs/se_pilot_lab.cpp`, `labs/nav_top.hpp` | The pilot's runs on the nav course and the server's arena, and the `se-pilot` lab: trails from above, times against proven, humanness |
+| `bot/runs/pilot_run.hpp`, `labs/se_pilot_lab.cpp`, `labs/nav_top.hpp` | The pilot's runs on the nav course and the server's arena, and the `se-pilot` lab: trails from above, times against proven, humanness |
 | `shooterbots/senses.hpp/.cpp` | The bot's senses: what a client is sent (`client_view`), sight in the view's cone by the hull trace, the sounds heard, contacts on `ai/memory` |
 | `shooterbots/aim.hpp/.cpp`, `shooterbots/bot.hpp/.cpp` | Aim by skill on `ai/hands`, `aim_angles`, `turn_axes`; the bot: the pilot with senses and aim, a slot's command source |
-| `games/bot/runs/duel_run.hpp`, `labs/se_senses_lab.cpp` | The watched duel (a seer and a runner on the arena, the truth kept beside) and the `se-senses` lab |
+| `bot/runs/duel_run.hpp`, `labs/se_senses_lab.cpp` | The watched duel (a seer and a runner on the arena, the truth kept beside) and the `se-senses` lab |
 | `bot/brain/fighter.hpp/.cpp`, `fight_run.hpp/.cpp`, `labs/se_bots_lab.cpp` | The fighter on the baseline mod (stats, items timed, mode, goal, weapon, trigger) and four of them played on the arena; the `se-bots` lab |
 | `shooter/toss_recording.hpp/.cpp` | The thrown-entity vectors (`tests/golden/shooter_toss_recording.txt`) and their replay |
 | `games/shooters_edge/sim/` | The native program (`rules`), the test arena, the scripted match (`run_match`) |

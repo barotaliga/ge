@@ -256,6 +256,14 @@ TEST(a_key_held_for_a_part_of_the_frame_moves_by_that_part) {
   CHECK(told > 10);
 }
 
+TEST(a_watched_match_is_hosted_again_as_it_was) {
+  auto m = std::make_unique<Match>();
+  if (!m->open(true)) return;
+  watch_him(*m);
+  const std::string host = row().rules(m->watcher->demo);
+  CHECK_MSG(host.starts_with("g_gametype \"5\"") && host.ends_with("g_hostPlays \"0 0 3\""), host);
+}
+
 TEST(a_match_that_keeps_its_players_inputs_tells_nobody) {
   auto m = std::make_unique<Match>();
   if (!m->open(false)) return;

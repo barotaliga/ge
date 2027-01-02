@@ -1,0 +1,18 @@
+topic: qw-rocket-arena
+title: Rocket Arena
+about: The players wait in line: two fight with everything they can hold, the winner stays.
+game: q1
+kind: qw
+mod: arena
+get: Rocket Arena 1.2: its server files (qwprogs.dat) and its maps (pak0.pak) together in arena/ beside id1/. Each player needs the maps too.
+source: The mod's own server files (rotate.cfg)
+---
+sv_hostname "Rocket Arena"  // the name in the server list
+sv_maxclients 16            // who plays and waits in line
+sv_maxspectators 4          // who watches
+sv_map dm2arena             // the first map
+sv_maprotation "arenax marena3 unholy bunmoo3 dm2arena"  // the maps after it, in turn
+timelimit 20                // minutes a map
+fraglimit 0                 // none: the clock ends it
+sv_antilag 2                // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                   // the most moves a second, as leagues play

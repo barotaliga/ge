@@ -21,6 +21,9 @@
 // - **Up again**: a player a medic brings back, or a zombie, gets up from where the body lay
 //   (`ease_up`, rtcw_getting_up.hpp), which is gone; one who comes back elsewhere leaves it, and
 //   the corpse the game leaves for him is that body.
+// - **A death a film tells** (`RtcwSceneFigure::death`): in a film's own scene only those fall, as
+//   they are told and whatever v_ragdoll says; the body waits for its bones and is the same at
+//   every showing.
 // - **Drawn** by the drawer every such game shares (client/figures/fallen_meshes.hpp), under this
 // game's
 //   numbers.
@@ -35,6 +38,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -82,6 +86,11 @@ class RtcwFallen {
   bool meet(const RtcwSceneFigure& told, const ge::classic::RtcwFigurePose& pose);
   // `posed`, one `meet` did not take: moved out of the body it is getting up from.
   void ease_up(const RtcwSceneFigure& told, bool bare, ge::classic::RtcwPosedFigure& posed);
+  // `told`, dead as a film tells it, standing in `pose` when it died: true, it lies as a body.
+  bool meet_told(const RtcwSceneFigure& told, const ge::classic::RtcwFigurePose& pose);
+  // The bones of the book's figure `row` with its plates so damaged, waited for, so that a film is
+  // the same at every showing; null: it has none.
+  std::shared_ptr<const Makeup> bones_of(int32_t row, int32_t damage);
   // Whether `entity`'s body came apart just now, so nothing more is thrown for it.
   bool burst_now(int32_t entity) const { return burst_.contains(entity); }
   // The middle of `entity`'s body, map units; false: it has none.
@@ -133,7 +142,7 @@ class RtcwFallen {
   int32_t lay(int32_t entity, const Living& living);
   void get_up(int32_t entity, const Fallen& b);
 
-  bool on_ = false;
+  bool on_ = false, told_ = false;  // `told_`: a film's own scene, whose dead alone fall
   double t_ = 0;
   double eye_[3] = {0, 0, 0};
   const RtcwMaterialRows* materials_ = nullptr;

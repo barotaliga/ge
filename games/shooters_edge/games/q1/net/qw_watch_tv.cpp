@@ -146,8 +146,10 @@ void send_notice(WatchTv& w) {
 
 bool watch_tv_open(WatchTv& w, const gn::Address& bind, const gn::Address& server,
                    const WatchTvConfig& config, std::string& error) {
-  gn::Address any = bind;
-  any.port = 0;
+  // The server is asked from every address of this machine: a node kept to this machine
+  // (--bind=127.0.0.1, as a private hub starts its own) still watches a server elsewhere.
+  gn::Address any;
+  any.family = server.family;
   if (!gn::open_udp_transport(w.up, any, &error)) return false;
   if (!gn::open_udp_transport(w.down, bind, &error)) return false;
   if (config.web_port != 0) {
@@ -166,7 +168,7 @@ void watch_tv_start(WatchTv& w, const gn::Address& server, const WatchTvConfig& 
   w.server = server;
   w.maps.folders = config.map_folders;
   ge::tv::tv_host_init(w.host, {}, w.down, config.max_viewers, config.seed);
-  w.host.source = gn::to_string(server);
+  w.host.source = config.match_of.empty() ? gn::to_string(server) : config.match_of;
   w.host.public_protocol = gn::protocol_id("shooters_edge", 1);
   if (w.has_web) w.host.web = &w.web;
   if (!config.masters.empty())

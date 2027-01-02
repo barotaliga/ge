@@ -395,6 +395,36 @@ what `join --reach` takes, and the answer's next step names the join for the fir
 - `--dry-run` says what would start and starts nothing. A password asked of a host is never
   printed back.
 
+## Servers started as people come
+
+`secli scale` (`games/shooters_edge/cli/scale.cpp`) is for `sesv --scale` (`docs/servers.md` § Servers that start as they
+are needed): `scale init` writes `servers/scaling.cfg` with every setting explained and starts
+nothing, `scale check` reads it as the server's program does and says what would be served on which
+port or the line that is wrong, and `scale` alone tells the program's state file: each game's port,
+its servers and who is on them, what is used, and why no more start. Each takes the file's path when
+it is somewhere else.
+
+## Servers from a template
+
+`secli host templates` and `secli host new` (`games/shooters_edge/cli/host_templates.cpp`) make a server's config for one mode of one
+game or mod, ready for a competition, as `dotnet new` makes a project:
+
+```sh
+secli host templates [words | <name>]
+secli host new ktx-4on4 --name="Ann's league" --map=dm3 sv_antilag=1 --rcon [--as=<name>|--out=<file>] [--dry-run] [--force]
+```
+
+- **A template is one text file** in `games/shooters_edge/games/<id>/templates/`, which nothing lists: front matter (`topic:` its name, `title:`,
+  `about:`, `game:`, `kind:` the game in scaling.cfg, `source:` where the values come from, `note:`; for a mod `mod:` its folder,
+  `get:` where it is from, `mod-settings:` the settings only it knows, `mod-sets:` those it sets itself), a line `---`, then the config, which
+  runs as it stands. There are no placeholders: a parameter replaces the line of the setting it names and keeps its comment.
+- **What is checked:** every setting against the game's server (`console::check_cfg`), before anything is written. A setting the mod would
+  overrule is refused, a password on the command line too: `--rcon` and `--private` make one up in the file, which is then its owner's alone.
+- **Where it goes:** `servers/<name>.cfg` beside the game's server.cfg, so no running server changes; the same file is a kind of play for
+  `sesv --scale`, and the answer holds its scope. `--as=server` and `--as=<port>` write the files a server reads by itself.
+- **A new one:** start it on `sesv`, look at what `secli server info` answers, and name its sources.
+  `tests/shooters_edge_cli_templates_test.cpp` reads every one and holds its settings to the server's.
+
 ## Demos
 
 `secli demos find 9 vs dr` then `secli demos play 1`: a recording is found and the game started on it.

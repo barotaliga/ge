@@ -301,7 +301,7 @@ void tell_bodies(const RtcwScene& scene, DemoFx& fx) {
   fx.game_figures_on = true;
   fx.game_figures.clear();
   for (const RtcwSceneFigure& who : scene.figures)
-    if (!who.dead)
+    if (!who.dead && !who.death.told())
       fx.game_figures.push_back({who.entity + 1, vec(who.origin), who.angles[1], true});
 }
 
@@ -335,6 +335,15 @@ void rtcw_effects_frame(const DemoState& s, DemoFx& fx) {
                 {.release = view->release, .held = kHeld[single ? 0 : 1], .on = rtcw_effects()},
                 fx);
   fx.game_own = s.player + 1;
+}
+
+void rtcw_missiles_at(const DemoState& drawn, std::span<Missile> missiles) {
+  const RtcwDemoView* view = rtcw_demo_view(drawn);
+  if (view == nullptr) return;
+  for (Missile& m : missiles) {
+    const auto f = std::ranges::find(view->scene.flights, m.entity, &RtcwSceneFlight::entity);
+    if (f != view->scene.flights.end()) m.origin = vec(f->origin);
+  }
 }
 
 bool rtcw_shared_ball(const RtcwWornLook& look, const RtcwShared& shared) {

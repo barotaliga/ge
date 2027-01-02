@@ -1,0 +1,26 @@
+topic: q2-midair
+title: Quake II, midair
+about: Two players, where only a rocket that hits a player in the air counts.
+game: q2
+kind: q2
+source: The guide to the modes (https://www.quakeworld.nu/guide/gamemodes), whose midair this is
+---
+sv_hostname "Quake II, midair"  // the name in the server list
+sv_maxclients 2                 // who plays
+sv_maxspectators 8              // who watches
+sv_map q2dm1                    // the first map
+sv_maprotation "q2dm8 q2dm1"    // the maps after it, in turn
+k_midair 1                      // only a rocket that hits a player in the air counts
+dmflags 1040                    // 16 a powerup works at once + 1024 a dead player comes back by himself
+timelimit 10                    // minutes
+fraglimit 0                     // none: the clock ends it
+sv_overtime 1                   // a tie plays on
+sv_overtime_minutes 1           // for that long, again while it is still tied
+sv_lobby 1                      // the map warms up until everybody typed ready, then the match
+sv_countdown 15                 // the seconds counted down before it
+sv_pauses 1                     // how many timeouts a side may call in a map
+sv_pauses_length 300            // and how many seconds each may last
+sv_lockjoin 1                   // nobody new joins a match that is played
+sv_antilag 1                    // bullets, pellets and slugs judged where the shooter saw the others
+sv_autorecord 1                 // each match recorded, into demos/
+// sv_ruleset competition       // only players who keep to the league's ruleset in their own game
