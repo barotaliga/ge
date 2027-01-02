@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -78,7 +79,7 @@ gm::MovieHost::Load FilmPlayer::stage(const gm::Script& script, const gm::FilmFi
     s.maps = map_names(*game->reel.files, packs);
     s.models = files_below(*game->reel.files, packs.models.dir, packs.models.ext);
     const auto list = [](std::vector<std::string>& all, const ge::classic::content::SearchPath& in,
-                         const std::string& dir, const std::string& ext) {
+                         std::string_view dir, std::string_view ext) {
       for (std::string& f : files_below(in, dir, ext))
         if (std::ranges::find(all, f) == all.end()) all.push_back(std::move(f));
     };
