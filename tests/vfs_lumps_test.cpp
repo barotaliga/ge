@@ -83,6 +83,7 @@ int named(const vfs::SearchPath& sp, std::string_view name) {
 
 std::vector<int> firsts(const vfs::SearchPath& sp, const std::vector<vfs::FileRef>& refs) {
   std::vector<int> out;
+  out.reserve(refs.size());
   for (const vfs::FileRef& r : refs) out.push_back(first(sp, r));
   return out;
 }
