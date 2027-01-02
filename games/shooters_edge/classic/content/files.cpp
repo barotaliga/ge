@@ -633,6 +633,9 @@ std::vector<std::string> files_as_listed(const SearchPath& path, std::string_vie
       case ge::vfs::SourceKind::pack:
         for (const ge::vfs::PakEntry& e : src->pak.entries) offer(e.path, 1);
         break;
+      case ge::vfs::SourceKind::lumps:
+        for (const ge::vfs::Lump& e : src->lumps.lumps) offer(e.name, 0);
+        break;
       case ge::vfs::SourceKind::directory:
         for (const std::string& file : src->files) offer(file, 0);
         break;

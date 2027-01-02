@@ -42,6 +42,10 @@ bool holds(const Source& s, const std::string& name) {
       return false;
     case SourceKind::zip:
       return zip_find(s.zip, name) != nullptr;
+    case SourceKind::lumps:
+      for (const Lump& l : s.lumps.lumps)
+        if (folded(l.name) == name) return true;
+      return false;
   }
   return false;
 }
@@ -54,6 +58,8 @@ size_t file_count(const Source& s) {
       return s.pak.entries.size();
     case SourceKind::zip:
       return s.zip.entries.size();
+    case SourceKind::lumps:
+      return s.lumps.lumps.size();
   }
   return 0;
 }
