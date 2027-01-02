@@ -165,6 +165,9 @@ bool gen3_host_open(Gen3Host<EG>& host, ge::net::Transport& socket, const Gen3Ho
     h->offers++;
     return std::string(kOfferWord);
   };
+  host.end.vouched = [h](const gn::Address& from) {
+    return native_front_vouches(h->tunnel.get(), from);
+  };
   host.end.admit = [h](int slot, const std::string& info) -> std::string {
     const gn::Address& from = h->end.slots[size_t(slot)].address;
     if (h->native_only && !gn::tunnel_carried(*h->tunnel, from)) {

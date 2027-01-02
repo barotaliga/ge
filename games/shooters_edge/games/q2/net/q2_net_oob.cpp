@@ -105,6 +105,10 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   // By the host and the number (shooters_edge/classic/protocol/challenges.hpp): a port that moved
   // still finds it.
   const int32_t challenge = std::atoi(w[3].c_str());
+  if (native_front_vouches(s.tunnel.get(), from) &&
+      std::none_of(std::begin(s.clients), std::end(s.clients),
+                   [&](const Q2NetClient& c) { return q2_held(c) && c.address == from; }))
+    ge::classic::challenge_learn(s.challenges, from, challenge);
   switch (ge::classic::challenge_check(s.challenges, from, challenge)) {
     case ge::classic::ChallengeCheck::none:
       return refuse(s, from, "No challenge for address.");

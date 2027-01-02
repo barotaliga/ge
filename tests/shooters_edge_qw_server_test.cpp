@@ -33,6 +33,7 @@
 #include "shooters_edge/games/q1/net/qw_trial.hpp"
 #include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge_front_env.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/partial.hpp"
@@ -608,6 +609,35 @@ TEST(a_token_that_never_comes_is_no_part_of_the_join_ping) {
   CHECK(waited);
   CHECK_MSG(c->stage == cn::ClientStage::active, c->refused);
   CHECK(c->tunnel == nullptr);
+}
+
+// A server that a sleeping port woke never saw the number its client joins with: the port gave it.
+// Who comes by the link is let in; who comes around it, or with no port in front, is not.
+TEST(a_server_behind_a_front_lets_in_who_comes_by_the_link_with_the_fronts_number) {
+  for (const bool behind : {true, false})
+    for (const bool native : {true, false}) {
+      const BehindFront front(behind);
+      auto owned = std::make_unique<Rig>();
+      Rig& rig = *owned;
+      cn::ServerConfig cfg;
+      cfg.native = true;
+      CHECK(rig.start(cfg));
+      gn::Transport ct;
+      auto c = std::make_unique<cn::QwClientEnd>();
+      gn::open_sim_transport(ct, rig.net, gn::sim_address(1, cn::kPortClient));
+      cn::ClientConfig cc;
+      cc.native = native;
+      cn::client_start(*c, ct, gn::sim_address(0, cn::kPortServer), cc, 0);
+      for (int f = 0; f < 600 && c->stage != cn::ClientStage::active; f++) {
+        rig.server.challenges.entries.clear();
+        rig.frame();
+        cn::client_tick(*c, rig.now);
+      }
+      const std::string at = std::string(behind ? "behind a front" : "alone") +
+                             (native ? ", by the link: " : ", plainly: ") + c->refused;
+      CHECK_MSG((c->stage == cn::ClientStage::active) == (behind && native), at);
+      if (behind && native) CHECK_MSG(c->tunnel && gn::tunnel_joined(*c->tunnel), at);
+    }
 }
 
 // sv_download_maxrate: a file goes down to a client at no more bytes a second than it says, in
