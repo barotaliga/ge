@@ -146,6 +146,7 @@ struct ClientEnd {
   bool proof_owed = false;                   // the level told waits for `client_prove`
   int32_t server_message = 0;                // the newest server message read
   int32_t last_packet_ms = 0;
+  int32_t piece_ms = 0;  // when a piece of a message still short of its end last came
 
   // Our commands, by sequence; the server's acknowledgement is `stream.command_acknowledged`.
   std::array<std::string, kReliableCommandsOf<typename G::Records>> commands;
