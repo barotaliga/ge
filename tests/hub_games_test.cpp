@@ -277,6 +277,19 @@ TEST(play_lists_each_games_maps) {
   CHECK(hub_answer(f.p, f.s, "/play/beta/tower", 0, f.site).code == 404);
 }
 
+TEST(play_puts_a_games_maps_in_its_order) {
+  Fixture f;
+  f.s.plays[0].popular_maps = {"yard"};  // "tower" comes before it by name
+  Games again;
+  again.start(f.s, {}, "local", "", false);
+  f.site.games = &again;
+  const std::string h = f.page("/play");
+  CHECK(h.find("<h4>Popular</h4>") < h.find("/play/alpha/yard"));
+  CHECK(h.find("/play/alpha/yard") < h.find("<h4>More maps</h4>"));
+  CHECK(h.find("<h4>More maps</h4>") < h.find("/play/alpha/tower"));
+  CHECK(has(h, "id=\"mapfind\"") && !has(h, "http-equiv"));
+}
+
 TEST(play_leaves_out_a_game_not_played_in_a_page) {
   Fixture f("beta");
   f.site.free_dir = (f.dir / "viewer").string();  // the form for a visitor's own map too

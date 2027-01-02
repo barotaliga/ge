@@ -14,12 +14,6 @@
       "why": "numbers: the test's own round grey levels; a large table of numbers holds them too"
     },
     {
-      "file": "engine/wind/sources.cpp",
-      "name": "source_at",
-      "level": "warn",
-      "why": "struct: a short switch over our three kinds of wind source, each calling its own function, then the length of a vector"
-    },
-    {
       "file": "engine/water/swim.cpp",
       "name": "immersion",
       "level": "warn",
@@ -30,12 +24,6 @@
       "name": "lay_pilot_plan",
       "level": "warn",
       "why": "struct: loops over a track's points with the neighbour before and after, about a skier's line"
-    },
-    {
-      "file": "engine/account/matches.cpp",
-      "name": "bytes_of",
-      "level": "warn",
-      "why": "struct: a string of hex digits turned to bytes (or bytes to hex digits) two digits at a time through a nibble helper; a loop any hex codec is"
     },
     {
       "file": "engine/account/matches.cpp",
@@ -140,12 +128,6 @@
       "why": "struct: the sun's elevation and azimuth from the hour angle, latitude and declination by spherical trigonometry (sin el = sin lat sin dec + cos lat cos dec cos h); a formula"
     },
     {
-      "file": "engine/detail/decals.cpp",
-      "name": "mask_at",
-      "level": "warn",
-      "why": "struct: a dispatch from our own DecalKind to its mask function over polar coordinates: one return a case"
-    },
-    {
       "file": "engine/hops/forward/forward.cpp",
       "name": "hex",
       "level": "warn",
@@ -192,12 +174,6 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, names, numbers: DEFLATE's length and distance base and extra-bit tables, defined by RFC 1951; a source bundles an inflate written from the same standard"
-    },
-    {
-      "file": "engine/lab/labs/accounts_lab.cpp",
-      "name": "service_section",
-      "level": "warn",
-      "why": "struct: a lab section reading its own arguments and building its own table"
     },
     {
       "file": "engine/render/thrown_look.cpp",
@@ -267,12 +243,6 @@
     },
     {
       "file": "engine/mod/signature.cpp",
-      "name": "from_hex",
-      "level": "warn",
-      "why": "struct: a string of hex digits turned to bytes (or bytes to hex digits) two digits at a time through a nibble helper; a loop any hex codec is"
-    },
-    {
-      "file": "engine/mod/signature.cpp",
       "name": "hex_digit",
       "level": "warn",
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
@@ -282,12 +252,6 @@
       "name": "run",
       "level": "warn",
       "why": "numbers: WebAssembly opcode values in the interpreter's dispatch, defined by the WebAssembly specification"
-    },
-    {
-      "file": "engine/mod/wasm/module.cpp",
-      "name": "read_module",
-      "level": "fail",
-      "why": "struct: the WebAssembly binary format's header and section walk (magic, version 1, section ids in order), fixed by the WebAssembly specification"
     },
     {
       "file": "engine/net/address.cpp",
@@ -320,22 +284,10 @@
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
     },
     {
-      "file": "engine/net/http_fetch.cpp",
-      "name": "base64_decode",
-      "level": "warn",
-      "why": "names: Base64's alphabet walked by character range (RFC 4648): the local names acc, bits and pad are what any decoder calls them"
-    },
-    {
       "file": "engine/net/report.cpp",
       "name": "report_from_text",
       "level": "warn",
       "why": "names: a hex digit's value by three character ranges in a local lambda, then pairs of digits folded into bytes with our own error words"
-    },
-    {
-      "file": "engine/net/session_client.cpp",
-      "name": "on_message",
-      "level": "warn",
-      "why": "struct: a switch over our own session message kinds, each read field by field with our own reader"
     },
     {
       "file": "engine/net/session_wire.hpp",
@@ -384,12 +336,6 @@
       "name": "push_text",
       "level": "warn",
       "why": "numbers: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
-    },
-    {
-      "file": "engine/render/frame.cpp",
-      "name": "make_layout",
-      "level": "fail",
-      "why": "struct: WebGPU bind group layout entries filled per slot kind from our own Slot enum: the API's field names decide the shape"
     },
     {
       "file": "engine/render/grade.cpp",
@@ -482,12 +428,6 @@
       "why": "numbers: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
     },
     {
-      "file": "engine/ui/raster.cpp",
-      "name": "blend_layer",
-      "level": "warn",
-      "why": "struct: a switch over our own Blend modes, each case scaling the colour by its weight and calling one of our blend helpers; the shape any per-mode compositor has"
-    },
-    {
       "file": "engine/ui/raster.hpp",
       "name": "(file scope)",
       "level": "warn",
@@ -552,12 +492,6 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "skeleton: a log's switch over event kinds, each case one call"
-    },
-    {
-      "file": "games/fall_line/sim/gunfire_body.cpp",
-      "name": "part_of",
-      "level": "warn",
-      "why": "skeleton: a switch from our own bone names to our own body parts"
     },
     {
       "file": "games/fall_line/kits/mountain/labs/gpu_forest_lab.cpp",
@@ -698,12 +632,6 @@
       "why": "struct: a list of ifs, one pair of the graphics API's blend factors a line, each to a name of ours. A lookup over a fixed vocabulary, an idiom"
     },
     {
-      "file": "engine/capture/va_sim.cpp",
-      "name": "sim_attributes",
-      "level": "warn",
-      "why": "struct: a switch over the video API's attribute names in a test double, a value each. The API's own vocabulary"
-    },
-    {
       "file": "engine/save/file.cpp",
       "name": "read_header",
       "level": "warn",
@@ -714,6 +642,90 @@
       "name": "menu_input",
       "level": "warn",
       "why": "struct: early returns over a click's row, all calls to functions of ours; 35 tokens alike in shape alone. An idiom"
+    },
+    {
+      "file": "engine/account/names.cpp",
+      "name": "name_char",
+      "level": "warn",
+      "why": "names: a check that a word holds only letters, digits and a few signs, the plain character ranges"
+    },
+    {
+      "file": "engine/ui/menu.cpp",
+      "name": "Menu::input",
+      "level": "warn",
+      "why": "numbers: the lead byte bounds UTF-8 defines, highest first; a large table of bytes holds them too"
+    },
+    {
+      "file": "tests/vfs_rar_packed_test.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the bytes of two small archives the test unpacks, as the format lays them out"
+    },
+    {
+      "file": "engine/console/cfg_lines.cpp",
+      "name": "plain_word",
+      "level": "warn",
+      "why": "names: a check that a word holds only letters, digits and a few signs, the plain character ranges"
+    },
+    {
+      "file": "engine/hub/map_backends.cpp",
+      "name": "map_fetch_name_ok",
+      "level": "warn",
+      "why": "names: a check that a word holds only letters, digits and a few signs, the plain character ranges"
+    },
+    {
+      "file": "engine/hub/relay_demos.cpp",
+      "name": "relay_word_ok",
+      "level": "warn",
+      "why": "names: a check that a word holds only letters, digits and a few signs, the plain character ranges"
+    },
+    {
+      "file": "engine/hub/watch.cpp",
+      "name": "viewer_file",
+      "level": "warn",
+      "why": "names: a check that a word holds only letters, digits and a few signs, the plain character ranges"
+    },
+    {
+      "file": "engine/play/record.cpp",
+      "name": "plain_word",
+      "level": "warn",
+      "why": "names: a check that a word holds only letters, digits and a few signs, the plain character ranges"
+    },
+    {
+      "file": "engine/lab/labs/gpu_seeking_bolts_lab.cpp",
+      "name": "views",
+      "level": "warn",
+      "why": "struct: a run of plain assignments filling our lab's own four views"
+    },
+    {
+      "file": "games/fall_line/kits/mountain/mapgen/access_build.cpp",
+      "name": "reckon_access",
+      "level": "warn",
+      "why": "struct: plain loops over our own runs and lifts that look one up by its id"
+    },
+    {
+      "file": "games/fall_line/kits/mountain/app/trees.cpp",
+      "name": "tree_materials",
+      "level": "warn",
+      "why": "struct: a switch over our own tree parts, each setting one colour"
+    },
+    {
+      "file": "tests/core_prng_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "names: the test's golden rows read in turn, and its few short local names"
+    },
+    {
+      "file": "engine/core/json_tree.cpp",
+      "name": "value",
+      "level": "warn",
+      "why": "struct: a JSON value read by its first character, as the format defines it"
+    },
+    {
+      "file": "engine/core/output.cpp",
+      "name": "needs",
+      "level": "warn",
+      "why": "skeleton: a switch from each of our log levels to its verbosity"
     }
   ]
 }

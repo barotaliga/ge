@@ -21,6 +21,7 @@
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/net/tv_seat.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
@@ -33,12 +34,32 @@ namespace cl = shooters_edge::client;
 
 using ReadStatus = bool (*)(const uint8_t*, size_t, ge::net::ServerInfo&);
 
+const std::string* key_of(const ge::net::ServerInfo& info, std::string_view key) {
+  for (const auto& [k, v] : info.keys)
+    if (k == key) return &v;
+  return nullptr;
+}
+
+// The mode the hub files a server's match under, one of its filters' words where it is one of
+// them. A server that names no mode may still say it plays a duel: by the recording it is making
+// (QuakeWorld's match mod, "duel_anna_vs_bo[dm6]...") or as its match's type (Quake II's).
+std::string hub_mode(const ge::net::ServerInfo& info) {
+  if (const std::string* said = key_of(info, "mode"); said == nullptr || said->empty()) {
+    const std::string* demo = key_of(info, "serverdemo");
+    const std::string* type = key_of(info, "match_type");
+    if ((demo != nullptr && demo->starts_with("duel_")) || (type != nullptr && *type == "Duel"))
+      return "1on1";
+  }
+  return net::board_mode(info.mode, info.max_players);
+}
+
 // A query's reader is a plain function and carries nothing, so each place in the modules' table
 // has one of its own, which asks that place's module.
 template <size_t At>
 bool read_as(const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
   const net::NetModule* m = net::net_modules()[At];
   if (!m->asks.query().read_status(data, size, out)) return false;
+  out.mode = hub_mode(out);
   net::mark_tv_seats(out);  // the hub's own TV watches; it is no player
   for (const auto& [k, v] : out.keys)
     if (k == "*game" && pf::find_game(v) != nullptr) return true;

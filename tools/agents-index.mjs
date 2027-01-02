@@ -58,6 +58,8 @@ const LEGACY = [
 // text. Those live in the build files, so the build files are scanned for the marks.
 const BRANDING_FILES = /(^|\/)(CMakeLists\.txt|CMakePresets\.json|[^/]+\.cmake|[^/]+\.plist(\.in)?|AndroidManifest\.xml)$/;
 const BRANDING = /qua[k]e(?!c)|\bdo[o]m\b/i;
+// The lists of module ids: the one place in a build file where a game's whole name is its code.
+const MODULE_IDS = /^\s*set\s*\(\s*(?:se_module_ids|se_defs_ids)((?:\s+[a-z0-9]+)*)\s*\)?\s*$/;
 const ENGINE_TERMS = `Say it in the engine's own terms; a reference belongs in porting/ ` +
   `(${PORTING_MAP} for a file's reference).`;
 const SCAN_LINES = 64;
@@ -94,7 +96,8 @@ function checkLegacy() {
         const m = line.match(re);
         if (m) err(`${file}:${i + 1}`, `names ${what} ("${m[0]}"). ${ENGINE_TERMS}`);
       }
-      const b = build && line.replace(/#.*$/, "").match(BRANDING); // a comment names no product
+      const code = line.replace(/#.*$/, ""); // a comment names no product
+      const b = build && !(MODULE_IDS.test(code) && !/qua[k]e/i.test(code)) && code.match(BRANDING);
       if (b) {
         err(`${file}:${i + 1}`, `puts a classic game's name ("${b[0]}") in a build file, where it would name our product. ` +
           `Use the game's code (q1, qw, q2, q3, doom) in a target, file or package name (docs/shooters-edge.md § The games' names).`);

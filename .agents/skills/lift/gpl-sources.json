@@ -80,6 +80,27 @@
       "licence": "GPL-2.0-or-later"
     },
     {
+      "name": "chocolate-doom",
+      "title": "Chocolate Doom (a community Doom engine that keeps to the original's behaviour)",
+      "repo": "https://github.com/chocolate-doom/chocolate-doom",
+      "commit": "410d96855b5df5410ff591a90efeafa889119224",
+      "licence": "GPL-2.0-or-later",
+      "forkOf": "doom"
+    },
+    {
+      "name": "dosbox",
+      "title": "DOSBox 0.74-3 (an emulator of a DOS machine and its sound cards; the release's tag in a mirror of its history)",
+      "repo": "https://github.com/dosbox-staging/dosbox-staging",
+      "commit": "e164e788f9819d5ab898d705f863e2046baf8b03",
+      "licence": "GPL-2.0-or-later",
+      "exclude": [
+        "src/hardware/mame",
+        "src/dos/scsidefs.h",
+        "src/dos/wnaspi32.h"
+      ],
+      "excludeWhy": "sound chips from another project under their own terms and vendor headers shipped beside the emulator, not its GPL code; nobody here has opened them"
+    },
+    {
       "name": "q2pro",
       "title": "Q2PRO (a community Quake II client and server)",
       "repo": "https://github.com/q2pro/q2pro",

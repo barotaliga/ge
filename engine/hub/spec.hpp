@@ -141,6 +141,10 @@ struct HubGame {
                      std::vector<std::string>& names, std::string& error)>
       preview_files;
   std::function<bool(std::string_view map)> map_shown;
+  // The Play page's order (map_groups.hpp): the maps played most, the most played first, then those
+  // that came with the game, as it lists them; any other map follows by name. Names as the files
+  // have them, lower case; one the hub lacks is passed over, so the lists name all there are.
+  std::vector<std::string> popular_maps, built_in_maps;
   // Whether a match of this game can be played in a page. False (only watched): the Play page and
   // its form for a visitor's own map leave the game out.
   bool played_in_page = true;
@@ -238,8 +242,8 @@ struct HubSpec {
   std::string map_word = "map";
   uint16_t http_port = 28080;  // the hub's web port when none is given
   // THE GAMES, EACH WITH ITS OWN SERVERS AND FILES. Filled, it stands in for `browse`,
-  // `browse_game`, `known_masters`, `map_files` and `map_shown` below, which are read only when it
-  // is empty (a hub of one game). `games` still lists every id `hub_games` takes.
+  // `browse_game`, `known_masters`, `map_files`, `map_shown` and the maps' order below, which are
+  // read only when it is empty (a hub of one game). `games` still lists every id `hub_games` takes.
   std::vector<HubGame> plays;
   // The game's own status protocol (net/server_list.hpp), when its servers speak one the engine's
   // status record does not: `--browse-master` and `--browse-server` list them (browse.hpp). Empty:
@@ -314,6 +318,8 @@ struct HubSpec {
   std::string page_ready, page_break;  // the player is ready, is not (both or neither)
   // Whether a map the packs hold is one to play (a game keeps some models as maps). Unset: all.
   std::function<bool(std::string_view map)> map_shown;
+  // As `HubGame::popular_maps` and `built_in_maps`, for a hub of one game.
+  std::vector<std::string> popular_maps, built_in_maps;
   // A run's input log read into its archive row (archive.hpp § Runs): the game's map, mode,
   // racers and times. Unset: the hub keeps replay files only.
   std::function<bool(std::span<const uint8_t> log, DemoRow& out, std::string& error)> run_row;
