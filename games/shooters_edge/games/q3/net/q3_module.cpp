@@ -21,6 +21,7 @@
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/defs/q3_hub_maps.hpp"
 #include "shooters_edge/games/q3/defs/q3_masters.hpp"
 #include "shooters_edge/games/q3/net/q3_browse.hpp"
 #include "shooters_edge/games/q3/net/q3_dedicated.hpp"
@@ -227,6 +228,8 @@ const NetModule q3_net_module{
              .watchable = [](const ge::net::ServerInfo&) { return true; },  // any may watch
              .plays = &q3_plays,
              .shipped = q3::kShippedMasters},
+    .popular_maps = q3::kPopularMaps,
+    .built_in_maps = q3::kBuiltInMaps,
     .demo_convert = &demo_convert,
     .demo_export = &demo_export,
     .release_defaults = [] { q3_ship_masters(true); },
