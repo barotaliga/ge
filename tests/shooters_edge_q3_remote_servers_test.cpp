@@ -27,6 +27,7 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/games/q3/client/q3_cvars.hpp"
@@ -808,6 +809,106 @@ TEST(only_a_plain_new_pack_of_the_games_own_folder_is_kept) {
   CHECK(files.vfs.sources.size() == mounted && !fs::exists(here / "baseq3" / "junk.pk3"));
   CHECK_MSG(keep_fetched_pack(files, "baseq3/yard.pk3", yard, why), why);
   CHECK(files.vfs.sources.size() == mounted + 1 && fs::exists(here / "baseq3" / "yard.pk3"));
+  ge::test::clear_dir(here);
+}
+
+// Some servers send the game state twice before the first block. The pack is asked for once all the
+// same: asked for twice, such a server waits for good for answers it had before it began anew.
+TEST(a_game_state_told_again_leaves_the_pack_coming_down_alone) {
+  const fs::path there = game_folder("ge_q3_remote_twice_sv", true);
+  const fs::path here = game_folder("ge_q3_remote_twice_cl", true);
+  std::vector<uint8_t> filler(size_t(64) * 1024);
+  for (size_t i = 0; i < filler.size(); i++) filler[i] = uint8_t(i * 31);
+  write_pack(there / "baseq3" / "zz-game.pk3", stored_zip({{"vm/cgame.qvm", text("the newer game")},
+                                                           {"vm/ui.qvm", text("the newer menus")},
+                                                           {"filler.bin", filler}}));
+  Session s;
+  s.window_base = here;
+  s.sends_files = true;
+  s.remote.setting = [](const std::string& name) {
+    return std::string(name == "cl_allowdownload" ? "1" : "");
+  };
+  s.remote.keep_pack = [&](const std::string& name, std::span<const uint8_t> bytes,
+                           std::string& why) {
+    return keep_fetched_pack(s.files, name, bytes, why);
+  };
+  if (!s.open(there, true)) return;
+  const auto asked = [&s] {
+    return std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
+      return line.starts_with("Fetching baseq3/zz-game.pk3");
+    });
+  };
+  for (int i = 0; i < 100 && asked() == 0; i++) s.run(0.05);
+  CHECK(asked() == 1);
+  // Told again before a block came, and once more with some of them in.
+  const Q3Remote& q = q3_remote(s.remote);
+  for (const size_t held : {size_t{0}, size_t{4096}}) {
+    for (int i = 0; i < 100 && q.join != nullptr && q.join->end.fetch.bytes.size() < held; i++)
+      s.run(0.05);
+    CHECK(s.remote.active && q.join != nullptr && !q.fetching.empty());
+    if (q.join == nullptr || q.fetching.empty()) return;
+    q.join->end.events.push_back({ge::gen3::ClientEvent::Kind::game_state, {}, 0});
+    const size_t before = q.join->end.fetch.bytes.size();
+    s.run(0.01);
+    CHECK(q.join->end.fetch.bytes.size() >= before);
+  }
+  s.run(10);
+  CHECK_MSG(asked() == 1, std::to_string(asked()));
+  CHECK_MSG(s.remote.active, s.remote.why);
+  CHECK(fs::exists(here / "baseq3" / "zz-game.pk3") && s.new_levels == 1);
+  remote_disconnect(s.remote);
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
+}
+
+// A server names its packs newest first, and each of them holds the game's program: whatever order
+// they come in, the newest one's is run, as after the next start.
+TEST(packs_fetched_newest_first_are_read_as_the_next_start_reads_them) {
+  const fs::path here = game_folder("ge_q3_remote_order");
+  fs::create_directories(here / "arena9");
+  const auto pack = [](const std::string& word) {
+    return stored_zip({{"vm/cgame.qvm", text(word)}, {word + ".cfg", text(word)}});
+  };
+  write_pack(here / "arena9" / "zz-b.pk3", pack("b"));
+  const gc::content::Profile& q3 = *gc::content::find_profile("q3");
+  gc::content::SearchPath files;
+  std::string why;
+  CHECK_MSG(gc::content::open_game_dir(here.string(), "arena9", files, why, q3), why);
+  const auto program = [](const gc::content::SearchPath& from) {
+    std::vector<uint8_t> out;
+    CHECK(gc::content::mod_file(from, "vm/cgame.qvm", "baseq3", out));
+    return std::string(out.begin(), out.end());
+  };
+  CHECK(program(files) == "b");
+  for (const std::string word : {"d", "c", "a"}) {
+    CHECK_MSG(keep_fetched_pack(files, "arena9/zz-" + word + ".pk3", pack(word), why), why);
+    CHECK_MSG(program(files) == "d", word + " runs " + program(files));
+  }
+  // The base game's pack stays under the mod's, and every file is still found.
+  CHECK_MSG(keep_fetched_pack(files, "baseq3/zz-z.pk3", pack("z"), why), why);
+  CHECK_MSG(program(files) == "d", program(files));
+  for (const std::string word : {"a", "b", "c", "d", "z"}) {
+    std::vector<uint8_t> store;
+    const auto found = gc::content::find_file(files, word + ".cfg", store);
+    CHECK_MSG(std::string(found.begin(), found.end()) == word, word);
+  }
+  gc::content::SearchPath again;
+  CHECK_MSG(gc::content::open_game_dir(here.string(), "arena9", again, why, q3), why);
+  CHECK(again.vfs.sources.size() == files.vfs.sources.size());
+  for (size_t i = 0; i < files.vfs.sources.size() && i < again.vfs.sources.size(); i++)
+    CHECK_MSG(fs::path(files.vfs.sources[i].path).filename() ==
+                  fs::path(again.vfs.sources[i].path).filename(),
+              files.vfs.sources[i].path + " where the next start has " + again.vfs.sources[i].path);
+  // What is kept apart from the install (an older pack fetched) is under its newer one too.
+  fs::create_directories(here / "se" / "arena9");
+  write_pack(here / "se" / "arena9" / "zz-aa.pk3", pack("aa"));
+  gc::content::GameHomes homes;
+  homes.homes.push_back({.install = here.string(), .keeps = (here / "se").string()});
+  gc::content::set_game_homes(homes);
+  CHECK_MSG(gc::content::open_game_dir(here.string(), "arena9", again, why, q3), why);
+  CHECK(again.vfs.sources.size() > files.vfs.sources.size());
+  CHECK_MSG(program(again) == "d", program(again));
+  gc::content::set_game_homes({});
   ge::test::clear_dir(here);
 }
 

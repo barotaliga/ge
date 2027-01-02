@@ -364,7 +364,13 @@ void gen3_ask_packs(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
     q.fetching.clear();
   }
   if (over.gone) return;
-  if (!q.fetching.empty())
+  // A level told again (a server may send its game state twice) while a pack it still wants comes
+  // down: that one goes on. Asked for again, a server opens it anew after it read our words for the
+  // blocks already in, then waits for them for good and sends the same blocks over and over.
+  const auto coming = std::find(q.fetching.begin(), q.fetching.end(), end.fetch.name);
+  if (coming != q.fetching.end())
+    std::rotate(q.fetching.begin(), coming, coming + 1);
+  else if (!q.fetching.empty())
     gen3_remote_detail::fetch_next(q, end, said);
   else
     ge::gen3::client_prove(end);  // the level is played with what is held

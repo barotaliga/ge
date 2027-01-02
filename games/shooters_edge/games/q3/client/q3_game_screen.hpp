@@ -113,7 +113,7 @@ class Q3GameScreen final : public GameScreen {
   hud::Q3HudClock clock_;  // the smooth clock the HUD's turning models and eases run on
   // A mod folder's own client game (q3_cgame_host.hpp), drawn in our HUD's place while it runs.
   bool draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int width, int height);
-  bool hosted_looked_ = false;
+  std::string hosted_from_;  // the pack it was read out of ("" none)
   std::vector<uint8_t> hosted_bytes_;
   std::unique_ptr<Q3Cgame> hosted_;
   ge::console::Cvars hosted_cvars_{false};  // its settings where no console lends them
