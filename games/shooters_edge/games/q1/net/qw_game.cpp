@@ -280,7 +280,8 @@ void console_lines(void* g, std::vector<std::string>& out) {
     game.told_rules = &now;
     game.told = 0;
   }
-  for (; game.told < now.console.size(); game.told++) out.push_back(now.console[game.told]);
+  for (; game.told < now.console.size(); game.told++)
+    out.push_back(ge::classic::plain_log(now.console[game.told]));
   for (std::string& line : game.masters_said) out.push_back(std::move(line));
   game.masters_said.clear();
   if (game.qw) qw_pov_lines(*game.qw, out);

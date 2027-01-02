@@ -36,6 +36,8 @@ struct CaptionLine {
 // digits, the brackets and rules as `[`, `]` and `-`, the dots as `.`, every other control byte
 // dropped, and a colour mark (a caret and the character after it) left out.
 std::string plain_text(std::string_view text);
+// The same for a server's log: carets stay, and so do line ends and tabs.
+std::string plain_log(std::string_view text);
 
 // A line's height in pixels for a picture `height` px tall: 8 px for every 360 lines, at least 8.
 int caption_size(int height);

@@ -87,7 +87,7 @@ bool playlist_tv_shelf(const std::string& folder, ge::tv::Node& node, std::vecto
 // Each demo source listed (this waits on the web: an item's metadata, an archive's directory) and
 // its playlists put on `node`'s shelf, its recordings in `hold`. A source that does not list is
 // said in `log` and left out. False when none of them lists. Each that lists is added to
-// `watching` (when given) to be listed again.
+// `watching` (given when sources are listed again), and there one with no recording yet counts too.
 bool playlist_tv_sources(const std::vector<std::string>& sources, SourceHold& hold,
                          ge::tv::Node& node, std::vector<std::string>& log, std::string& error,
                          std::vector<SourceWatch>* watching = nullptr);
