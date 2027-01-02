@@ -32,7 +32,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | sector.crush | crushing | 10 points every fourth tic with blood, corpses turned to a pool, dropped items removed; a door that is blocked goes back up | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
 | sector.neighbours | heights asked of the rooms beside | lowest, highest, next above, lowest ceiling, over every two-sided line; the next floor asks at most 20 rooms in the original | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
 | sector.tags | lines and rooms joined by a tag | a line moves every room with its tag; a room already moving is left alone | gen1 | M61k | missing | rank 1 |
-| sector.door | doors | 2 units a tic, 8 for the fast ones, open to 4 under the lowest ceiling beside, wait 150 tics | gen1 | M61k | missing | rank 1; the kit holds the machine, the module the numbers and sounds |
+| sector.door | doors | 2 units a tic, 8 for the fast ones, open to 4 under the lowest ceiling beside, wait 150 tics; a door by hand with no room behind it (E3M5, MAP06) does nothing in ours; the original's 64-bit build stops there (measured) | gen1 | M61k | missing | rank 1; the kit holds the machine, the module the numbers and sounds |
 | sector.lift | lifts and platforms | 4 units a tic for a lift, 8 for the fast one, wait 105 tics, half and quarter speeds for the ones that change a picture | gen1 | M61k | missing | rank 1 |
 | sector.floor | floors | 1 unit a tic, 4 for the fast ones | gen1 | M61k | missing | rank 1 |
 | sector.ceiling | ceilings and crushers | 1 unit a tic, 2 for the fast crusher; a slow crusher slows to an eighth when it meets a body | gen1 | M61k | missing | rank 1 |

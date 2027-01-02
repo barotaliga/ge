@@ -204,7 +204,7 @@ Starting missing count, 2027-01-02, against main `7807752a`: 245 (185 at rank 1,
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| thing.place | things stand as the map says | place, way and flags from the map, on the floor or hung from the ceiling; an unknown kind stops the original | gen1 | M61i | missing | rank 1; ours leaves it out with a line |
+| thing.place | things stand as the map says | place, way and flags from the map, on the floor or hung from the ceiling; an unknown kind stops the original; a body made from a thing looks one of eight ways, a number between two going down (measured: MAP26's teleport mark at 250 looks 225) | gen1 | M61i | missing | rank 1; ours leaves it out with a line |
 | thing.barrel | barrel (kind 2035, sprite `BAR1`) | 20 health, 20 wide, 42 high; burst: A*B* 5 (cries), C* 5, D* 10 (bursts), E* 10 | gen1 | M61m | missing | rank 1 |
 | thing.green_armour | green armour (kind 2018, sprite `ARM1`) | does not block; taken by touch, pictures A 6, B* 7 | gen1 | M61i | missing | rank 1 |
 | thing.blue_armour | blue armour (kind 2019, sprite `ARM2`) | does not block; taken by touch, pictures AB* 6 | gen1 | M61i | missing | rank 1 |
