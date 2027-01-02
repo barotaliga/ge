@@ -1,6 +1,6 @@
 ---
 name: audio
-description: "Use for engine/audio in gameengine2 and any sound: the synth (tones, noise, steered layers, sampled voices from recordings, sound files (WAV, FLAC, OGG, MP3) and music streamed from them, buses, echo, limiter, the render ring), spatial sound and the channel limit (channels.hpp), SoundDef and play_def, racks and beds, the meter and WAV, the audio device, Fall Line's bank and beds, and checking a sound by its meters (the synth and audition labs) when nobody can listen."
+description: "Use for engine/audio in gameengine2 and any sound: the synth (tones, noise, steered layers, sampled voices from recordings, sound files (WAV, FLAC, OGG, MP3) and music streamed from them, songs as notes (MIDI, MUS) on an FM card with a game's instrument bank, buses, echo, limiter, the render ring), spatial sound and the channel limit (channels.hpp), SoundDef and play_def, racks and beds, the meter and WAV, the audio device, Fall Line's bank and beds, and checking a sound by its meters (the synth and audition labs) when nobody can listen."
 ---
 
 # Audio
@@ -23,7 +23,11 @@ and the beds a genre shares go in that plugin's `app/` half (`plugins` skill).
 | `rack.hpp` | A bed's layers: built on the first `rack_apply`, steered every frame |
 | `pcm.hpp` | `Pcm` (mono samples at their own rate, the loop) and `read_wav` (8/16-bit PCM, float, extensible, 8 to 32 bits, the loop from `smpl`, `cue ` + `ltxt`, or `cue ` alone) |
 | `sound_file.hpp` | EVERY SOUND FILE COMES THROUGH HERE: WAV, FLAC, OGG (Vorbis) and MP3 told by content. An effect or a film's sound whole (`read_sound_mono`, `read_sound_channels`), a long one a piece at a time (`open_sound`, a `SoundStream`); loops from tags (`LOOPSTART`, `LOOPLENGTH`, `LOOPEND`), no gap in an MP3's; the names a sound may be kept under (`sound_names`, with `vfs::find_any` over a game's archives); `wav_as_flac`. Vorbis and MP3 are libraries: `cmake/SoundCodecs.cmake` |
-| `music.hpp`, `music_console.hpp` | `MusicPlayer`: a track of any of the four decoded as it plays on its own thread into a stereo stream, 1.4 s ahead; a path, or bytes out of an archive. The `music`/`cd` commands over it |
+| `music.hpp`, `music_console.hpp` | `MusicPlayer`: a track of any of the four, or a song with `instruments`, decoded as it plays on its own thread into a stereo stream, 1.4 s ahead; a path, or bytes out of an archive. The `music`/`cd` commands over it |
+| `song.hpp` | `read_song`: a MIDI file or its short form (MUS) as one list of timed events in MIDI's numbers; loop markers `loopStart`/`loopEnd`. Another song format is another reader here that fills the same `Song` |
+| `fm.hpp`, `fm_bank.hpp` | `FmChip`: the two-operator FM chip of the old sound cards in whole numbers at its own 49716 Hz, 18 voices; `read_fm_bank`: a game's `#OPL_II#` bank, 128 programs and 47 drums |
+| `fm_song.hpp` | `open_fm_song`: a `Song` played by a bank on an `FmCard` (9 voices on one channel, or 18 left and right) as a `SoundStream`, so `MusicPlayer` plays it once `instruments(bank, card)` was called. A loop's last notes ring into its beginning |
+| `fm_driver.hpp` | `FmDriver`: what a game's sound library did between notes and chip (loudness, pitch numbers, which note gives way), handed in by `FmCard::driver`. Another game's library is another one beside it, measured first |
 | `synth.hpp` (`sample`) | Sampled voices: a `Pcm` read in 32.32 fixed point with Catmull-Rom interpolation, pitched, looped (`Loop::file`, `once`, `whole`), steered (`sample_set`), stopped with a fade (`sample_stop`), `kMaxSamples` at once, the quietest stolen; `sample_live` from the producer |
 | `channels.hpp` | Sounds in a world: `hear` (gain falling linearly with distance, pan off the listener's right) and `Channels` (an entity's channel replaces, channel 0 stacks, the limit steals the quietest, the inaudible never start, a game's own law of distance, sides and importance through `set_rules`, the listener's own centred, `move` and `update` once a frame; `level` sets a sounding slot's loudness) |
 | `echo.hpp` | `EchoCanceller`: what the speakers played taken out of the microphone, on the game thread; with headphones the microphone passes as it is. It acts only while the echo it expects really comes: a filter's own size says nothing, loud game sound and a voice agree a little by chance |
@@ -84,6 +88,9 @@ after (`perf` skill).
 
 ## Labs
 
+- **`music-fm`** (`engine/lab/labs/music_fm_lab.cpp`): four FM instruments at one note, and a made-up
+  song round and round; `--archive=<wad> --song=<lump>` plays a game's own song with its own bank
+  and measures the join where it goes round.
 - **`samples`** (`engine/lab/labs/audio_samples_lab.cpp`): recordings at three rates, three
   pitches, a cue's loop and its stop, a fly-by (its gain and pan charted, its balance metered)
   and sixteen sources into eight channels; the bench times a full pool.
