@@ -20,13 +20,16 @@
 
 #include <cstdint>
 #include <deque>
-#include <string>
 #include <vector>
 
 #include "gen1/map.hpp"
 #include "gen1/numbers.hpp"
+#include "sectors/change.hpp"
 
 namespace ge::gen1 {
+
+using sectors::Line;
+using sectors::Room;
 
 // Body flags.
 inline constexpr uint32_t kSolid = 1;
@@ -104,7 +107,7 @@ struct Crossing {
 
 struct Level {
   Map map;
-  std::string sky;             // the ceiling picture that is open sky
+  sectors::Changes changes;    // what moved in `map.form`, for whoever draws it
   bool charge_bounces = true;  // a charging body comes back up off the floor
   LevelHooks hooks;
   std::deque<Body> bodies;
@@ -117,8 +120,8 @@ struct Level {
   uint32_t pass = 0;
   std::vector<Crossing> path_room;
 
-  const Room& room(int i) const { return map.plan.rooms[size_t(i)]; }
-  const Line& line(int i) const { return map.plan.lines[size_t(i)]; }
+  const Room& room(int i) const { return map.form.rooms[size_t(i)]; }
+  const Line& line(int i) const { return map.form.lines[size_t(i)]; }
 };
 
 Level make_level(Map map);

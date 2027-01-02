@@ -17,7 +17,7 @@ Level make_level(Map map) {
   Level level;
   level.map = std::move(map);
   level.block_first.assign(level.map.grid.blocks.size(), kNone);
-  level.asked.assign(level.map.plan.lines.size(), 0);
+  level.asked.assign(level.map.form.lines.size(), 0);
   level.tried.lines.reserve(32);
   level.path_room.reserve(256);
   return level;
@@ -37,8 +37,8 @@ Body& add_body(Level& level, const Body& body) {
   added.live = true;
   added.block = kNone;
   link_body(level, added);
-  added.floor = level.room(added.room).floor;
-  added.ceiling = level.room(added.room).ceiling;
+  added.floor = level.room(added.room).floor.height;
+  added.ceiling = level.room(added.room).ceiling.height;
   return added;
 }
 
@@ -98,8 +98,9 @@ Opening opening_of(const Level& level, const Line& line) {
   if (line.back_room == kNone) return {};
   const Room& front = level.room(line.front_room);
   const Room& back = level.room(line.back_room);
-  return {std::min(front.ceiling, back.ceiling), std::max(front.floor, back.floor),
-          std::min(front.floor, back.floor)};
+  return {std::min(front.ceiling.height, back.ceiling.height),
+          std::max(front.floor.height, back.floor.height),
+          std::min(front.floor.height, back.floor.height)};
 }
 
 }  // namespace ge::gen1

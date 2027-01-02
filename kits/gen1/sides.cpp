@@ -92,20 +92,20 @@ Fixed crossing_at(const Ray& path, const Ray& line) {
   return quotient(over, under);
 }
 
-bool box_crosses(const Plan& plan, const Line& line, const Box& box) {
+bool box_crosses(const sectors::Form& form, const Line& line, const Box& box) {
   if (box.right <= line.box.left || box.left >= line.box.right || box.top <= line.box.bottom ||
       box.bottom >= line.box.top) {
     return false;
   }
-  const Ray ray = ray_of(plan, line);
+  const Ray ray = ray_of(form, line);
   switch (line.slant) {
-    case Slant::along_x:
+    case sectors::Slant::along_x:
       return (box.top > ray.y) != (box.bottom > ray.y);
-    case Slant::along_y:
+    case sectors::Slant::along_y:
       return (box.right < ray.x) != (box.left < ray.x);
-    case Slant::rising:
+    case sectors::Slant::rising:
       return left_of(ray, box.left, box.top) != left_of(ray, box.right, box.bottom);
-    case Slant::falling:
+    case sectors::Slant::falling:
       break;
   }
   return left_of(ray, box.right, box.top) != left_of(ray, box.left, box.bottom);

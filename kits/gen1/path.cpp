@@ -45,12 +45,12 @@ Fixed off_the_edge(Fixed at, Fixed edge) {
 }
 
 bool goes_over(const Level& level, const Ray& path, const Line& line) {
-  const auto corner = [&](int i) { return level.map.plan.corners[size_t(i)]; };
+  const auto corner = [&](int i) { return level.map.form.corners[size_t(i)]; };
   if (size_of(path.dx) > kLongPath || size_of(path.dy) > kLongPath) {
     const Corner a = corner(line.from), b = corner(line.to);
     return left_of_path(path, a.x, a.y) != left_of_path(path, b.x, b.y);
   }
-  const Ray ray = ray_of(level.map.plan, line);
+  const Ray ray = ray_of(level.map.form, line);
   return left_of(ray, path.x, path.y) != left_of(ray, path.x + path.dx, path.y + path.dy);
 }
 
@@ -72,7 +72,7 @@ void meet_block(Level& level, const Ray& path, int column, int row, unsigned wha
       if (!first_ask(level, i)) continue;
       const Line& line = level.line(i);
       if (!goes_over(level, path, line)) continue;
-      add(out, crossing_at(path, ray_of(level.map.plan, line)), i, kNone);
+      add(out, crossing_at(path, ray_of(level.map.form, line)), i, kNone);
     }
   }
   if ((what & kPathBodies) == 0) return;

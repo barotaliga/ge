@@ -62,11 +62,11 @@ TEST(where_two_lines_cross) {
 
 TEST(a_square_that_touches_a_line_is_not_over_it) {
   g1::Map map = g1::sample_map();
-  g1::finish_plan(&map.plan);
-  const g1::Line& join = map.plan.lines[6];  // x 256, y 0 to 256
+  ge::sectors::finish_form(&map.form);
+  const g1::Line& join = map.form.lines[6];  // x 256, y 0 to 256
   const auto over = [&](int left, int bottom, int right, int top) {
     return g1::box_crosses(
-        map.plan, join, {from_units(left), from_units(bottom), from_units(right), from_units(top)});
+        map.form, join, {from_units(left), from_units(bottom), from_units(right), from_units(top)});
   };
   CHECK(over(250, 100, 260, 110));
   CHECK(!over(240, 100, 256, 110) && !over(256, 100, 270, 110));

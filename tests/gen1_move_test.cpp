@@ -33,10 +33,10 @@ struct Scene {
   Scene() {
     g1::Map map;
     std::string error;
-    CHECK_MSG(g1::read_map(g1::map_lumps(g1::write_map(g1::sample_map())), "TEST", &map, &error),
-              error);
+    CHECK_MSG(
+        g1::read_map(g1::map_lumps(g1::write_map(g1::sample_map())), "TEST", "SKY", &map, &error),
+        error);
     level = g1::make_level(std::move(map));
-    level.sky = "SKY";
     g1::LevelHooks& on = level.hooks;
     on.game = this;
     on.take = [](void* g, Level&, Body& item, Body&) { tell(g, "take", item.kind); };
@@ -75,7 +75,7 @@ struct Scene {
   bool move(Body& body, int x, int y) {
     return g1::move_to(level, body, from_units(x), from_units(y));
   }
-  Fixed& floor(int room) { return level.map.plan.rooms[size_t(room)].floor; }
+  Fixed& floor(int room) { return level.map.form.rooms[size_t(room)].floor.height; }
 };
 
 bool at(const Body& b, int x, int y) { return b.x == from_units(x) && b.y == from_units(y); }
@@ -239,7 +239,7 @@ TEST(a_missile_bursts_on_what_it_meets_and_is_lost_in_the_sky) {
   CHECK(s.heard() == "from_back:6 burst:0");
   // At the lintel: the room past it is the west one, seen from the line's front.
   CHECK(fly(165, 30, 110).x == from_units(245) && s.heard() == "burst:0");
-  s.level.map.plan.rooms[kWest].ceiling_picture = "SKY";
+  s.level.map.form.rooms[kWest].ceiling.picture = s.level.map.form.sky;
   CHECK(!fly(165, 30, 110).live && s.heard().empty());
   // A try whose middle is past the lintel is under the low ceiling itself: no edge, so no sky.
   CHECK(fly(160, 30, 110).live && s.heard() == "burst:0");
@@ -279,7 +279,7 @@ TEST(a_room_that_moves_takes_its_bodies_along) {
   g1::room_moved(s.level, kEast, count);
   CHECK(stands.z == from_units(20) && leaps.z == from_units(50) && edge.z == from_units(20));
   CHECK(squeezed == 0);
-  s.level.map.plan.rooms[kEast].ceiling = from_units(75);
+  s.level.map.form.rooms[kEast].ceiling.height = from_units(75);
   g1::room_moved(s.level, kEast, count);
   CHECK(squeezed == 3 && leaps.z == from_units(19));  // pushed down under the floor, as it was
 }

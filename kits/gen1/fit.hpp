@@ -38,7 +38,7 @@ bool settle(Level& level, Body& body);
 template <class Squeezed>
 void room_moved(Level& level, int room, Squeezed&& squeezed) {
   const Grid& grid = level.map.grid;
-  const Box& box = level.map.plan.room_groups[size_t(room)].box;
+  const Box& box = level.map.form.room_groups[size_t(room)].box;
   const int left = std::max(grid_block(box.left - kReach, grid.left), 0);
   const int right = std::min(grid_block(box.right + kReach, grid.left), grid.columns - 1);
   const int bottom = std::max(grid_block(box.bottom - kReach, grid.bottom), 0);

@@ -81,9 +81,8 @@ Course load_course() {
   }
   g1::Map map;
   std::string error;
-  CHECK_MSG(g1::read_map(g1::map_lumps(lumps), "COURSE", &map, &error), error);
+  CHECK_MSG(g1::read_map(g1::map_lumps(lumps), "COURSE", "F_SKY1", &map, &error), error);
   course.level = g1::make_level(std::move(map));
-  course.level.sky = "F_SKY1";
   for (const Body& b : bodies) g1::add_body(course.level, b);
   return course;
 }
@@ -92,8 +91,9 @@ Course load_course() {
 Level rooms() {
   g1::Map map;
   std::string error;
-  CHECK_MSG(g1::read_map(g1::map_lumps(g1::write_map(g1::sample_map())), "TEST", &map, &error),
-            error);
+  CHECK_MSG(
+      g1::read_map(g1::map_lumps(g1::write_map(g1::sample_map())), "TEST", "SKY", &map, &error),
+      error);
   return g1::make_level(std::move(map));
 }
 Body& put(Level& level, int x, int y, uint32_t flags) {
@@ -202,8 +202,7 @@ TEST(what_stops_a_shot) {
   other.flags = g1::kSolid;
   CHECK(shoot({0}).line == 4);
   // Out of the room's top: into open sky nothing is hit.
-  level.sky = "CEIL_A";
-  level.map.plan.rooms[1].ceiling_picture = "CEIL_A";
+  level.map.form.rooms[0].ceiling.picture = level.map.form.sky;
   hit = shoot({1 << 15});
   CHECK(hit.line == g1::kNone && hit.body == g1::kNone);
 }

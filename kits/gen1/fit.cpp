@@ -86,11 +86,11 @@ bool passes(Attempt& at, Body& other) {
 bool passes(Attempt& at, int index) {
   Level& level = at.level;
   const Line& line = level.line(index);
-  if (!box_crosses(level.map.plan, line, at.box)) return true;
+  if (!box_crosses(level.map.form, line, at.box)) return true;
   if (line.back_room == kNone) return false;
   if (!at.body.is(kMissile)) {
-    if ((line.flags & kBlocks) != 0) return false;
-    if ((line.flags & kBlocksMonsters) != 0 && at.body.player == kNone) return false;
+    if ((line.flags & sectors::kBlocks) != 0) return false;
+    if ((line.flags & sectors::kBlocksMonsters) != 0 && at.body.player == kNone) return false;
   }
   const Opening gap = opening_of(level, line);
   Tried& tried = level.tried;
@@ -106,8 +106,8 @@ bool passes(Attempt& at, int index) {
 
 void start_try(Level& level, int room) {
   Tried& tried = level.tried;
-  tried.floor = tried.lowest = level.room(room).floor;
-  tried.ceiling = level.room(room).ceiling;
+  tried.floor = tried.lowest = level.room(room).floor.height;
+  tried.ceiling = level.room(room).ceiling.height;
   tried.ceiling_line = kNone;
   tried.lines.clear();
   next_pass(level);
@@ -170,7 +170,7 @@ bool move_to(Level& level, Body& body, Fixed x, Fixed y) {
     const int index = tried.lines.back();
     tried.lines.pop_back();
     const Line& line = level.line(index);
-    const Ray ray = ray_of(level.map.plan, line);
+    const Ray ray = ray_of(level.map.form, line);
     const bool behind = left_of(ray, body.x, body.y);
     const bool was_behind = left_of(ray, from_x, from_y);
     const LevelHooks& hooks = level.hooks;

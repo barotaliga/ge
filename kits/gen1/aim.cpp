@@ -39,15 +39,15 @@ Slopes slopes_to(const Body& body, Fixed from, Fixed distance) {
 
 // What a gap leaves of a window. False when nothing is.
 bool narrow(const Level& level, const Line& line, Fixed from, Fixed distance, Slopes* window) {
-  if ((line.flags & kTwoSided) == 0) return false;
+  if ((line.flags & sectors::kTwoSided) == 0) return false;
   const Opening gap = opening_of(level, line);
   if (gap.bottom >= gap.top) return false;
   const Room& front = level.room(line.front_room);
   const Room& back = level.room(line.back_room);
-  if (front.floor != back.floor) {
+  if (front.floor.height != back.floor.height) {
     window->bottom = std::max(window->bottom, quotient(gap.bottom - from, distance));
   }
-  if (front.ceiling != back.ceiling) {
+  if (front.ceiling.height != back.ceiling.height) {
     window->top = std::min(window->top, quotient(gap.top - from, distance));
   }
   return window->top > window->bottom;
@@ -55,21 +55,22 @@ bool narrow(const Level& level, const Line& line, Fixed from, Fixed distance, Sl
 
 // Rooms of one floor and one ceiling let a shot through, whatever is between those.
 bool stops_shot(const Level& level, const Line& line, Fixed from, Fixed distance, Fixed slope) {
-  if ((line.flags & kTwoSided) == 0) return true;
+  if ((line.flags & sectors::kTwoSided) == 0) return true;
   const Opening gap = opening_of(level, line);
   const Room& front = level.room(line.front_room);
   const Room& back = level.room(line.back_room);
-  if (front.floor != back.floor && quotient(gap.bottom - from, distance) > slope) return true;
-  return front.ceiling != back.ceiling && quotient(gap.top - from, distance) < slope;
+  if (front.floor.height != back.floor.height && quotient(gap.bottom - from, distance) > slope)
+    return true;
+  return front.ceiling.height != back.ceiling.height && quotient(gap.top - from, distance) < slope;
 }
 
 // Nothing is left by a shot into the sky, nor by one into any part of a wall between two rooms
 // under it.
 bool lost_in_sky(const Level& level, const Line& line, Fixed z) {
   const Room& front = level.room(line.front_room);
-  if (front.ceiling_picture != level.sky) return false;
-  if (z > front.ceiling) return true;
-  return line.back_room != kNone && level.room(line.back_room).ceiling_picture == level.sky;
+  if (!is_sky(level.map.form, front.ceiling)) return false;
+  if (z > front.ceiling.height) return true;
+  return line.back_room != kNone && is_sky(level.map.form, level.room(line.back_room).ceiling);
 }
 
 }  // namespace

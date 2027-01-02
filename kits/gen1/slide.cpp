@@ -28,8 +28,8 @@ struct Wall {
 // A railing is passed over here although it stops the body: the move then fails a second time and
 // goes along an axis.
 bool stops_slide(const Level& level, const Body& body, const Line& line) {
-  if ((line.flags & kTwoSided) == 0) {
-    return !left_of(ray_of(level.map.plan, line), body.x, body.y);
+  if ((line.flags & sectors::kTwoSided) == 0) {
+    return !left_of(ray_of(level.map.form, line), body.x, body.y);
   }
   const Opening gap = opening_of(level, line);
   return gap.size() < body.height || gap.top - body.z < body.height ||
@@ -55,10 +55,10 @@ Wall nearest_wall(Level& level, const Body& body) {
 
 // Turns a move along a wall, shorter by the angle between them.
 Corner turned_along(const Level& level, const Body& body, const Line& wall, const Corner& move) {
-  if (wall.slant == Slant::along_x) return {move.x, {}};
-  if (wall.slant == Slant::along_y) return {{}, move.y};
+  if (wall.slant == sectors::Slant::along_x) return {move.x, {}};
+  if (wall.slant == sectors::Slant::along_y) return {{}, move.y};
   Turn along = angle_to(wall.dx, wall.dy);
-  if (left_of(ray_of(level.map.plan, wall), body.x, body.y)) along += core::kHalfTurn;
+  if (left_of(ray_of(level.map.form, wall), body.x, body.y)) along += core::kHalfTurn;
   Turn between = angle_to(move.x, move.y) - along;
   if (between.raw > core::kHalfTurn.raw) between += core::kHalfTurn;
   const Fixed length = product(rough_distance(move.x, move.y), cosine(between));

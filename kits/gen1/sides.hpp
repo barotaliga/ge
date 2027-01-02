@@ -24,12 +24,15 @@
 
 namespace ge::gen1 {
 
+using sectors::Corner;
+using sectors::Line;
+
 // A line from a place, by its two steps.
 struct Ray {
   Fixed x, y, dx, dy;
 };
-inline Ray ray_of(const Plan& plan, const Line& line) {
-  const Corner& at = plan.corners[size_t(line.from)];
+inline Ray ray_of(const sectors::Form& form, const Line& line) {
+  const Corner& at = form.corners[size_t(line.from)];
   return {at.x, at.y, line.dx, line.dy};
 }
 inline Ray ray_of(const Branch& cut) { return {cut.x, cut.y, cut.dx, cut.dy}; }
@@ -50,6 +53,6 @@ Seen side_seen(const Ray& line, Fixed x, Fixed y);
 Fixed crossing_at(const Ray& path, const Ray& line);
 
 // Whether a square lies over a line of the map. Touching its box is not enough.
-bool box_crosses(const Plan& plan, const Line& line, const Box& box);
+bool box_crosses(const sectors::Form& form, const Line& line, const Box& box);
 
 }  // namespace ge::gen1

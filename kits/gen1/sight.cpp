@@ -27,16 +27,17 @@ bool parted(const Ray& line, const Corner& a, const Corner& b) {
 }
 
 bool past_line(Look& look, const Line& line) {
-  const Plan& plan = look.level.map.plan;
-  if (!parted(look.path, plan.corners[size_t(line.from)], plan.corners[size_t(line.to)])) {
+  const sectors::Form& form = look.level.map.form;
+  if (!parted(look.path, form.corners[size_t(line.from)], form.corners[size_t(line.to)])) {
     return true;
   }
-  const Ray ray = ray_of(plan, line);
+  const Ray ray = ray_of(form, line);
   if (!parted(ray, {look.path.x, look.path.y}, look.end)) return true;
-  if ((line.flags & kTwoSided) == 0) return false;
+  if ((line.flags & sectors::kTwoSided) == 0) return false;
   const Room& front = look.level.room(line.front_room);
   const Room& back = look.level.room(line.back_room);
-  const bool step = front.floor != back.floor, lintel = front.ceiling != back.ceiling;
+  const bool step = front.floor.height != back.floor.height,
+             lintel = front.ceiling.height != back.ceiling.height;
   if (!step && !lintel) return true;
   const Opening gap = opening_of(look.level, line);
   if (gap.bottom >= gap.top) return false;

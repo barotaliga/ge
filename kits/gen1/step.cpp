@@ -28,7 +28,7 @@ void burst(Level& level, Body& missile) {
 bool stopped_by_sky(const Level& level) {
   if (level.tried.ceiling_line == kNone) return false;
   const Line& line = level.line(level.tried.ceiling_line);
-  return line.back_room != kNone && level.room(line.back_room).ceiling_picture == level.sky;
+  return line.back_room != kNone && is_sky(level.map.form, level.room(line.back_room).ceiling);
 }
 
 void stopped(Level& level, Body& body) {

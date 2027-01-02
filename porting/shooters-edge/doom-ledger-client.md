@@ -65,10 +65,10 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | done | rank 1; `gen1/plan.hpp`, `gen1/map.hpp` |
+| map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | done | rank 1; `sectors/form.hpp`, `gen1/map.hpp` |
 | map.names | map names | `E1M1` to `E4M9`, `MAP01` to `MAP32` | module | M61g | missing | rank 1 |
-| map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | done | rank 1; `gen1/wall.hpp` |
-| map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | done | rank 1; `gen1/plan.hpp` |
+| map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | done | rank 1; `gen1/wall.hpp`, `sectors/form.hpp` |
+| map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | done | rank 1; `sectors/form.hpp` |
 | map.thingflags | thing flags | easy, medium, hard, waits without hearing, only in net games | gen1 | M61g | done | rank 1; `gen1/map.hpp` |
 | map.grid | the grid of blocks | 128 units a block, the lines that touch each block; used by movement, shots and use | gen1 | M61g | done | rank 1; `grid_lines`, the leading 0 kept |
 | map.reject | the sight table | one bit for a pair of rooms that can never see each other; asked before the sight line is walked | gen1 | M61g | done | rank 1; `never_sees` |
