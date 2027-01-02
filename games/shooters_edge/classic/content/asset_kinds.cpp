@@ -156,7 +156,7 @@ constexpr std::array kThird = {
     FileKind{"music", "the levels' music, an intro and a loop", "music/ sound/music/", kSounds,
              kSound, ""},
     FileKind{"skies", "six pictures of a sky: name and _rt _lf _ft _bk _up _dn", "env/", "",
-             kPicture, "named by the map's shader", true},
+             kPicture, "shown with r_skyname <name>, or named by the map's shader", true},
     FileKind{"crosshairs", "the aim in the middle of the screen", "crosshairs/", "",
              ".png .tga .jpg, see-through round it", "chosen with crosshair_image <name>", true},
     FileKind{"levelshots", "a map's picture in the menus and while it loads", "levelshots/", "",

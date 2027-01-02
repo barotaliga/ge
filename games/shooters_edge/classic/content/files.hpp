@@ -122,8 +122,8 @@ bool open_game_dir(
     const ge::classic::content::Profile& content = ge::classic::content::q1_profile(),
     bool multiplayer = false);
 
-// The single player program's packs with the multiplayer one's own under them all: what a tool looks
-// through to say what the game has. Never what a window plays from. Any other game: as above.
+// The single player program's packs with the multiplayer one's own under them all: what a tool
+// looks through to say what the game has. Never what a window plays from. Any other game: as above.
 bool open_whole_game(const std::string& basedir, const std::string& game, SearchPath& out,
                      std::string& error, const ge::classic::content::Profile& content);
 

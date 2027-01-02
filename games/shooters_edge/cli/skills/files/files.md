@@ -97,8 +97,8 @@ se -recipes -config /tmp/look.cfg +set fs_basegame q1 +set fs_enhance_auto 0 +se
 ```
 
 The game says where the picture is; take it out of the user's folder when you have shown it. `sleep` is in seconds: a slow
-computer needs more. Quake III and Wolfenstein load their map only between two `sleep`s: write `sleep 5`, `echo` and
-`sleep 5` on lines of their own, as many as it takes, in place of one long `sleep`.
+computer needs more. Quake III and Wolfenstein load their map only between two `sleep`s: write `sleep 2` on a
+line of its own as many times as it takes, in place of one long `sleep`.
 
 ## Any other thing: models, sounds, music, status bar, maps
 
