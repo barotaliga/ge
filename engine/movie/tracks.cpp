@@ -76,6 +76,8 @@ void find_leaps(const Plan& plan, ActorTrack& a) {
       const Vec3& to = m.way[0];
       if (core::hypot3(to.x - from.x, to.y - from.y, to.z - from.z) > kElsewhere)
         a.leaps.push_back({m.from_s, false});
+      for (const Step& s : m.steps)
+        if (s.leaps) a.leaps.push_back({plan.after(m.from_s, s.at_s), false});
     }
     return;
   }
@@ -106,12 +108,25 @@ double travelled(double length, double seconds, double t, Ease ease) {
 }
 
 Vec3 moved(const Move& m, double t) {
+  if (m.on == Move::On::acted) return step_at(m.steps, t).pos;
   if (m.on != Move::On::air)
     return along(m.way, m.at, travelled(m.at.back(), m.seconds, t, m.ease));
   const double w = m.seconds > 0 ? core::clamp(t / m.seconds, 0, 1) : 1;
   Vec3 at = mix(m.way.front(), m.way.back(), w);
   at.y += m.arc * w * (1 - w);
   return at;
+}
+
+Vec3 speed_of(const Move& m, double t) {
+  constexpr double kD = 1.0 / 120;
+  // Of this move alone: the next may begin somewhere else. Nor over a leap in it.
+  double t0 = std::max(0.0, t - kD), t1 = std::min(m.seconds, t + kD);
+  for (const Step& s : m.steps)
+    if (s.leaps && s.at_s > t0 && s.at_s <= t1) (s.at_s <= t ? t0 : t1) = s.at_s <= t ? s.at_s : t;
+  if (t1 <= t0) return {0, 0, 0};
+  const Vec3 a = moved(m, t0), b = moved(m, t1);
+  const double k = 1 / (t1 - t0);
+  return {(b.x - a.x) * k, (b.y - a.y) * k, (b.z - a.z) * k};
 }
 
 Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s) {
@@ -123,6 +138,11 @@ Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s
 }
 
 double heading_along(const Move& m, double t) {
+  if (m.on == Move::On::acted) {
+    const Vec3 v = speed_of(m, t);
+    constexpr double kGoes = 20;  // slower than this it goes nowhere: the way it looks
+    return core::hypot(v.x, v.z) > kGoes ? core::libm::atan2(v.x, v.z) : step_at(m.steps, t).yaw;
+  }
   constexpr double kAhead = 18;
   const double s = travelled(m.at.back(), m.seconds, t, m.ease);
   const double a = core::clamp(s - kAhead / 3, 0, std::max(0.0, m.at.back() - kAhead));

@@ -15,6 +15,7 @@ What only holds in this repository:
 - The formats are the head comments of `engine/input/controls_file.hpp` and `engine/input/move_script.hpp`;
   `docs/input.md` § Movement scripts has the rules. `tests/gamecli_skills_test.cpp` reads the guide's scripts.
 - `ge controls show` and `tidy` are `secli`'s. `find` and `cut` are `secli`'s alone: they read the games' demos.
+- To film a move: `controls_play x.moves record=x fast quit`, then `controls film` on the recording (`movie`).
 - In the container leave the recording's look out with `nolook`.
 - A place a map's `setpos` cannot show honestly is reached with a script; say in the PR which one.
 - To prove a fault is gone, play the same file before and after the fix, each three times.

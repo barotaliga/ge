@@ -39,20 +39,20 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | file.reload | a file marked for reading again at each map | a level builder's help: the archive is read again at each level start | none | none | not-taken | our design: the map is opened anew when it changes |
 | file.playpal | 14 palettes of 256 colours | 0 normal, 1 to 8 red when hurt, 9 to 12 gold at a pickup, 13 green in the radiation suit | engine | M61d | missing | rank 1 |
 | file.colormap | 34 tables of 256 colours | 0 to 31 from full light to dark, 32 the grey inverse of invulnerability, 33 all black | engine | M61d | missing | rank 1 |
-| file.patch | a picture in columns | width, height, two offsets, then a place for each column; a column is runs of pixels, each with its top row, so gaps are see-through | gen1 | M61g | missing | rank 1 |
-| file.flat | a floor or ceiling picture | 64 by 64 colours with no header, found by its place between the flat markers | gen1 | M61g | missing | rank 1 |
-| file.pnames | the list of wall patches | names that wall textures point into by number | gen1 | M61g | missing | rank 1 |
-| file.texture1 | wall textures | a name, a size and the patches it is made of with their places; `TEXTURE2` adds more in the full game | gen1 | M61g | missing | rank 1 |
-| file.texture.missing | a wall texture that lacks a patch | the original stops at start, naming the texture | gen1 | M61g | missing | rank 1; ours says which archive lacks it and what to do |
+| file.patch | a picture in columns | width, height, two offsets, then a place for each column; a column is runs of pixels, each with its top row, so gaps are see-through | gen1 | M61g | done | rank 1; `gen1/picture.hpp` |
+| file.flat | a floor or ceiling picture | 64 by 64 colours with no header, found by its place between the flat markers | gen1 | M61g | done | rank 1; `gen1/picture.hpp` |
+| file.pnames | the list of wall patches | names that wall textures point into by number | gen1 | M61g | done | rank 1; `gen1/texture.hpp` |
+| file.texture1 | wall textures | a name, a size and the patches it is made of with their places; `TEXTURE2` adds more in the full game | gen1 | M61g | done | rank 1; `gen1/texture.hpp` |
+| file.texture.missing | a wall texture that lacks a patch | the original stops at start, naming the texture | gen1 | M61g | done | rank 1; `build_texture` names the picture and the patch; ours says which archive lacks it and what to do |
 | file.sprite | sprites by name | four letters, a frame letter and a side digit 0 to 8; a second frame and side on the same lump means drawn mirrored | gen1 | M61i | missing | rank 1; only the lump names read; the set of frames and sides is the engine's (M61af) |
 | file.sprite.check | sprite sets checked | a frame with some sides missing, or both one side and eight, stops the original with a line | gen1 | M61i | missing | rank 1; only the lump names read; the set of frames and sides is the engine's (M61af) |
-| file.sound | a sound effect lump | `DS` and its name: a small header, a rate (11025), a count and 8-bit samples; `DP` lumps are the speaker's | gen1 | M61g | missing | rank 1 |
+| file.sound | a sound effect lump | `DS` and its name: a small header, a rate (11025), a count and 8-bit samples; `DP` lumps are the speaker's | gen1 | M61g | done | rank 1; `gen1/sound.hpp` |
 | file.music | a song lump | `D_` and its name, in the short form of MIDI the game ships | engine | M61e | missing | rank 1 |
 | file.genmidi | the FM instruments | `GENMIDI` holds 175 instruments for the sound card's FM voices | engine | M61e | missing | rank 1 |
 | file.demo | a recording lump | `DEMO1` to `DEMO4` | module | M61t | missing | rank 2 |
 | file.endoom | the closing text screen | `ENDOOM`, 80 by 25 coloured letters shown by the DOS game as it quits (not by this source) | module | M61t | missing | rank 2 |
-| file.maps | a map's ten lumps | things, lines, sides, corners, wall pieces, rooms' pieces, the tree, rooms, the sight table, the grid | gen1 | M61g | missing | rank 1 |
-| file.check | every count and number checked | a map lump whose size or whose numbers do not fit is refused with the lump, the record and the field (the original trusts them) | gen1 | M61g | missing | rank 1 |
+| file.maps | a map's ten lumps | things, lines, sides, corners, wall pieces, rooms' pieces, the tree, rooms, the sight table, the grid | gen1 | M61g | done | rank 1; `gen1/read_map.hpp` |
+| file.check | every count and number checked | a map lump whose size or whose numbers do not fit is refused with the lump, the record and the field (the original trusts them) | gen1 | M61g | done | rank 1; `gen1/read_map.cpp`; a two-sided flag with no back side is mended and listed |
 | file.install | which game an install is | told by the archive's file name: `doom1` shareware, `doom` registered, `doomu` four episodes, `doom2`, `plutonia`, `tnt`, `doom2f` French; ours looks inside as well (`E4M1`, `MAP01`) | classic | M61f | done | `classic/content/named_archive.cpp`: by name, then by the maps its directory lists; rank 1 |
 | file.install.find | the install is found | the folders the stores use, a folder the player names, and the shareware archive | classic | M61f | done | `client/content/install_search.cpp` (the stores' folders, `DOOMWADDIR`), `classic/content/find_games*.cpp` (a disk searched); rank 1 |
 | file.install.order | which wins when several are there | French Doom II, Doom II, Plutonia, TNT, four episodes, registered, shareware | module | M61f | done | `kDoomArchives` in `classic/content/profile.hpp`, over `classic/content/named_archive.cpp`; rank 1 |
@@ -65,14 +65,14 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | missing | rank 1 |
+| map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | done | rank 1; `gen1/plan.hpp`, `gen1/map.hpp` |
 | map.names | map names | `E1M1` to `E4M9`, `MAP01` to `MAP32` | classic | M61f | done | `classic/content/episode_maps.hpp`: any game whose maps go by episode or number; rank 1 |
-| map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | missing | rank 1 |
-| map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | missing | rank 1 |
-| map.thingflags | thing flags | easy, medium, hard, waits without hearing, only in net games | gen1 | M61g | missing | rank 1 |
-| map.grid | the grid of blocks | 128 units a block, the lines that touch each block; used by movement, shots and use | gen1 | M61g | missing | rank 1 |
-| map.reject | the sight table | one bit for a pair of rooms that can never see each other; asked before the sight line is walked | gen1 | M61g | missing | rank 1 |
-| map.groups | each room's lines, box and sound middle | the middle of the box is where its doors sound from | gen1 | M61g | missing | rank 1 |
+| map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | done | rank 1; `gen1/wall.hpp` |
+| map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | done | rank 1; `gen1/plan.hpp` |
+| map.thingflags | thing flags | easy, medium, hard, waits without hearing, only in net games | gen1 | M61g | done | rank 1; `gen1/map.hpp` |
+| map.grid | the grid of blocks | 128 units a block, the lines that touch each block; used by movement, shots and use | gen1 | M61g | done | rank 1; `grid_lines`, the leading 0 kept |
+| map.reject | the sight table | one bit for a pair of rooms that can never see each other; asked before the sight line is walked | gen1 | M61g | done | rank 1; `never_sees` |
+| map.groups | each room's lines, box and sound middle | the middle of the box is where its doors sound from | gen1 | M61g | done | rank 1; `room_lines`, `RoomLines` |
 | map.convert.solids | rooms turned into real 3D | each room is a hole between a floor solid and a ceiling solid, cut by the tree's pieces; the outside is filled and the map is sealed | sectors | M61h | missing | rank 1; from the neutral form (M61al) |
 | map.convert.movers | tagged rooms turned into moving solids | a room that can move has its floor or its ceiling as a solid of its own; the sector machine says where it is | sectors | M61h | missing | rank 1; from the neutral form (M61al) |
 | map.convert.faces | every wall piece as a face | upper, lower and middle parts with their picture, shifts and pegging, so quality 0 draws the same texels | sectors | M61h | missing | rank 1; from the neutral form (M61al) |

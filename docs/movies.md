@@ -81,7 +81,7 @@ cameras, marks and config if it wants them.
 `shot <kind> by <player> as <name>` (one in a recording),
 `trigger <thing of the map>`, `speed to <n> over <t>` (slow motion, below).
 
-**An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `stands`, `appears [at]`, `leaves`,
+**An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `acts <file.motion>` (§ A player's own movement), `stands`, `appears [at]`, `leaves`,
 `looks at <who, and who>`, `looks up|down|left|right <n>`, `looks ahead`, `turns to <n or who>`, `turns ahead`, `says "<words>" [voice <file>]`,
 `plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`, `dies`, and what the face and the limbs do (§ Faces and limbs). Ways go round walls where the
 game knows a way; `via <mark>` says which.
@@ -165,6 +165,31 @@ walk waits as long as it then takes. The next scene is as fast as it was made.
 
 Each takes `over <t>`, and begins and ends gently unless it says `evenly` or `suddenly`. A long lens
 wide open blurs what is before and behind; `aperture off` keeps everything sharp.
+
+## A player's own movement
+
+`rook acts lava.motion` has an actor do what a player did: a **movement** (`engine/movie/motion.hpp`), made of a
+recording of somebody's controls ([input](input.md) § Your controls recorded) with `secli controls film run.controls run.ges`.
+A recording of one's own, a stretch of a demo (`controls cut`) and a movement script's run (`controls_play <script> record=<name>`) all do.
+
+| Words | What they do |
+| --- | --- |
+| `acts <file>` | where it was made; on a film's other map, where the actor is, with a warning |
+| `acts <file> at <place> [facing <n>]` | begun there, turned; a mark's own `facing` counts too |
+| `acts <file> here` | from where the actor stands, the way they face |
+| `over <t>` | in another time |
+
+The file is text, a line a moment: `0.31 800 790 -40 90 4 air` is the seconds, the place, the yaw, how far up they
+look, and `air` (off the ground from here on), `fires`, or `leaps` (put there at once, a teleporter).
+
+**How it is made.** A recording holds the hands picture by picture and the player's place and speed four times a
+second. Between two of those the way follows the speeds at both ends. A fall falls by the game's gravity, which says when a
+jump left the ground and when it came down, though neither is written. The view turns as the mouse did, its counts
+held to the view at both ends, so no sensitivity is asked. Fire held down is a shot every 0.8 seconds (`--again`).
+Nothing is simulated, so no game is needed for it and it is close, not the same bits.
+
+**In the film** its steps on the ground are set on what ground there is, and a jump goes from one to the
+other; legs walk, run, stand or are in the air by how fast it goes. It does not know how to crouch, and what is held is the film's own.
 
 ## Faces and limbs
 

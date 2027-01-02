@@ -269,6 +269,47 @@ the `dies` line. Give a thrown body a wide, still camera and `speed to 0.3` as i
 Without a voice a line stays up for as long as it takes to read. With one, the mouth moves to it. Voices
 are made in another program, as `.wav`, `.flac`, `.ogg` or `.mp3`; ask the player to record them, or leave subtitles.
 
+### A player's own run, done by an actor
+
+What a player did with their own keys and mouse, or someone in a recorded match, an actor in the film does
+again: the same way, jumps, turns, looks and shots. Use it whenever a move must look like a person's: a
+strafe jump, a dodge, a run over a map's ledges.
+
+```sh
+<game's CLI> controls film jump.controls jump.ges       # jump.motion, and a first film that plays it
+<game's CLI> controls film jump.controls run.motion --from=2 --to=6.5    # a piece of it alone
+```
+
+The recording comes from `controls_record jump` ... `controls_stop` in the console (the file is in the folder
+`controls_folder` shows), from a match with `controls cut`, or from a movement script of yours:
+`controls_play lava.moves record=lava fast quit` plays it once and records the run. The `move-scripts`
+skill has all three. Put the `.motion` beside the film:
+
+```ges
+map hall
+mark door 120 200 0
+actor rook figure guard at door
+actor knox figure guard at 500 60 0
+camera wide at 40 40 90 looks at rook
+scene "The same run, three times"
+  cut to wide
+  rook acts run.motion                          # where it was recorded, in the same time
+  rook acts run.motion at door facing 0         # begun somewhere else, and turned
+  together
+    rook acts run.motion at door over 5         # slower
+    knox acts run.motion here                   # from where they stand, the way they face
+  end
+```
+
+- Any figure of any game does it, on any map. What was ground is set on the ground that is there; a jump keeps
+  its height and length, so give it room. `movie_map` shows where it goes, and a way through a wall is said.
+- On another map than it was made on, say where with `at`.
+- The next line waits until it is done. What they hold is the film's: a `holds` line before it.
+- `run.motion` is text, a line a moment: seconds, the place, the way they look and how far up, then `air`,
+  `fires` or `leaps`. Take `fires` off a line, cut lines at either end, or write one of your own.
+- It is close, not exact: a recording says where the player was four times a second, and the rest is worked out.
+  Crouching is not shown.
+
 ## Faces and limbs
 
 ```ges

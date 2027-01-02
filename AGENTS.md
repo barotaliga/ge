@@ -152,6 +152,7 @@ Read a skill's lessons with it: `make lessons ARGS="<skill> --scope=<directory>"
 
 - `shooter`: the player's move, hulls, the game loop
 - `classic`: what the classic games share: content, protocol, look
+- `gen1`: Doom's file forms: maps, pictures, sounds
 - `gen3`: what games of the third engine generation share
 - `variables`: a setting added, named or changed
 - `enhance`: a player's own packs made sharper

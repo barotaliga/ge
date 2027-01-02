@@ -37,6 +37,9 @@ struct Aside {
 };
 using AsideAt = std::function<Aside(const Aim&)>;
 
+// How far its mouth is open at `t`, 0..1: by its voice's loudness, or made up.
+double mouth_at(const ActorTrack& a, double t, bool& speaking);
+
 // What its face does at `t`, its speech (`mouth`, 0..1) with it.
 face::Expression face_at(const Plan& plan, const ActorTrack& a, double t, double mouth,
                          const AsideAt& aside);
