@@ -47,6 +47,7 @@ void archive_of_lumps(const fs::path& at, const std::vector<std::string>& names,
                       const std::string& text = "x",
                       ge::vfs::LumpArchiveKind kind = ge::vfs::LumpArchiveKind::base) {
   std::vector<ge::vfs::LumpSource> lumps;
+  lumps.reserve(names.size());
   for (const std::string& n : names) lumps.push_back({n, {text.begin(), text.end()}});
   std::vector<uint8_t> bytes;
   std::string why;

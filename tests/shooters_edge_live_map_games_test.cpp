@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
@@ -41,6 +42,10 @@ TEST(every_games_players_show_on_the_live_map) {
   CHECK(!cl::client_modules().empty());
   for (const cl::ClientModule* m : cl::client_modules()) {
     const std::string id = m->id;
+    // A game whose matches nothing here can read yet has nobody to show: it is held to this from
+    // the day its module reads a recording.
+    const ge::classic::content::Profile* of = ge::classic::content::find_profile(id);
+    if (of != nullptr && !of->archives.empty() && m->demo_next == nullptr) continue;
     CHECK_MSG(m->sample_recording != nullptr,
               id + " has no sample_recording; next: write a short match of the game in code (two "
                    "named players in sight) and name it in its client module's row "

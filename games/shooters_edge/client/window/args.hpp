@@ -31,11 +31,11 @@ struct Args {
   std::string basedir = ".";
   // The game folder played over the install (`-game <folder>`; else the profile's own).
   std::string game{profiles::content_of(profiles::home_game()).base_dir};
-  bool game_set = false;           // `-game` given on the command line (not the default)
-  std::vector<std::string> added;  // archives over the game's (`-file <archive>...`), the last wins
+  bool game_set = false;  // `-game` given on the command line (not the default)
   // Set by `choose_folder` when the game `fs_basegame` names (`profile`) has no install set that
   // still checks: the window asks for the folder it is installed in and checks it is that game.
   bool ask_install = false;
+  std::vector<std::string> added;  // archives over the game's (`-file <archive>...`), the last wins
   // The content profile the install is (shooters_edge/classic/content/profile.hpp's `kProfiles` row
   // id), found by its folders (client/content/game_folder.hpp's `install_of`); the home game's
   // (profiles/game_profile.hpp's `home_game`) until one is found.
@@ -63,10 +63,10 @@ struct Args {
   long frames = 0;       // 0: until quit
   bool hidden = false;   // -hidden: the window never shown (a run that takes screenshots)
   bool recipes = false;  // -recipes: a recipe's commands (docs/console.md § Recipes)
+  bool help = false;     // -h, -help, --help: the usage printed, nothing started
   // -commands <file>: console lines another program appends there, run as typed
   // (console/commands_file.hpp; the player's CLI's `host send`)
   std::string commands;
-  bool help = false;  // -h, -help, --help: the usage printed, nothing started
   int width = 1280, height = 720;
   // Whether --fps, --codec and --size (--resolution) were given: -demovideo takes video.cfg's
   // demo_video_fps, demo_video_codec and demo_video_size for those that were not (video_cfg.hpp).

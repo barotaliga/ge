@@ -65,6 +65,8 @@ bool held_weapons(const GameAdapter&, const SearchPath&, std::vector<ge::viewmod
 
 const menu::MenuTable& own_menu(const GameAdapter&) { return menu::classic_menu(); }
 
+// The adapter's own signature hands the bytes over.
+// NOLINTNEXTLINE(performance-unnecessary-value-param)
 bool open_recording(const GameAdapter&, std::vector<uint8_t>, Demo&, std::string& error) {
   error = "This version does not play Doom's recordings yet.";
   return false;

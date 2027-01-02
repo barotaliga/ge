@@ -225,7 +225,8 @@ inline constexpr std::string_view kQ3Demos[] = {".dm_68", ".dm_67", ".dm_66", ".
 // then the matches our own servers record.
 inline constexpr std::string_view kRtcwDemos[] = {".dm_49", ".dm_60", ".ged", ".geds"};
 
-inline constexpr std::string_view kDoomDemos[] = {".lmp"};
+// Doom's own recordings, then the matches our own servers record.
+inline constexpr std::string_view kDoomDemos[] = {".lmp", ".ged", ".geds"};
 
 inline constexpr GameProfile kGameProfiles[] = {
     {.id = "q1",
