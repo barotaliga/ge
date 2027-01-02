@@ -5,6 +5,7 @@
 // ge:summary A shooter's looks: the switch's options, liquids' alphas, world options, post
 // ge:summary settings, the palette grade
 // ge:keywords look classic modern palette grade quantize see-through-liquids watervis liquid_alphas
+// ge:keywords fbskins fullbright_allowed
 // ge:keywords parse_forced_colours world_options post_settings light_scale palette_grade
 // ge:keywords gamma_grade
 // ge:skill classic shooter render
@@ -150,6 +151,16 @@ bool watervis_allowed(const std::vector<std::pair<std::string, std::string>>& se
     return !console::parse_number(value, v) || v > 0;
   }
   return true;
+}
+
+double fullbright_allowed(const std::vector<std::pair<std::string, std::string>>& serverinfo) {
+  double unsaid = 1;
+  for (const auto& [key, value] : serverinfo) {
+    double v = 0;
+    if (key == "fbskins" && console::parse_number(value, v)) return std::clamp(v, 0.0, 1.0);
+    if (key == "*gamedir" && value == "fortress") unsaid = 0;
+  }
+  return unsaid;
 }
 
 bool crisp_textures(const Picture& picture, Look look) {

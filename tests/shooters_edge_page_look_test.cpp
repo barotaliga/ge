@@ -74,3 +74,24 @@ TEST(the_dead_and_their_pieces_go_and_come_back_while_the_page_runs) {
   page.step(set, h, held);
   CHECK(!page.picture.dead_body_filter && !page.picture.gib_filter);
 }
+
+TEST(the_modern_blood_goes_and_comes_back_while_the_page_runs) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  shooters_edge::view::ViewSettings held;
+  cl::PageLook page{look::Picture{}};
+  page.step(set, h, held);
+  CHECK(page.picture.ce.blood);
+  set.run("r_blood \"0\"");
+  CHECK(!page.step(set, h, held));  // drawn by the next frame, the world as it is
+  CHECK(!page.picture.ce.blood && page.picture.ce.hits);
+  set.run("r_quality 3");  // another picture, still none
+  page.step(set, h, held);
+  CHECK(!page.picture.ce.blood);
+  set.run("vid_classic 1\nr_blood 1");  // the classic look has the game's own alone
+  page.step(set, h, held);
+  CHECK(!page.picture.ce.blood);
+  set.run("vid_classic 0\nr_blood 1");
+  page.step(set, h, held);
+  CHECK(page.picture.ce.blood);
+}

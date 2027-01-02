@@ -492,6 +492,11 @@ TEST(a_maps_liquid_keys_and_a_servers_watervis) {
   CHECK(lk::watervis_allowed({}));  // absent: allowed
   CHECK(lk::watervis_allowed({{"hostname", "x"}, {"watervis", "1"}}));
   CHECK(!lk::watervis_allowed({{"watervis", "0"}}));  // the server keeps them solid
+  // How bright the others may be lit: the server's word, else fully, but not in Team Fortress.
+  CHECK(lk::fullbright_allowed({}) == 1);
+  CHECK(lk::fullbright_allowed({{"fbskins", "0.5"}, {"*gamedir", "fortress"}}) == 0.5);
+  CHECK(lk::fullbright_allowed({{"fbskins", "7"}}) == 1);
+  CHECK(lk::fullbright_allowed({{"*gamedir", "fortress"}}) == 0);
 }
 
 TEST(r_fastsky_paints_the_sky_one_colour) {

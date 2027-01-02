@@ -871,8 +871,8 @@ A game with neither has no Settings page, and a button with no line is not shown
 
 **Crosshair, quality and the classic look.** Shooter's Edge's rows (`hub/settings.cpp`) are kept few: the HUD,
 the crosshair (four of the ten every game shares; `r_crosshair` starts on 1, the dot), the picture's
-quality, the classic look, dead bodies and gibs (one row for `cl_deadbodyfilter` and `cl_gibfilter`) and the
-mouse. Everything else (another crosshair, its colour and size, a
+quality, the classic look, dead bodies and gibs (one row for `cl_deadbodyfilter` and `cl_gibfilter`), the
+modern blood (`r_blood`: off, a hit shows the game's own specks alone) and the mouse. Everything else (another crosshair, its colour and size, a
 crosshair's code, the field of view) comes with the visitor's own config, uploaded there. The classic look
 (`vid_classic`) draws each game as it first looked, its own crosshair with it: the page holds what
 the window holds (`client/window/page_look.hpp`), makes its world again when the switch moves, and

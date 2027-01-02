@@ -12,7 +12,8 @@
 // (`fov`, `v_bob`), the HUD (`hud_style`, `viewsize`, `hud_`), the crosshair (`r_crosshair`, a dot
 // until he picks another; `crosshair_`, and `crosshair_code` for a shared one), classic mode
 // (`vid_classic`) and the picture's quality (`r_quality`; what both draw is page_look.hpp's), and
-// `volume`, and whether the dead and their pieces lie about (`cl_deadbodyfilter`, `cl_gibfilter`).
+// `volume`, and whether the dead and their pieces lie about (`cl_deadbodyfilter`, `cl_gibfilter`),
+// and the modern blood (`r_blood`).
 // A whole config is welcome: a name the page has no use for, a bind or an exec is passed
 // over in silence. The words a page's buttons send (`addbot`, `ready`) are the mode's: `words`
 // gives them.
@@ -67,6 +68,8 @@ class PageSettings {
   // The dead, and the pieces they burst into, left out of the picture.
   bool bodies_hidden() const { return bodies_hidden_; }
   bool gibs_hidden() const { return gibs_hidden_; }
+  // r_blood: off, a hit shows the game's own specks alone.
+  bool blood() const { return blood_; }
   // The camera's settings on a view played here.
   void apply(ViewState& view) const { apply_view_cvars(camera_, view); }
   // `volume` on the synth's faders.
@@ -79,7 +82,7 @@ class PageSettings {
   ge::camera::CameraCvars camera_;
   double volume_ = 0;
   bool classic_ = false;
-  bool bodies_hidden_ = false, gibs_hidden_ = false;
+  bool bodies_hidden_ = false, gibs_hidden_ = false, blood_ = true;
   int32_t quality_ = 0;
 };
 

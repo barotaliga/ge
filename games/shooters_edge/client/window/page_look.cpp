@@ -43,6 +43,7 @@ bool PageLook::step(const PageSettings& set, hud::Hud& hud, view::ViewSettings& 
   }
   picture.dead_body_filter = set.bodies_hidden();
   picture.gib_filter = set.gibs_hidden();
+  picture.ce.blood = set.blood() && !wanted;
   hud.classic_picture = wanted;
   held.classic_lift = view::classic_gun_lift(hud.viewsize);
   return again;

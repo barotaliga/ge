@@ -854,6 +854,8 @@ struct FxFrame {
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
+  // How bright the server lets the players be lit (look.hpp's `fullbright_allowed`; a demo fully).
+  double fullbright_cap = 1;
   bool has_self = false;
   // His own body seen from his eyes (v_body, FxScene::body): its figure is among `models` (cut at
   // the neck) where the game draws figures from them, and a game's own drawer (Quake III Arena's)

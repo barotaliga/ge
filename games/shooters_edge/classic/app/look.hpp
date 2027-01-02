@@ -507,6 +507,9 @@ constexpr bool mirrors_level(const Picture& picture) { return picture.mirrors ==
 void map_liquid_alphas(const ge::bsp::Map& map, double out[4]);
 // Whether a server's info allows see-through liquids: not when it sets `watervis` to 0.
 bool watervis_allowed(const std::vector<std::pair<std::string, std::string>>& serverinfo);
+// How bright a server's info lets a player light the others (r_fullbrightskins), 0..1: its
+// `fbskins`; without one fully, and not at all in Team Fortress, whose spies must pass.
+double fullbright_allowed(const std::vector<std::pair<std::string, std::string>>& serverinfo);
 // THE SKIES' STOPS: the map's cloud layer marched through the sky faces from medium up (off, the
 // pack's own sky fills them: nothing for a cloud to show in), the far land at high alone.
 constexpr bool cloud_at(Stop skies) { return skies >= Stop::medium; }
