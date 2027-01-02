@@ -69,6 +69,18 @@ inline constexpr double kReplayStaleS = 20;  // a moment older than this is only
 // A live picture further behind the newest moment than this goes to live, s.
 inline constexpr double kLostLiveS = 6;
 
+// The level a live match's picture was made for, and whose eyes it was last seen through.
+struct LevelSeen {
+  std::string map;
+  std::vector<std::string> models;
+  int player = -1;
+};
+
+// What a step of a live match that came to `s` asks of the picture. A broadcast that writes one
+// eye starts that eye's recording over when another player is picked: a level start to the reader,
+// and the same place to the viewer, who keeps the world he has instead of waiting for it again.
+TimedemoStep keep_level(LevelSeen& seen, const DemoState& s, TimedemoStep step);
+
 struct DemoReplays {
   DemoReplays() { view.settings.rest_s = kReplayRestS, view.settings.stale_s = kReplayStaleS; }
   ge::replay::LiveView view;
@@ -101,6 +113,7 @@ struct DemoReplays {
   std::vector<Eyes> eyes;
   bool away = false;
   int own_track = -1, on_track = -1;
+  LevelSeen level;                  // of the live match
   std::unique_ptr<Timedemo> aside;  // the watcher's own demo while a replay plays another eye
 };
 
