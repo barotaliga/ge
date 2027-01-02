@@ -33,6 +33,7 @@ The demo is a number of the last `secli demos find`, a demo's name or a file.
 | Flag | What it does |
 | --- | --- |
 | `--size=720p` | `480p`, `720p`, `1080p` (without it), `1440p`, `4k`, or `upright` for a phone held upright |
+| `--fov=110` | how wide it shows the game, 60 to 140, counted as his own `fov` is: a higher number shows more round him and everything smaller. Without it 90, and 110 when upright |
 | `--fps=30` | pictures a second; 60 without it |
 | `--clean` | the picture alone: no status bar, no words, no chat |
 | `--classic` | the original game's look |
@@ -44,7 +45,7 @@ The demo is a number of the last `secli demos find`, a demo's name or a file.
 - **A file that is there already is refused**: name another.
 - **Quality** follows the size: the file is made for uploading at any of them, so a better picture is a larger
   `--size`. What he always wants can stand in `video.cfg` in the game's folder (`demo_video_size 1440p`,
-  `demo_video_fps 60`, `demo_video_hud 0`, `demo_video_messages 0`); a flag wins over it.
+  `demo_video_fov 100`, `demo_video_fps 60`, `demo_video_hud 0`, `demo_video_messages 0`); a flag wins over it.
 
 ## It must play on his phone
 
@@ -65,7 +66,8 @@ secli demos video 1 kill.mp4 --from=4:31 --to=4:50 --size=upright
 
 1080x1920, drawn for it: the chat and the score stand where those sites put no buttons, the status bar at the foot
 from side to side (their own caption may lie over it once it is published). Look
-for a moment in which what matters is in the middle: the sides of the wide picture are gone. `--clean` when he
+for a moment in which what matters is in the middle: the sides of the wide picture are gone, though the view is made
+wider for it (`--fov=90` brings people closer, `--fov=120` shows still more). `--clean` when he
 writes his own words over it. A YouTube Short may last 3 minutes, TikTok 3 for every account, Instagram 15;
 the answer says when it is too long. Watching a demo in the game, U saves the moment upright.
 

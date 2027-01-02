@@ -12,7 +12,7 @@
 //
 // ge:summary An upright demo video's HUD over the whole picture, its words in the clear part
 // ge:keywords upright vertical phone 9x16 shorts reels tiktok demo-video safe-area clear-part wrap
-// ge:keywords chat status-bar stand_in phone_screens wrap_lines
+// ge:keywords chat status-bar stand_in phone_screens wrap_lines fov video_fov_y
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_upright_test.cpp
 #pragma once
@@ -46,6 +46,15 @@ PhoneScreens phone_screens(int width, int height);
 
 // The shared HUD sized for that screen: the classic bar from side to side, no margin beside it.
 void fit_phone(hud::Hud& hud);
+
+// THE LENS of a demo's video, as the player's `fov` counts one: degrees across a 4:3 screen, an
+// upright picture's then turned on its side (engine/capture/phone.hpp). So one number keeps people
+// the same size in both, and an upright picture, which shows less at the sides, is given more.
+inline constexpr double kWideFov = 90, kPhoneFov = 110;
+inline constexpr double kMostVideoFov = 140;
+// The field of view up and down of a `width` x `height` picture, rad. `asked` is
+// `demo_video_fov`'s (0: the two above).
+double video_fov_y(double asked, int width, int height);
 
 // How far down the HUD's screen, px, the words end that end `bottom` px down their own.
 float below_words(const PhoneScreens& s, float bottom);

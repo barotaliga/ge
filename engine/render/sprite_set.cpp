@@ -7,6 +7,7 @@
 // ge:test tests/render_sprite_set_test.cpp
 #include "render/sprite_set.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/libm/libm.hpp"
@@ -62,25 +63,21 @@ std::vector<SpriteGap> sprite_gaps(const SpriteSet& set, size_t pictures) {
   return gaps;
 }
 
-SpriteFrame colour_picture(uint32_t width, uint32_t height, std::span<const uint8_t> numbers,
-                           std::span<const uint8_t> there, std::span<const uint8_t> palette,
-                           std::span<const uint8_t> table, const float origin[2]) {
-  const size_t texels = size_t{width} * height;
-  if (numbers.size() != texels || (!there.empty() && there.size() != texels) ||
+SpriteFrame colour_picture(const vfs::HoledPicture& picture, std::span<const uint8_t> palette,
+                           std::span<const uint8_t> table) {
+  const std::vector<uint8_t>& numbers = picture.picture.indices;
+  const size_t texels = static_cast<size_t>(std::max(picture.picture.width, 0)) *
+                        static_cast<size_t>(std::max(picture.picture.height, 0));
+  if (numbers.size() != texels || (!picture.there.empty() && picture.there.size() != texels) ||
       palette.size() != 768 || (!table.empty() && table.size() != 256)) {
     return {};
   }
-  SpriteFrame f;
-  f.width = width;
-  f.height = height;
-  f.origin[0] = origin[0];
-  f.origin[1] = origin[1];
-  f.rgba.assign(texels * 4, 0);
+  SpriteFrame f = number_frame(picture);
+  f.numbers = false;
   for (size_t i = 0; i < texels; ++i) {
-    if (!there.empty() && there[i] == 0) continue;
+    if (f.rgba[i * 4 + 3] == 0) continue;
     const size_t n = table.empty() ? numbers[i] : table[numbers[i]];
     for (size_t k = 0; k < 3; ++k) f.rgba[i * 4 + k] = palette[n * 3 + k];
-    f.rgba[i * 4 + 3] = 255;
   }
   return f;
 }

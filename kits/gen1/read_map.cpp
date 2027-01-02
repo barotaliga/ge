@@ -11,6 +11,8 @@
 #include <limits>
 #include <utility>
 
+#include "gen1/wall.hpp"
+
 namespace ge::gen1 {
 
 namespace {
@@ -67,15 +69,25 @@ struct Reading {
   std::string_view where;
   std::string* error;
   Map& map;
+
+  int floor(const std::string& name) {
+    return sectors::picture_number(&map.form, name, sectors::PictureKind::floor);
+  }
+  // A wall picture's name that starts with a dash is no picture.
+  int wall(const std::string& name) {
+    return name.starts_with('-')
+               ? sectors::kNoPicture
+               : sectors::picture_number(&map.form, name, sectors::PictureKind::wall);
+  }
 };
 
 bool read_corners(Reading& in) {
   Records r(in.lumps, MapLump::corners, in.where, 4, "corner", in.error);
   for (size_t i = 0; i < r.count(); i++) {
-    Corner c;
+    sectors::Corner c;
     c.x = r.place();
     c.y = r.place();
-    in.map.plan.corners.push_back(c);
+    in.map.form.corners.push_back(c);
   }
   return r.ok();
 }
@@ -83,17 +95,17 @@ bool read_corners(Reading& in) {
 bool read_rooms(Reading& in) {
   Records r(in.lumps, MapLump::rooms, in.where, 26, "room", in.error);
   for (size_t i = 0; i < r.count(); i++) {
-    Room room;
-    room.floor = r.place();
-    room.ceiling = r.place();
-    room.floor_picture = r.name();
-    room.ceiling_picture = r.name();
+    sectors::Room room;
+    room.floor.height = r.place();
+    room.ceiling.height = r.place();
+    room.floor.picture = in.floor(r.name());
+    room.ceiling.picture = in.floor(r.name());
     room.light = r.i16();
     room.kind = r.i16();
     room.tag = r.i16();
-    in.map.plan.rooms.push_back(std::move(room));
+    in.map.form.rooms.push_back(room);
   }
-  if (r.ok() && in.map.plan.rooms.empty())
+  if (r.ok() && in.map.form.rooms.empty())
     return refuse(in.error, in.where, "the map has no rooms");
   return r.ok();
 }
@@ -102,14 +114,14 @@ bool read_sides(Reading& in) {
   Records r(in.lumps, MapLump::sides, in.where, 30, "side", in.error);
   for (size_t i = 0; i < r.count() && r.ok(); i++) {
     r.begin(i);
-    Side s;
+    sectors::Side s;
     s.shift_x = r.place();
     s.shift_y = r.place();
-    s.upper = r.name();
-    s.lower = r.name();
-    s.middle = r.name();
-    s.room = r.index(r.u16(), in.map.plan.rooms.size(), "room");
-    in.map.plan.sides.push_back(std::move(s));
+    s.upper = in.wall(r.name());
+    s.lower = in.wall(r.name());
+    s.middle = in.wall(r.name());
+    s.room = r.index(r.u16(), in.map.form.rooms.size(), "room");
+    in.map.form.sides.push_back(s);
   }
   return r.ok();
 }
@@ -119,25 +131,27 @@ bool read_lines(Reading& in) {
   Records r(in.lumps, MapLump::lines, in.where, 14, "line", in.error);
   for (size_t i = 0; i < r.count() && r.ok(); i++) {
     r.begin(i);
-    Line line;
-    line.from = r.index(r.u16(), map.plan.corners.size(), "corner");
-    line.to = r.index(r.u16(), map.plan.corners.size(), "corner");
+    sectors::Line line;
+    line.from = r.index(r.u16(), map.form.corners.size(), "corner");
+    line.to = r.index(r.u16(), map.form.corners.size(), "corner");
     line.flags = uint32_t(r.u16());
     line.kind = r.u16();
     line.tag = r.i16();
     const int front = r.u16(), back = r.u16();
     if (r.ok() && front == kNoSide) r.fail("has no front side");
-    line.front = r.index(front, map.plan.sides.size(), "side");
-    if (back != kNoSide) line.back = r.index(back, map.plan.sides.size(), "side");
+    line.front = r.index(front, map.form.sides.size(), "side");
+    if (back != kNoSide) line.back = r.index(back, map.form.sides.size(), "side");
     if (!r.ok()) break;
-    if (line.back == kNone && (line.flags & kTwoSided) != 0) {
-      line.flags &= ~kTwoSided;
+    if (line.back == kNone && (line.flags & sectors::kTwoSided) != 0) {
+      line.flags &= ~sectors::kTwoSided;
       map.mended.push_back("line " + std::to_string(i) +
                            " is flagged two-sided and has no back side: made one-sided");
     }
-    map.plan.lines.push_back(line);
+    map.form.lines.push_back(line);
   }
-  if (r.ok()) finish_plan(&map.plan);
+  if (!r.ok()) return false;
+  sectors::finish_form(&map.form);
+  hang_pictures(&map.form);
   return r.ok();
 }
 
@@ -161,15 +175,15 @@ bool read_pieces(Reading& in) {
   for (size_t i = 0; i < r.count() && r.ok(); i++) {
     r.begin(i);
     WallPiece p;
-    p.from = r.index(r.u16(), map.plan.corners.size(), "corner");
-    p.to = r.index(r.u16(), map.plan.corners.size(), "corner");
+    p.from = r.index(r.u16(), map.form.corners.size(), "corner");
+    p.to = r.index(r.u16(), map.form.corners.size(), "corner");
     p.angle = uint32_t(r.u16()) << 16;
-    p.line = r.index(r.u16(), map.plan.lines.size(), "line");
+    p.line = r.index(r.u16(), map.form.lines.size(), "line");
     const int side = r.u16();
     p.along = r.place();
     if (r.ok() && side > 1) r.fail("runs along side " + std::to_string(side) + ", not 0 or 1");
     p.on_back = side == 1;
-    if (r.ok() && p.on_back && map.plan.lines[size_t(p.line)].back == kNone)
+    if (r.ok() && p.on_back && map.form.lines[size_t(p.line)].back == kNone)
       r.fail("runs along the back of line " + std::to_string(p.line) + ", which has none");
     map.pieces.push_back(p);
   }
@@ -192,7 +206,7 @@ bool read_leaves(Reading& in) {
     }
     if (!r.ok()) break;
     const WallPiece& piece = map.pieces[size_t(leaf.first)];
-    const Line& line = map.plan.lines[size_t(piece.line)];
+    const sectors::Line& line = map.form.lines[size_t(piece.line)];
     leaf.room = piece.on_back ? line.back_room : line.front_room;
     map.leaves.push_back(leaf);
   }
@@ -250,7 +264,7 @@ bool read_branches(Reading& in) {
 
 bool read_sight(Reading& in) {
   const Bytes bytes = in.lumps[MapLump::sight];
-  const size_t rooms = in.map.plan.rooms.size(), want = (rooms * rooms + 7) / 8;
+  const size_t rooms = in.map.form.rooms.size(), want = (rooms * rooms + 7) / 8;
   if (bytes.size() < want) {
     return refuse(in.error, in.where,
                   "REJECT: holds " + std::to_string(bytes.size()) + " bytes, and " +
@@ -281,7 +295,7 @@ bool read_grid(Reading& in) {
   for (size_t i = words; i-- > 0;) {
     if (grid.lines[i] == kListEnd) {
       length[i] = 0;
-    } else if (length[i + 1] != kEndless && size_t(grid.lines[i]) < in.map.plan.lines.size()) {
+    } else if (length[i + 1] != kEndless && size_t(grid.lines[i]) < in.map.form.lines.size()) {
       length[i] = length[i + 1] + 1;
     }
   }
@@ -292,7 +306,7 @@ bool read_grid(Reading& in) {
     if (first >= words || length[first] == kEndless) {
       r.fail("block " + std::to_string(b) + "'s list at word " + std::to_string(first) +
              " never ends or names a line past the map's " +
-             std::to_string(in.map.plan.lines.size()));
+             std::to_string(in.map.form.lines.size()));
       return false;
     }
     grid.blocks.push_back({first, length[first]});
@@ -302,9 +316,11 @@ bool read_grid(Reading& in) {
 
 }  // namespace
 
-bool read_map(const MapLumps& lumps, std::string_view where, Map* out, std::string* error) {
+bool read_map(const MapLumps& lumps, std::string_view where, std::string_view sky, Map* out,
+              std::string* error) {
   Map map;
   Reading in{lumps, where, error, map};
+  map.form.sky = in.floor(std::string(sky));
   // In this order: each step checks its numbers against the ones before it.
   if (!read_corners(in) || !read_rooms(in) || !read_sides(in) || !read_lines(in) ||
       !read_things(in) || !read_pieces(in) || !read_leaves(in) || !read_branches(in) ||

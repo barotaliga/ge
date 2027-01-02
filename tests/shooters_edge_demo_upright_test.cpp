@@ -38,6 +38,21 @@ TEST(upright_is_a_size_and_goes_to_the_program_that_makes_it) {
   CHECK(webm.size() == 1 && webm[0].find("\"a-phone.mp4\"") != std::string::npos);
 }
 
+// A player's number is the same lens in both shapes: what stands in the middle keeps its size on a
+// picture turned on its side, and an upright video nobody set shows more than a wide one turned.
+TEST(a_video_shows_the_game_as_wide_as_asked_and_an_upright_one_wider_by_itself) {
+  const auto half = [](double fov_y) { return std::tan(fov_y / 2); };  // half the picture's height
+  for (const double asked : {80.0, 110.0}) {
+    const double wide = half(cl::video_fov_y(asked, 1920, 1080));
+    CHECK(std::fabs(wide - 0.75 * std::tan(asked * 3.14159265358979 / 360)) < 1e-9);
+    CHECK(std::fabs(half(cl::video_fov_y(asked, 1080, 1920)) * 1080 / 1920 - wide) < 1e-9);
+  }
+  CHECK(cl::video_fov_y(0, 1920, 1080) == cl::video_fov_y(90, 1920, 1080));
+  CHECK(cl::video_fov_y(0, 1080, 1920) == cl::video_fov_y(cl::kPhoneFov, 1080, 1920));
+  CHECK(cl::video_fov_y(0, 1080, 1920) > cl::video_fov_y(90, 1080, 1920));
+  CHECK(cl::video_fov_y(179, 1920, 1080) == cl::video_fov_y(cl::kMostVideoFov, 1920, 1080));
+}
+
 TEST(the_words_stay_out_of_what_a_site_covers) {
   for (const int width : {1080, 540}) {
     const int height = width * 16 / 9;

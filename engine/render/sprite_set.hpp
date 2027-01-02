@@ -74,12 +74,11 @@ struct SpriteGap {
 };
 std::vector<SpriteGap> sprite_gaps(const SpriteSet& set, size_t pictures);
 
-// A picture of palette numbers, row by row from the top, in full colour. `there` says which texels
-// are part of it (a byte each, 0 a hole; empty: all of them), `palette` holds 256 colours of red,
-// green and blue, `table` maps each number to the one drawn for it (256 bytes; empty: itself).
-// An empty frame when a list is not the size it must be.
-SpriteFrame colour_picture(uint32_t width, uint32_t height, std::span<const uint8_t> numbers,
-                           std::span<const uint8_t> there, std::span<const uint8_t> palette,
-                           std::span<const uint8_t> table, const float origin[2]);
+// A picture of palette numbers in full colour: `palette` holds 256 colours of red, green and blue,
+// `table` maps each number to the one drawn for it (256 bytes; empty: itself). An empty frame when
+// a list is not the size it must be. The CPU twin of a frame of numbers (sprites.hpp's
+// `number_frame`).
+SpriteFrame colour_picture(const vfs::HoledPicture& picture, std::span<const uint8_t> palette,
+                           std::span<const uint8_t> table = {});
 
 }  // namespace ge::render

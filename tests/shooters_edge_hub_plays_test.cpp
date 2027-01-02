@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "hub/browse.hpp"
@@ -51,6 +52,22 @@ TEST(every_game_whose_servers_are_asked_is_on_the_hub) {
     // The Play page lists only what a page can play: maps of a game with a listen server.
     CHECK_MSG(row->played_in_page == (m->listen.options != nullptr), m->id);
     CHECK_MSG(row->map_shown("dm") == (m->listen.options != nullptr), m->id);
+  }
+}
+
+// Two lists in the files' own words: a name in capitals or with its folder would match no map.
+TEST(a_game_names_its_maps_as_its_files_do_and_once) {
+  for (const ge::hub::HubGame& g : sh::hub_plays()) {
+    CHECK_MSG(!g.played_in_page || (!g.popular_maps.empty() && !g.built_in_maps.empty()), g.id);
+    for (const auto& list : {g.popular_maps, g.built_in_maps}) {
+      std::vector<std::string> names = list;
+      std::sort(names.begin(), names.end());
+      CHECK_MSG(std::adjacent_find(names.begin(), names.end()) == names.end(), g.id);
+      for (const std::string& n : names)
+        CHECK_MSG(
+            n.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") == n.npos && !n.empty(),
+            g.id + " " + n);
+    }
   }
 }
 

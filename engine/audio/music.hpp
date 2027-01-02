@@ -13,6 +13,10 @@
 //   `frame(synth)`      once a frame: starts what is ready, steers the gain, ends what ended.
 // A file that does not read is reported once by `take_error` and nothing plays.
 //
+// A SONG (song.hpp: MIDI or its short form, MUS) is notes, not sound: `instruments` hands over the
+// bank it is played with, by the FM card (fm_song.hpp), from the next `play` on. Without one a song
+// is reported as any file that does not read.
+//
 // A LOOPED track goes round where its file says (its loop tags: an opening played once, then the
 // part that repeats), or as a whole when it says nothing.
 //
@@ -26,6 +30,7 @@
 //
 // ge:summary Music: any sound file decoded as it plays on a thread of its own, one stereo stream
 // ge:keywords music soundtrack track play loop stop pause resume cd bgmvolume flac ogg mp3 wav
+// ge:keywords midi mus song instruments fm
 // ge:keywords stereo decode streaming worker-thread music-player loop-points intro
 // ge:skill audio
 // ge:test tests/audio_music_test.cpp
@@ -35,6 +40,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/fm_song.hpp"
 #include "audio/synth.hpp"
 #include "core/shared_file.hpp"
 
@@ -52,6 +58,8 @@ class MusicPlayer {
 
   void play(const std::string& path, bool loop);
   void play(const std::string& name, core::FileBytes bytes, bool loop);
+  // What songs are played with (null: none), on which card.
+  void instruments(std::shared_ptr<const FmBank> bank, const FmCard& card = {});
   void stop();
   void pause();
   void resume();
@@ -83,6 +91,8 @@ class MusicPlayer {
   void let_go();
 
   std::unique_ptr<Reader> reader_;
+  std::shared_ptr<const FmBank> bank_;
+  FmCard card_;
   std::shared_ptr<Track> now_;
   std::vector<Fading> fading_;
   StreamId old_, stream_;

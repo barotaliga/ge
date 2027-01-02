@@ -15,6 +15,8 @@
 #include "detail/vec.hpp"
 #include "prof/zones.hpp"
 #include "ragdoll/carve.hpp"
+#include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/client/figures/model_filters.hpp"
 
 namespace shooters_edge::client {
 
@@ -162,6 +164,9 @@ void FallenMeshes::draw(const Frame& at_frame,
   const auto& [f, bodies, list, most, eyes, own, own_shown, ambient] = at_frame;
   drawn_.clear();
   GE_ZONE("world.fallen.draw");
+  ModelFilters hides;
+  if (f.picture != nullptr)
+    hides.gibs = f.picture->gib_filter, hides.still_bodies = f.picture->dead_body_filter;
   constexpr float kAxis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
   kept_.resize(bodies.bodies.size());
   ge::bsp::clusters_seen_from(*f.map, eyes.eye.at, kEyeSlack, sight_);
@@ -171,7 +176,7 @@ void FallenMeshes::draw(const Frame& at_frame,
   }
   for (size_t i = 0; i < bodies.bodies.size(); ++i) {
     const Fallen& b = bodies.bodies[i];
-    if (!b.used) continue;
+    if (!b.used || fallen_hidden(hides, b.burst, bodies.t - b.born_t)) continue;
     const FallenDress worn = dress(b);
     if (worn.look == nullptr) continue;
     const bool his = b.entity > 0 && b.entity - 1 == own && !own_shown;

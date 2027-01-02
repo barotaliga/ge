@@ -68,6 +68,8 @@ constexpr Choice kBlood[] = {{"Off", "r_blood 1;r_blood_amount 0"},
                              {"Low", "r_blood 1;r_blood_amount 0.5"},
                              {"Normal", "r_blood 1;r_blood_amount 1"},
                              {"High", "r_blood 1;r_blood_amount 2"}};
+constexpr Choice kBodies[] = {{"Off", "cl_deadbodyfilter 1;cl_gibfilter 1"},
+                              {"On", "cl_deadbodyfilter 0;cl_gibfilter 0"}};
 constexpr Choice kExplosions[] = {{"Original", "r_explosions 0;r_trails 0"},
                                   {"New", "r_explosions 1;r_trails 1"}};
 constexpr Choice kHits[] = {{"Original", "r_hits 0;r_decals 0"}, {"New", "r_hits 1;r_decals 1"}};
@@ -143,6 +145,9 @@ constexpr Entry kRows[] = {
     pick(kGraphics, "r_bloom", "Bloom", kOffOn, "A glow round lamps and fire."),
 
     also(pairs(kEffects, "blood", "Blood", "r_blood", kBlood, "How much is spilled."), "gore"),
+    also(pairs(kEffects, "bodies", "Bodies and Gibs", "cl_deadbodyfilter", kBodies,
+               "Off: the dead are gone once they have fallen, and none bursts into pieces."),
+         "dead corpse gore pieces"),
     pick(kEffects, "v_ragdoll", "Ragdolls", kOffOn, "The dead fall and tumble as bodies do."),
     pairs(kEffects, "explosions", "Explosions", "r_explosions", kExplosions,
           "Blasts and rocket trails."),

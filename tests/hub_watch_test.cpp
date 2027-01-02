@@ -132,7 +132,7 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "<progress id=\"viewer-bar\""));
   CHECK(has(a.body, "Final &lt;A&gt;") && has(a.body, "p&lt;0&gt;"));  // the match's scoreboard
   CHECK(has(a.body, "/watch/10.0.0.5:28000/3\">Other Match"));         // also live
-  CHECK(has(a.body, "test-game://tv/10.0.0.5:28000/2\">Watch in the game"));
+  CHECK(has(a.body, "class=\"btn opens watch\" href=\"test-game://tv/10.0.0.5:28000/2\" title="));
   CHECK(has(a.body, "7 watching · 30 s behind"));
   // The page is loaded once: its scores and its count of watchers follow a fresh copy of it.
   CHECK(has(a.body, "fetch(location.pathname,{cache:\"no-store\"})") &&
@@ -375,7 +375,8 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
                         "\",\"--cert=" + hash + "\""));
   CHECK(has(a.body, "/viewer/test_game_play.js\"") && has(a.body, "p&lt;0&gt;"));
   const std::string front = servers_page(p, spec(), "", 0);
-  CHECK(has(front, "href=\"/join/" + to_string(server) + "\">Play here"));
+  // It plays in the page, so it goes without the mark of the buttons that open the game.
+  CHECK(has(front, "<a class=\"btn play\" href=\"/join/" + to_string(server) + "\">Play here"));
   // A hub without the page's player has nothing to play with: no card offers it.
   CHECK(!has(servers_page(p, spec(), "", 0, nullptr, false, "", false), "Play here"));
   CHECK(!has(front, "href=\"/join/" + to_string(p.nodes[2].address) + "\""));

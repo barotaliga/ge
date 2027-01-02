@@ -41,6 +41,8 @@ bool PageLook::step(const PageSettings& set, hud::Hud& hud, view::ViewSettings& 
     again = turned || world_reads_differ(picture, next, true);
     picture = std::move(next);
   }
+  picture.dead_body_filter = set.bodies_hidden();
+  picture.gib_filter = set.gibs_hidden();
   hud.classic_picture = wanted;
   held.classic_lift = view::classic_gun_lift(hud.viewsize);
   return again;

@@ -90,9 +90,10 @@ characters.
 | `games/fall_line/kits/paramotor/` | The powered speed wing a skier flies (`ge::paramotor`): the spec, the wing on its lines, the engine, the acro, the bot's hands, the scenarios | `paramotor` |
 | `kits/bsp/` | The classic BSP families (`ge::bsp`, `docs/levels.md`): 29, BSP2, 38 and 46 read into one map view, refused when damaged; fixture writers for each | `bsp` |
 | `kits/morph/` | Classic vertex-animated models and sprites (`ge::morph`): skins, the seam split, every frame a morph target, refused when damaged; fixture writers; smooth normals | `morph` |
-| `kits/gen1/` | The first engine generation's file forms (`ge::gen1`, M61): maps of flat rooms, pictures in columns, wall pictures of patches, sounds, refused when damaged; fixture writers | `gen1` |
+| `kits/gen1/` | The first engine generation (`ge::gen1`, M61): its maps, pictures and sounds read and refused when damaged; a body's move, sight, auto-aim and shots in whole numbers; fixture writers | `gen1` |
 | `kits/gen3/` | The third engine generation's shared technology (`ge::gen3`, M114): text, the wire, the entity space, the bot library, module hosting, recordings and TV; `app/` models drawn as meshes | `gen3` |
 | `kits/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
+| `kits/sectors/` | Rooms and walls in one neutral form (`ge::sectors`, M61al), for every game of flat rooms: lines, sides, rooms, hanging pictures, its check, and the news of what changes in play | `sectors` |
 | `kits/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `genres/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
 | `genres/shooter/app/` | What a shooter draws that other games would not (`ge_shooter_app`, with the GPU): powerups that show what they do, on the item, its carrier and the weapon in his hands | `shooter`, `render` |

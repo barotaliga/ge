@@ -20,6 +20,7 @@
 #include "prof/zones.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
 #include "shooters_edge/client/effects/burning.hpp"
+#include "shooters_edge/client/figures/model_filters.hpp"
 #include "shooters_edge/games/q3/defs/q3_worn_powers.hpp"
 
 namespace shooters_edge::client {
@@ -121,6 +122,14 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
       if (part->playing != was)
         q3_things_said().push_back(std::to_string(fig.entity) + " figure starts animation " +
                                    std::to_string(part->playing & ~gc::kQ3AnimToggle) + "\n");
+  // cl_deadbodyfilter: a body is gone once it has come down, limp or not (fallen_hidden).
+  const int32_t lies = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
+  const bool falling =
+      lies == gc::kQ3AnimDeath1 || lies == gc::kQ3AnimDeath2 || lies == gc::kQ3AnimDeath3;
+  if (!fig.own && f.picture != nullptr && f.picture->dead_body_filter &&
+      lies >= gc::kQ3AnimDeath1 && lies <= gc::kQ3AnimDead3 &&
+      (!falling || scene.time_ms - memory.figure.legs.clip_from >= int32_t(kBodyShownS * 1000)))
+    return;
   // Every player in another game's figure (cr_player): its one piece, no ragdoll, no wounds.
   if (const Q3WornFigure* worn =
           f.picture != nullptr ? q3_worn_figure(worn_figures_, f.picture->all_figures) : nullptr) {

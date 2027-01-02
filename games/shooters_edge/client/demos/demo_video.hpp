@@ -86,6 +86,7 @@ struct DemoVideoOptions {
   // Arena) does so either way.
   const ::shooters_edge::view::ViewSettings* hand = nullptr;
   int width = 1280, height = 720;
+  double fov = 0;  // demo_video_fov, degrees (0: the picture's own; demo_upright.hpp)
   double fps = 30;
   std::string codec = "auto";  // capture/video.hpp: auto, h264, hevc, av1; "" uncompressed (.mkv)
   int crf = 30;                // av1's quality

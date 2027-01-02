@@ -65,10 +65,10 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | done | rank 1; `gen1/plan.hpp`, `gen1/map.hpp` |
+| map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | done | rank 1; `sectors/form.hpp`, `gen1/map.hpp` |
 | map.names | map names | `E1M1` to `E4M9`, `MAP01` to `MAP32` | module | M61g | missing | rank 1 |
-| map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | done | rank 1; `gen1/wall.hpp` |
-| map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | done | rank 1; `gen1/plan.hpp` |
+| map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | done | rank 1; `gen1/wall.hpp`, `sectors/form.hpp` |
+| map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | done | rank 1; `sectors/form.hpp` |
 | map.thingflags | thing flags | easy, medium, hard, waits without hearing, only in net games | gen1 | M61g | done | rank 1; `gen1/map.hpp` |
 | map.grid | the grid of blocks | 128 units a block, the lines that touch each block; used by movement, shots and use | gen1 | M61g | done | rank 1; `grid_lines`, the leading 0 kept |
 | map.reject | the sight table | one bit for a pair of rooms that can never see each other; asked before the sight line is walked | gen1 | M61g | done | rank 1; `never_sees` |
@@ -212,10 +212,10 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | frame.tic | 35 tics a second | the whole game moves in steps of 1/35 second | module | M61l | missing | rank 1 |
 | frame.rate | one picture a tic | never more than 35 pictures a second | classic | M61i | missing | rank 1; quality 0 with the original's steps; smooth between steps above it, by the setting every game has |
 | frame.stop | the world stops in a menu | in a single player game, with a menu open or paused | classic | M61r | missing | rank 2 |
-| frame.order | the order of a tic | players think, then every thing in the order it was made, then lines and lights, then monsters and items due back | gen1 | M61l | missing | rank 1 |
-| frame.random | two random counters | one table of 256 numbers walked by two counters: the game's, and the one for looks and sounds | gen1 | M61l | missing | rank 1 |
+| frame.order | the order of a tic | players think, then every thing in the order it was made, then lines and lights, then monsters and items due back | gen1 | M61l | done | rank 1; `gen1/order.hpp`; the module fills the list |
+| frame.random | two random counters | one table of 256 numbers walked by two counters: the game's, and the one for looks and sounds | gen1 | M61l | done | rank 1; `gen1/numbers.hpp` (`Chance`) |
 | frame.fixed | whole-number arithmetic | places and speeds in 16.16 steps, angles in 32 bits, sines from a table | engine | M61ai | missing | rank 1; the numbers it is used on are the game's |
-| frame.table | the sine and angle tables | 8192 steps a turn; made by our own code, held to the original's values by a check | gen1 | M61l | missing | rank 1 |
+| frame.table | the sine and angle tables | 8192 steps a turn; made by our own code, held to the original's values by a check | gen1 | M61l | done | rank 1; `gen1/numbers.cpp`; digests in `gen1_numbers_test` |
 | frame.wipe | the melt | 160 strips slide down at a changing start, when the kind of screen changes | engine | M61ah | missing | rank 1; the game hands in its numbers |
 | frame.wipe.fade | a colour fade | written and never used | none | none | not-taken | the original never shows it |
 | frame.disk | the disk picture | a small disk while the DOS game reads | none | none | not-taken | nothing waits on a disk |

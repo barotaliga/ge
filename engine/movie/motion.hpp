@@ -72,7 +72,8 @@ struct Step {
   double since = 0;  // the legs do that from then on
 };
 
-// Fills `rounds`, `legs` and `since` by how fast they go and what `figure` (or null) walks at.
+// Fills `rounds`, `legs` and `since` by how fast they go and what `figure` (or null) walks at. In
+// the air they run on, unless the figure has a clip for it.
 void find_legs(std::vector<Step>& steps, const Figure* figure);
 // At `t`, between two steps too; before the first and after the last, those.
 Step step_at(const std::vector<Step>& steps, double t);

@@ -56,9 +56,10 @@ const char* phase_word(gn::StatusPhase p) {
 // says nothing when no program on the computer knows the link's scheme, so the button looks dead.
 // Every page with such links says what to do about it in its foot.
 constexpr std::string_view kLinkHelp =
-    "<p class=\"linkhelp\"><b>Join or Spectate does nothing?</b> They start the game on this "
-    "computer, which has to know these links first: install the game and run its command line once "
-    "with <code>link register</code>.</p>";
+    "<p class=\"linkhelp\"><b>A button marked <i class=\"opens\"></i> does nothing?</b> It starts "
+    "the "
+    "game on this computer, which has to know these links first: install the game and run its "
+    "command line once with <code>link register</code>.</p>";
 
 std::string clock(int32_t seconds) {
   if (seconds < 0) return "";
@@ -324,12 +325,18 @@ std::string link_query(const HubSpec& spec, const gn::Status& s) {
   return link_game(game) ? "?game=" + game : "";
 }
 
+std::string game_button(const HubSpec& spec, const std::string& way, const std::string& word,
+                        bool filled) {
+  return std::string("<a class=\"btn opens") + (filled ? " watch" : "") + "\" href=\"" +
+         link_scheme(spec.id) + "://" + way + "\" title=\"Opens " + html_escape(spec.game) + "\">" +
+         word + "</a>";
+}
+
 std::string ways_in(const HubSpec& spec, const gn::Status& s, const std::string& addr,
                     bool page_forward, const GameSkin* skin) {
-  const std::string scheme = link_scheme(spec.id), at = html_escape(addr), of = link_query(spec, s);
-  std::string h = "<a class=\"btn\" href=\"" + scheme + "://join/" + at + of + "\">" +
-                  letters_html(skin, "Join") + "</a><a class=\"btn\" href=\"" + scheme +
-                  "://spectate/" + at + of + "\">" + letters_html(skin, "Spectate") + "</a>";
+  const std::string at = html_escape(addr), of = link_query(spec, s);
+  std::string h = game_button(spec, "join/" + at + of, letters_html(skin, "Join")) +
+                  game_button(spec, "spectate/" + at + of, letters_html(skin, "Spectate"));
   if (page_forward)
     h += "<a class=\"btn play\" href=\"/join/" + at + "\">" + letters_html(skin, "Play here") +
          "</a>";
@@ -608,7 +615,6 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
         "<span>page " + std::to_string(page.page) + " of " + std::to_string(page.pages) + "</span>";
   }
   h += "</p>";
-  const std::string scheme = link_scheme(spec.id);
   const bool viewer = viewer_built(site, spec);
   h += "<table class=\"demos\"><tr><th>when</th><th>mode</th><th>" + html_escape(spec.map_word) +
        "</th><th>players</th><th>length</th><th></th></tr>";
@@ -650,19 +656,17 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
     h += "</td><td><div class=\"act\">";
     // The page's own viewer, when served, is the way in; the game's link is the small one. A run
     // has no game link: Watch is its one way in.
-    std::string game_link;
+    std::string in_game;
     if (!r->run) {
-      game_link = scheme + "://demo/" + r->sha;
-      if (link_host(site.host)) game_link += "?hub=" + site.host;
+      in_game = game_button(
+          spec, "demo/" + r->sha + (link_host(site.host) ? "?hub=" + site.host : std::string()),
+          "Watch<span> in the game</span>");
     }
     const bool in_page = r->run || viewer;
     if (in_page) {
-      h += "<a class=\"btn watch\" href=\"/demo/" + r->sha + "\">Watch</a>";
-      if (!game_link.empty())
-        h += "<a class=\"btn\" href=\"" + game_link + "\">Watch in the game</a>";
+      h += "<a class=\"btn watch\" href=\"/demo/" + r->sha + "\">Watch</a>" + in_game;
     } else {
-      h += "<a class=\"btn\" href=\"" + game_link +
-           "\">Watch in the game</a><a class=\"small\" href=\"/demo/" + r->sha + "\">Watch</a>";
+      h += in_game + "<a class=\"small\" href=\"/demo/" + r->sha + "\">Watch</a>";
     }
     h += save_glyph("/" + row_path(*r));
     if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";

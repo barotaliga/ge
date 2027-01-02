@@ -12,7 +12,8 @@
 // (`fov`, `v_bob`), the HUD (`hud_style`, `viewsize`, `hud_`), the crosshair (`r_crosshair`, a dot
 // until he picks another; `crosshair_`, and `crosshair_code` for a shared one), classic mode
 // (`vid_classic`) and the picture's quality (`r_quality`; what both draw is page_look.hpp's), and
-// `volume`. A whole config is welcome: a name the page has no use for, a bind or an exec is passed
+// `volume`, and whether the dead and their pieces lie about (`cl_deadbodyfilter`, `cl_gibfilter`).
+// A whole config is welcome: a name the page has no use for, a bind or an exec is passed
 // over in silence. The words a page's buttons send (`addbot`, `ready`) are the mode's: `words`
 // gives them.
 //
@@ -22,7 +23,7 @@
 // ge:summary A hub page's settings: the player's config text run on a console bound to the page
 // ge:keywords web page settings config page_config sensitivity invert fov hud_style volume
 // ge:keywords page-settings play-in-browser buttons addbot ready r_crosshair crosshair_code
-// ge:keywords vid_classic r_quality
+// ge:keywords vid_classic r_quality cl_deadbodyfilter cl_gibfilter
 // ge:skill console net shooter
 // ge:test tests/shooters_edge_page_settings_test.cpp
 #pragma once
@@ -63,6 +64,9 @@ class PageSettings {
   bool classic() const { return classic_ || quality_ == 0; }
   // The picture's quality, 0 to 10 (menu/quality.hpp): the game's `r_quality`, here a setting.
   int quality() const { return quality_; }
+  // The dead, and the pieces they burst into, left out of the picture.
+  bool bodies_hidden() const { return bodies_hidden_; }
+  bool gibs_hidden() const { return gibs_hidden_; }
   // The camera's settings on a view played here.
   void apply(ViewState& view) const { apply_view_cvars(camera_, view); }
   // `volume` on the synth's faders.
@@ -75,6 +79,7 @@ class PageSettings {
   ge::camera::CameraCvars camera_;
   double volume_ = 0;
   bool classic_ = false;
+  bool bodies_hidden_ = false, gibs_hidden_ = false;
   int32_t quality_ = 0;
 };
 

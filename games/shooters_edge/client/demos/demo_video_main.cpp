@@ -177,6 +177,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.width = width & ~1;
   o.height = height & ~1;
   o.fps = args.fps_given ? args.fps : video.fps;
+  o.fov = playback.video_fov;
   o.codec = codec == "none" ? "" : codec;
   o.file = beside.begin(args, o.codec, o);
   auto device = ge::gpu::create_device({.label = "demovideo", .validation = 0});

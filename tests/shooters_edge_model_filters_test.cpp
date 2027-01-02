@@ -1,5 +1,6 @@
 // client/model_filters: cl_gibfilter hides the models flagged to bleed and nothing else;
-// cl_deadbodyfilter hides a player's figure on the last frame of a death, not while it falls;
+// cl_deadbodyfilter hides a figure on the last frame of a death, not while it falls, and a limp
+// body a while after it;
 // r_drawflame 0 hides the flames alone; classic/figure_frames' resting_frames finds the frames by
 // name.
 //
@@ -29,6 +30,13 @@ TEST(q2_figure_rests_after_each_death_crouched_too) {
   CHECK(r.size() == 8 && !r[0] && !r[1] && r[2] && !r[3] && r[4] && !r[5] && r[6] && !r[7]);
 }
 
+// Quake II's shark spells its death short.
+TEST(a_shark_rests_after_its_death) {
+  const std::vector<std::string> names = {"flphor01", "flpdth01", "flpdth02", "flppn101"};
+  const std::vector<bool> r = shooters_edge::models::resting_frames(names);
+  CHECK(r.size() == 4 && !r[0] && !r[1] && r[2] && !r[3]);
+}
+
 TEST(each_switch_hides_its_own_models) {
   const std::vector<bool> resting = shooters_edge::models::resting_frames(
       std::vector<std::string>{"stand1", "deatha1", "deatha2", "run1"});
@@ -48,4 +56,14 @@ TEST(each_switch_hides_its_own_models) {
   f = {};
   f.flames = true;  // r_drawflame 0
   CHECK(f.any() && cl::hidden_by(f, 0, {}, 0, true) && !cl::hidden_by(f, gib, {}, 0));
+}
+
+TEST(a_limp_body_goes_once_it_has_fallen_and_its_pieces_at_once) {
+  cl::ModelFilters f;
+  CHECK(!cl::fallen_hidden(f, false, 60) && !cl::fallen_hidden(f, true, 60));
+  f.still_bodies = true;
+  CHECK(!cl::fallen_hidden(f, false, 0.5) && cl::fallen_hidden(f, false, cl::kBodyShownS));
+  CHECK(!cl::fallen_hidden(f, true, 60));  // in pieces: gibs, which stay
+  f = {.gibs = true};
+  CHECK(cl::fallen_hidden(f, true, 0) && !cl::fallen_hidden(f, false, 60));
 }

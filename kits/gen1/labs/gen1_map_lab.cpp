@@ -28,6 +28,7 @@
 #include "gen1/write.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "sectors/check.hpp"
 #include "vfs/lumps.hpp"
 #include "vfs/palette.hpp"
 #include "vfs/search.hpp"
@@ -37,6 +38,7 @@ namespace {
 namespace core = ge::core;
 namespace g1 = ge::gen1;
 namespace lab = ge::lab;
+namespace sc = ge::sectors;
 namespace vfs = ge::vfs;
 using lab::Picture;
 using lab::Rgba;
@@ -80,10 +82,10 @@ Rgba lit(const Look& look, uint8_t index, int light) {
 }
 
 // Whether a place in a leaf is inside the map: on the right hand of every wall piece round it.
-bool inside(const g1::Map& map, const g1::Leaf& leaf, g1::Fixed x, g1::Fixed y) {
+bool inside(const g1::Map& map, const g1::Leaf& leaf, core::Fixed x, core::Fixed y) {
   for (int i = 0; i < leaf.count; i++) {
     const g1::WallPiece& p = map.pieces[size_t(leaf.first) + size_t(i)];
-    const g1::Corner &a = map.plan.corners[size_t(p.from)], &b = map.plan.corners[size_t(p.to)];
+    const sc::Corner &a = map.form.corners[size_t(p.from)], &b = map.form.corners[size_t(p.to)];
     const int64_t dx = (int64_t{b.x.raw} - a.x.raw) >> core::kFixedBits;
     const int64_t dy = (int64_t{b.y.raw} - a.y.raw) >> core::kFixedBits;
     if (dx * (int64_t{y.raw} - a.y.raw) - dy * (int64_t{x.raw} - a.x.raw) > 0) return false;
@@ -92,8 +94,8 @@ bool inside(const g1::Map& map, const g1::Leaf& leaf, g1::Fixed x, g1::Fixed y) 
 }
 
 Picture from_above(const g1::Map& map, const Look& look, int longest) {
-  g1::Box all = map.plan.lines.empty() ? g1::Box{} : map.plan.lines[0].box;
-  for (const g1::Line& l : map.plan.lines) {
+  sc::Box all = map.form.lines.empty() ? sc::Box{} : map.form.lines[0].box;
+  for (const sc::Line& l : map.form.lines) {
     all = {std::min(all.left, l.box.left), std::min(all.bottom, l.box.bottom),
            std::max(all.right, l.box.right), std::max(all.top, l.box.top)};
   }
@@ -107,11 +109,11 @@ Picture from_above(const g1::Map& map, const Look& look, int longest) {
   for (int py = 0; py < p.height; py++) {
     for (int px = 0; px < p.width; px++) {
       const int wx = left + px * most / longest, wy = top - py * most / longest;
-      const g1::Fixed x = g1::from_units(wx), y = g1::from_units(wy);
+      const core::Fixed x = g1::from_units(wx), y = g1::from_units(wy);
       const g1::Leaf& leaf = map.leaves[size_t(g1::leaf_at(map, x, y))];
       if (!inside(map, leaf, x, y)) continue;
-      const g1::Room& room = map.plan.rooms[size_t(leaf.room)];
-      const auto floor = look.floors.find(room.floor_picture);
+      const sc::Room& room = map.form.rooms[size_t(leaf.room)];
+      const auto floor = look.floors.find(map.form.pictures[size_t(room.floor.picture)].name);
       const uint8_t index =
           floor == look.floors.end()
               ? uint8_t(96)
@@ -119,12 +121,12 @@ Picture from_above(const g1::Map& map, const Look& look, int longest) {
       lab::set_pixel(p, px, py, lit(look, index, room.light));
     }
   }
-  const auto at = [&](g1::Fixed v, int from) {
+  const auto at = [&](core::Fixed v, int from) {
     return (core::to_double(v) - from) * double(longest) / double(most);
   };
-  for (const g1::Line& l : map.plan.lines) {
-    const g1::Corner &a = map.plan.corners[size_t(l.from)], &b = map.plan.corners[size_t(l.to)];
-    const Rgba c = l.kind != 0 ? kKind : l.back == g1::kNone ? kWall : kOpening;
+  for (const sc::Line& l : map.form.lines) {
+    const sc::Corner &a = map.form.corners[size_t(l.from)], &b = map.form.corners[size_t(l.to)];
+    const Rgba c = l.kind != 0 ? kKind : l.back == sc::kNone ? kWall : kOpening;
     lab::draw_line(p, at(a.x, left), -at(a.y, top), at(b.x, left), -at(b.y, top), c);
   }
   for (const g1::Thing& t : map.things) {
@@ -200,7 +202,7 @@ bool Archive::read_level(const std::string& name, g1::Map* map) {
     lumps.bytes[i] = vfs::view(files, *lump);
   }
   std::string error;
-  if (g1::read_map(lumps, name, map, &error)) return true;
+  if (g1::read_map(lumps, name, l.arg("sky"), map, &error)) return true;
   refuse(error);
   return false;
 }
@@ -311,8 +313,8 @@ void Archive::sheet(const std::vector<g1::Pixels>& walls) {
 
 void draw(lab::Lab& l, const std::string& name, const g1::Map& map, const Look& look) {
   for (const std::string& m : map.mended) l.note(std::string(name).append(": ").append(m));
-  l.metric("rooms", double(map.plan.rooms.size()), "count");
-  l.metric("lines", double(map.plan.lines.size()), "count");
+  l.metric("rooms", double(map.form.rooms.size()), "count");
+  l.metric("lines", double(map.form.lines.size()), "count");
   l.metric("things", double(map.things.size()), "count");
   l.shot({"map",
           name + " FROM ABOVE",
@@ -323,6 +325,22 @@ void draw(lab::Lab& l, const std::string& name, const g1::Map& map, const Look& 
          from_above(map, look, int(l.arg_num("size"))));
 }
 
+// What is odd in a level: rooms with an open outline, lines with a room on both sides, rooms whose
+// ceiling is under the floor, and the rest.
+struct Odd {
+  int open = 0, twice = 0, shut = 0, other = 0;
+};
+Odd count_odd(const std::vector<sc::Fault>& faults) {
+  Odd odd;
+  for (const sc::Fault& f : faults) {
+    (f.kind == sc::FaultKind::open_outline          ? odd.open
+     : f.kind == sc::FaultKind::same_room_twice     ? odd.twice
+     : f.kind == sc::FaultKind::ceiling_under_floor ? odd.shut
+                                                    : odd.other)++;
+  }
+  return odd;
+}
+
 void run(lab::Lab& l) {
   if (l.arg("archive").empty()) {
     Look look;
@@ -331,7 +349,7 @@ void run(lab::Lab& l) {
     const g1::MapFixture lumps = g1::write_map(g1::sample_map());
     g1::Map map;
     std::string error;
-    if (!g1::read_map(g1::map_lumps(lumps), "the fixture", &map, &error)) {
+    if (!g1::read_map(g1::map_lumps(lumps), "the fixture", "SKY", &map, &error)) {
       l.fail("gen1-map: " + error, "next: run tests/gen1_map_test.cpp");
       return;
     }
@@ -344,14 +362,27 @@ void run(lab::Lab& l) {
   const std::vector<std::string> levels = level_names(a.files, map_names());
   std::string wanted = upper(l.arg("map"));
   if (wanted.empty() && !levels.empty()) wanted = levels[0];
-  lab::LabTable table{"maps", {"map", "rooms", "lines", "things", "leaves", "mended"}, {}};
+  lab::LabTable table{
+      "maps",
+      {"map", "rooms", "lines", "things", "leaves", "mended", "open", "twice", "shut", "other"},
+      {}};
+  int broken = 0;
   bool drawn = false;
   for (const std::string& name : levels) {
     g1::Map map;
     if (!a.read_level(name, &map)) continue;
-    table.rows.push_back({name, std::to_string(map.plan.rooms.size()),
-                          std::to_string(map.plan.lines.size()), std::to_string(map.things.size()),
-                          std::to_string(map.leaves.size()), std::to_string(map.mended.size())});
+    const std::vector<sc::Fault> faults = sc::check_form(map.form);
+    if (sc::is_broken(faults)) {
+      broken++;
+      a.refuse(name + ": " + faults[0].what);
+      continue;
+    }
+    const Odd odd = count_odd(faults);
+    table.rows.push_back({name, std::to_string(map.form.rooms.size()),
+                          std::to_string(map.form.lines.size()), std::to_string(map.things.size()),
+                          std::to_string(map.leaves.size()), std::to_string(map.mended.size()),
+                          std::to_string(odd.open), std::to_string(odd.twice),
+                          std::to_string(odd.shut), std::to_string(odd.other)});
     if (name != wanted) continue;
     draw(l, name, map, a.look);
     drawn = true;
@@ -362,6 +393,7 @@ void run(lab::Lab& l) {
     l.fail("gen1-map: no map " + wanted + " in the archive", "next: pick one of the table");
   a.sheet(a.read_walls());
   l.metric("refused", a.refused, "count");
+  l.metric("broken-forms", broken, "count");
 }
 
 const lab::LabSpec kSpec{
@@ -376,6 +408,7 @@ const lab::LabSpec kSpec{
         {"archive", "", "a game's own archive (none: the kit's two-room map)"},
         {"over", "", "a patch archive over it"},
         {"map", "", "the map drawn (none: the archive's first)"},
+        {"sky", "F_SKY1", "the floor picture that is the open sky"},
         {"size", "960", "the picture's longer side in pixels"},
     },
     "--size=320",

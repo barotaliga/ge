@@ -732,6 +732,17 @@ TEST(blood_and_pieces_are_left_out_by_the_players_switches) {
   CHECK(burst(false, true) == size_t{0});  // no blood: no pieces either
   CHECK(burst(false, false) == size_t{0});
 
+  // cl_gibfilter: no piece at all, the head too; the blood of a hit stays.
+  Stage hidden;
+  hidden.walled = true;
+  CHECK(hidden.open());
+  hidden.picture.gib_filter = true;
+  sc::Q3Scene one = at_time(5000);
+  one.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
+  CHECK(hidden.frame(one).meshes.empty());
+  one.effects[0] = {.kind = sc::Q3EffectKind::blood, .owner = 3, .age = 0.2f, .at = {200, 100, 60}};
+  CHECK(hidden.frame(one).meshes.size() == size_t{1});
+
   // Switched off mid-flight: what was thrown is gone with its drips.
   Stage stage;
   stage.walled = true;

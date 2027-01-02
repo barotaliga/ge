@@ -59,11 +59,15 @@ background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:
 backdrop-filter:blur(10px)}
 .brand{display:flex;align-items:center;gap:10px;font:700 21px/1 var(--display);letter-spacing:.02em;
 color:var(--ink);text-transform:uppercase;white-space:nowrap}.brand:hover{text-decoration:none}
+/* the hub's mark, the look's own shape: beside its name, and on each button that opens the installed
+   game (game_button, pages.cpp) in the colour of its word */
+.opens::before{content:"";display:inline-block;width:1.15em;height:1.15em;border-radius:50%;
+background:currentColor;vertical-align:-.2em}.btn.opens::before{margin-right:.55em}
 .brand::before{content:"";width:26px;height:26px;flex:none;border-radius:50%;
 background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 45%,#000))}
-:root[data-look=arena] .brand::before{border-radius:0;
+:root[data-look=arena] :is(.brand,.opens)::before{border-radius:0;
 clip-path:polygon(0 100%,38% 0,62% 0,100% 100%,72% 100%,50% 45%,28% 100%)}
-:root[data-look=alpine] .brand::before{border-radius:0;
+:root[data-look=alpine] :is(.brand,.opens)::before{border-radius:0;
 clip-path:polygon(0 100%,34% 22%,48% 46%,64% 8%,100% 100%)}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{color:var(--dim);padding:6px 11px;border-radius:999px;font-weight:600}
@@ -378,6 +382,8 @@ nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{p
 ul.maps{grid-template-columns:1fr 1fr;gap:8px}ul.maps a{padding:8px}ul.maps .mapname{--gl:14px;font-size:15px;min-width:0;overflow-wrap:anywhere}
 table.demos:not(.relayed) :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}
 table.demos:not(.relayed) .act{flex-direction:column;align-items:flex-start}
+/* a phone's row is narrow: there the mark alone says "in the game" */
+table.demos .opens span{display:none}
 table.players td,table.players th,table.demos td,table.demos th{padding:8px}}
 /* the relays' recordings: a row is a block of three lines, and all of it is its Watch link */
 @media (max-width:700px){table.relayed,table.relayed tbody{display:block}table.relayed tr:first-child{display:none}
@@ -406,6 +412,7 @@ html.skin{--radius:0;--shadow:none}
 html.skin .card{background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .skin p a,.skin .addr a,.skin .small a{color:var(--dim)}
 .skin .btn{border-radius:0;border-width:2px;background:rgba(0,0,0,.45);padding:8px 10px;box-shadow:none}
+.skin .btn.opens:not(.watch)::before{background:var(--ink)}
 .skin .btn.watch,.skin .btn.play{background:var(--accent);border-color:var(--accent);box-shadow:none}
 :root .skin .map,:root.skin .map{background:linear-gradient(160deg,hsl(var(--h) 30% 16%),hsl(var(--h) 30% 8%));min-height:120px}
 .map.shot,.skin .map.shot{background:linear-gradient(transparent 40%,rgba(0,0,0,.65)),var(--shot) center/cover;aspect-ratio:2/1}

@@ -19,13 +19,13 @@ Starting missing count, 2027-01-02, against main `7807752a`: 245 (185 at rank 1,
 | move.seam | the move as one row of the move seam | Doom's own move is chosen as the other games' are, and Quake's move runs on the same map | classic | M61l | missing | rank 1 |
 | move.run | pushing off | the key's amount gives speed along the view only while on the ground | module | M61l | missing | rank 1 |
 | move.friction | slowing down | speed times 0.90625 a tic on the ground, none in the air; stands still under a sixteenth when no key is held | module | M61l | missing | rank 1 |
-| move.top | top speed | 30 units a tic along each axis; a step over 15 is made in halves | gen1 | M61l | missing | rank 1 |
-| move.block | bodies are squares | two bodies meet when their squares overlap; lines are tested against the square | gen1 | M61l | missing | rank 1 |
-| move.infinite | bodies as tall as the world | nothing walks over or under another; only missiles ask for height | gen1 | M61l | missing | rank 1 |
-| move.step | steps up to 24 | higher ones block; missiles stop at any step above them | gen1 | M61l | missing | rank 1 |
-| move.drop | monsters keep from drops | no monster walks off more than 24, save those that float or may | gen1 | M61l | missing | rank 1 |
-| move.slide | sliding along walls | the three leading corners find the first wall, the rest of the step goes along it, three tries, then each axis alone; wall running comes of this | gen1 | M61l | missing | rank 1 |
-| move.gravity | falling | 1 unit a tic faster each tic, 2 at the first | gen1 | M61l | missing | rank 1 |
+| move.top | top speed | 30 units a tic along each axis; a step over 15 is made in halves | gen1 | M61l | done | rank 1; `gen1/step.cpp`; only a step east or north is halved, as recordings need |
+| move.block | bodies are squares | two bodies meet when their squares overlap; lines are tested against the square | gen1 | M61l | done | rank 1; `gen1/fit.cpp` |
+| move.infinite | bodies as tall as the world | nothing walks over or under another; only missiles ask for height | gen1 | M61l | done | rank 1; `gen1/fit.cpp` |
+| move.step | steps up to 24 | higher ones block; missiles stop at any step above them | gen1 | M61l | done | rank 1; `gen1/fit.cpp` |
+| move.drop | monsters keep from drops | no monster walks off more than 24, save those that float or may | gen1 | M61l | done | rank 1; `gen1/fit.cpp` |
+| move.slide | sliding along walls | the three leading corners find the first wall, the rest of the step goes along it, three tries, then each axis alone; wall running comes of this | gen1 | M61l | done | rank 1; `gen1/slide.cpp`; two searches, not three |
+| move.gravity | falling | 1 unit a tic faster each tic, 2 at the first | gen1 | M61l | done | rank 1; `gen1/step.cpp` |
 | move.land | a hard landing | the view dips and the body grunts; it never hurts | module | M61l | missing | rank 1 |
 | move.bob | the view bobs | by speed, 16 at most, over 20 tics; the weapon swings with it | module | M61l | missing | rank 1 |
 | move.view | the eye | 41 over the feet; a step up lowers it, then it rises back | module | M61l | missing | rank 1 |
@@ -33,23 +33,23 @@ Starting missing count, 2027-01-02, against main `7807752a`: 245 (185 at rank 1,
 | move.hold | held after a teleport | 18 tics without walking | module | M61l | missing | rank 1 |
 | move.noclip | through walls | the cheat | module | M61r | missing | rank 2 |
 | move.skull | a charging skull | flies straight, hurts what it meets, then stops; off the floor it bounces in this release, and did not in Doom II 1.7 | module | M61q | missing | rank 2; which one plays is told by the game's own recordings |
-| move.bounce | the floor and ceiling | bodies stop at both; a floating one seeks its target's height 4 a tic | gen1 | M61l | missing | rank 1 |
+| move.bounce | the floor and ceiling | bodies stop at both; a floating one seeks its target's height 4 a tic | gen1 | M61l | done | rank 1; `gen1/step.cpp` |
 | move.sky | missiles and the sky | one that hits a wall under open sky vanishes without a burst | gen1 | M61m | missing | rank 1 |
 | move.exact | the same to the last bit | the original's recordings and staged runs give the same places, speeds and angles each tic | module | M61l | missing | rank 1 |
-| move.lines | read from the map's own lines | so the numbers match; the 3D map carries Quake's move and the picture | gen1 | M61l | missing | rank 1 |
+| move.lines | read from the map's own lines | so the numbers match; the 3D map carries Quake's move and the picture | gen1 | M61l | done | rank 1; `gen1/level.hpp` |
 | move.assist | the easy jump, held crouch and other helps | for a body that has no jump | classic | M61x | missing | rank 2 |
 
 ## Aim, shots and sight (`aim.*`)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| aim.auto | shots find their height | the first body that can be hit within 1024 and about 32 degrees up or down, straight ahead, then 5.6 degrees to each side | gen1 | M61l | missing | rank 1 |
-| aim.window | what may be aimed at | the part of a body seen over and under the edges between, its middle | gen1 | M61l | missing | rank 1 |
-| aim.trace | a shot's way | every line and body along it by distance; stops at a one-sided line or a closed gap | gen1 | M61l | missing | rank 1 |
+| aim.auto | shots find their height | the first body that can be hit within 1024 and about 32 degrees up or down, straight ahead, then 5.6 degrees to each side | gen1 | M61l | done | rank 1; `gen1/aim.cpp` |
+| aim.window | what may be aimed at | the part of a body seen over and under the edges between, its middle | gen1 | M61l | done | rank 1; `gen1/aim.cpp` |
+| aim.trace | a shot's way | every line and body along it by distance; stops at a one-sided line or a closed gap | gen1 | M61l | done | rank 1; `gen1/path.cpp` |
 | aim.puff | what a hit leaves | a puff 4 units before the wall, blood 10 before the body; none on the sky | module | M61m | missing | rank 1 |
 | aim.spread | bullets spread | the difference of two random numbers, twice as wide for monsters | module | M61m | missing | rank 1 |
 | aim.melee | a punch's reach | 64, the saw one more; turns the player to what it hits | module | M61m | missing | rank 1 |
-| aim.sight | who sees whom | the table of rooms first, then a line from three quarters of the height through the tree, its opening shrinking | gen1 | M61l | missing | rank 1 |
+| aim.sight | who sees whom | the table of rooms first, then a line from three quarters of the height through the tree, its opening shrinking | gen1 | M61l | done | rank 1; `gen1/sight.cpp` |
 | aim.blast | a burst | falls with the square distance to the body's edge, needs sight, height never counts | gen1 | M61m | missing | rank 1 |
 | aim.blast.spared | not by bursts | the cyberdemon and the spider mastermind | module | M61q | missing | rank 2 |
 | aim.noise | a shot wakes monsters | the sound fills rooms through open lines; one line that stops sound lets it half through, a second ends it | gen1 | M61n | missing | rank 1 |

@@ -36,6 +36,7 @@
 #include "bsp/map.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
+#include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "detail/vec.hpp"
@@ -356,6 +357,9 @@ void run(gl::Lab& lab) {
   shooters_edge::look::Picture pictures[kLooks];  // the draws read them every frame
   for (int k = 0; k < kLooks; ++k) {
     shooters_edge::look::Picture& picture = pictures[k];
+    ge::console::Console con;  // the runner's --cvars, on both looks
+    shooters_edge::look::add_picture_cvars(con, picture);
+    con.execute(lab.cvars());
     picture.classic = false;
     picture.ce.ragdolls = k == 1;
     picture.fill_shadows = lab.arg_num("fill-shadows");

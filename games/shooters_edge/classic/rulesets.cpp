@@ -96,6 +96,7 @@ constexpr auto join(const std::array<RuleLock, N>&... lists) {
 constexpr std::array kCommunityAids{
     RuleLock{.name = "v_viewheight", .value = "0"},
     RuleLock{.name = "r_fullbrightskins", .value = "0"},
+    RuleLock{.name = "cl_deadbodyfilter", .value = "0"},  // nobody hides among the dead
 };
 constexpr auto kCompetitionLocks = join(kOurs, std::array{kNoHitMarks}, kCommunityAids);
 constexpr auto kQuakeCompetitionLocks = join(kOurs, kOursInQuake, kCommunityAids);

@@ -38,6 +38,7 @@
 #include "shooters_edge/client/demos/demo_facts.hpp"
 #include "shooters_edge/client/demos/demo_story.hpp"
 #include "shooters_edge/client/demos/demo_together.hpp"
+#include "shooters_edge/client/demos/demo_upright.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/window/args.hpp"
@@ -52,6 +53,7 @@ using ge::core::json_str;
 
 constexpr double kAfterMomentS = 4;  // shown after a moment
 constexpr double kTellS = 10;        // how often it says how far it is
+constexpr int kLeastVideoFov = 60;   // closer is a scope, no view of a game
 
 std::string lower(std::string s) {
   for (char& c : s)
@@ -281,6 +283,11 @@ int cmd_demos_video(gc::Ctx& ctx) {
   if (!out.empty() && ext != ".mp4" && ext != ".webm" && ext != ".mkv" && ext != ".gif")
     return gc::refuse(ctx, 2, out.filename().string() + " names no video",
                       "end its name in .mp4 (plays anywhere), .webm, .mkv or .gif (no sound)");
+  if (const std::string fov = ctx.flag("fov");
+      ctx.has("fov") && (!is_number(fov) || fov.size() > 3 || std::stoi(fov) < kLeastVideoFov ||
+                         std::stoi(fov) > static_cast<int>(cl::kMostVideoFov)))
+    return gc::refuse(ctx, 2, "--fov=" + fov + " is no field of view",
+                      "a whole number from 60 (close) to 140 (wide)");
   Picked p;
   int exit = 0;
   if (!pick(ctx, "demos video", p, exit)) return exit;
@@ -338,6 +345,7 @@ int cmd_demos_video(gc::Ctx& ctx) {
     place.sets = {{"demo_video_text", "0"}, {"demo_video_messages", "0"}, {"demo_video_hud", "0"}};
   std::vector<std::string> argv = cl::program_args(place, job, cl::this_process());
   if (eyes.track >= 0) argv.insert(argv.end(), {"+demo_track", std::to_string(eyes.track)});
+  if (ctx.has("fov")) argv.insert(argv.end(), {"+demo_video_fov", ctx.flag("fov")});
   if (ctx.has("classic")) argv.insert(argv.end(), {"+vid_classic", "1"});
   std::string line;
   for (const std::string& w : argv)
@@ -504,6 +512,9 @@ void add_demo_video(gc::Spec& s) {
         {"size", "<size>",
          "480p, 720p, 1080p (the default), 1440p, 4k, <width>x<height>, or upright: 1080x1920 for "
          "Instagram, TikTok and YouTube Shorts"},
+        {"fov", "<degrees>",
+         "how wide it shows the game, 60 to 140, counted as the game's own fov is (default 90; "
+         "upright 110)"},
         {"fps", "<n>", "pictures a second (default 60)"},
         {"clean", "", "the picture alone: no status bar, no words, no chat"},
         {"classic", "", "the original game's look in place of the newer one"},

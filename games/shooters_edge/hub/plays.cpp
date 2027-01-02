@@ -128,6 +128,8 @@ std::vector<ge::hub::HubGame> hub_plays() {
     g.name = m->name;
     g.browse = hub_browse_query(m->id);
     g.own_folders = pack_folders(m->id);
+    g.popular_maps.assign(m->popular_maps.begin(), m->popular_maps.end());
+    g.built_in_maps.assign(m->built_in_maps.begin(), m->built_in_maps.end());
     if (m->asks.install_masters != nullptr)
       g.known_masters = [m] {
         const std::string dir = hub_games_loaded().dir(m->id);

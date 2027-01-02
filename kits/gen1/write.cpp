@@ -8,6 +8,8 @@
 
 #include <algorithm>
 
+#include "gen1/wall.hpp"
+
 namespace ge::gen1 {
 
 namespace {
@@ -48,8 +50,8 @@ void write_grid(const Grid& grid, LumpBytes& bytes) {
   }
 }
 
-Line joined(int from, int to, uint32_t flags, int front, int back) {
-  Line line;
+sectors::Line joined(int from, int to, uint32_t flags, int front, int back) {
+  sectors::Line line;
   line.from = from;
   line.to = to;
   line.flags = flags;
@@ -64,24 +66,32 @@ Map sample_map() {
   Map map;
   for (const auto& [x, y] :
        {std::array{0, 0}, {256, 0}, {256, 256}, {0, 256}, {384, 0}, {384, 256}})
-    map.plan.corners.push_back({from_units(x), from_units(y)});
-  map.plan.rooms = {{{}, from_units(128), "FLOOR_A", "CEIL_A", 160, 0, 0},
-                    {from_units(16), from_units(112), "FLOOR_B", "SKY", 255, 9, 7}};
-  const Side west{{}, {}, "-", "-", "WALL_A", 0}, east{{}, {}, "-", "-", "WALL_B", 1};
-  map.plan.sides = {west, west, west, east, east, east};
+    map.form.corners.push_back({from_units(x), from_units(y)});
+  const auto floor = [&](const char* name) {
+    return sectors::picture_number(&map.form, name, sectors::PictureKind::floor);
+  };
+  const auto wall = [&](const char* name) {
+    return sectors::picture_number(&map.form, name, sectors::PictureKind::wall);
+  };
+  map.form.rooms = {
+      {{{}, floor("FLOOR_A"), {}}, {from_units(128), floor("CEIL_A"), {}}, 160, 0, 0},
+      {{from_units(16), floor("FLOOR_B"), {}}, {from_units(112), floor("SKY"), {}}, 255, 9, 7}};
+  map.form.sky = floor("SKY");
+  const sectors::Side west{{}, {}, 0, 0, wall("WALL_A"), 0}, east{{}, {}, 0, 0, wall("WALL_B"), 1};
+  map.form.sides = {west, west, west, east, east, east};
   // The joining line's sides: its right hand, going north, is the east room.
-  map.plan.sides.push_back({from_units(8), from_units(-4), "-", "-", "-", 1});
-  map.plan.sides.push_back({{}, {}, "UP", "STEP", "-", 0});
+  map.form.sides.push_back({from_units(8), from_units(-4), 0, 0, 0, 1});
+  map.form.sides.push_back({{}, {}, wall("UP"), wall("STEP"), 0, 0});
   // Each wall runs with its own room on the right hand.
-  map.plan.lines = {joined(1, 0, kBlocks, 0, kNone),
-                    joined(0, 3, kBlocks, 1, kNone),
-                    joined(3, 2, kBlocks, 2, kNone),
-                    joined(4, 1, kBlocks, 3, kNone),
-                    joined(5, 4, kBlocks, 4, kNone),
-                    joined(2, 5, kBlocks, 5, kNone),
-                    joined(1, 2, kTwoSided | kLowerFromBottom, 6, 7)};
-  map.plan.lines[6].kind = 1;
-  map.plan.lines[6].tag = 7;
+  map.form.lines = {joined(1, 0, sectors::kBlocks, 0, kNone),
+                    joined(0, 3, sectors::kBlocks, 1, kNone),
+                    joined(3, 2, sectors::kBlocks, 2, kNone),
+                    joined(4, 1, sectors::kBlocks, 3, kNone),
+                    joined(5, 4, sectors::kBlocks, 4, kNone),
+                    joined(2, 5, sectors::kBlocks, 5, kNone),
+                    joined(1, 2, sectors::kTwoSided | kLowerFromBottom, 6, 7)};
+  map.form.lines[6].kind = 1;
+  map.form.lines[6].tag = 7;
   map.things = {{from_units(64), from_units(128), 90, 1, kEasy | kMedium | kHard},
                 {from_units(320), from_units(64), 180, 3004, kHard | kWaits}};
   const uint32_t quarter = 1u << 30;
@@ -107,9 +117,9 @@ Map sample_map() {
       const int left = column * 128 - 8, bottom = row * 128 - 8;
       Grid::Run run{uint32_t(map.grid.lines.size()), 1};
       map.grid.lines.push_back(0);  // the entry every list starts with
-      for (size_t i = 0; i < map.plan.lines.size(); i++) {
-        const Corner &a = map.plan.corners[size_t(map.plan.lines[i].from)],
-                     &b = map.plan.corners[size_t(map.plan.lines[i].to)];
+      for (size_t i = 0; i < map.form.lines.size(); i++) {
+        const sectors::Corner &a = map.form.corners[size_t(map.form.lines[i].from)],
+                              &b = map.form.corners[size_t(map.form.lines[i].to)];
         const bool apart = std::max(a.x, b.x) < from_units(left) ||
                            std::min(a.x, b.x) >= from_units(left + 128) ||
                            std::max(a.y, b.y) < from_units(bottom) ||
@@ -134,16 +144,18 @@ MapFixture write_map(const Map& map) {
     o.u16(t.type);
     o.u16(int(t.flags));
   }
-  for (Out o = out(MapLump::lines); const Line& l : map.plan.lines) {
+  for (Out o = out(MapLump::lines); const sectors::Line& l : map.form.lines) {
     for (const int v : {l.from, l.to, int(l.flags), l.kind, l.tag, l.front, l.back}) o.u16(v);
   }
-  for (Out o = out(MapLump::sides); const Side& s : map.plan.sides) {
+  const auto name = [&](int picture) { return map.form.pictures[size_t(picture)].name; };
+  for (Out o = out(MapLump::sides); const sectors::Side& s : map.form.sides) {
     o.place(s.shift_x);
     o.place(s.shift_y);
-    for (const std::string* name : {&s.upper, &s.lower, &s.middle}) o.name(*name);
+    for (const int picture : {s.upper, s.lower, s.middle})
+      o.name(picture == sectors::kNoPicture ? "-" : name(picture));
     o.u16(s.room);
   }
-  for (Out o = out(MapLump::corners); const Corner& c : map.plan.corners) {
+  for (Out o = out(MapLump::corners); const sectors::Corner& c : map.form.corners) {
     o.place(c.x);
     o.place(c.y);
   }
@@ -161,11 +173,11 @@ MapFixture write_map(const Map& map) {
       for (const Fixed f : {box.top, box.bottom, box.left, box.right}) o.place(f);
     for (const Child& c : b.child) o.u16(child_word(c));
   }
-  for (Out o = out(MapLump::rooms); const Room& r : map.plan.rooms) {
-    o.place(r.floor);
-    o.place(r.ceiling);
-    o.name(r.floor_picture);
-    o.name(r.ceiling_picture);
+  for (Out o = out(MapLump::rooms); const sectors::Room& r : map.form.rooms) {
+    o.place(r.floor.height);
+    o.place(r.ceiling.height);
+    o.name(name(r.floor.picture));
+    o.name(name(r.ceiling.picture));
     for (const int v : {r.light, r.kind, r.tag}) o.u16(v);
   }
   lumps[size_t(MapLump::sight)] = map.sight;
