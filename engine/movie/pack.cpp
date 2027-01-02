@@ -43,7 +43,7 @@ bool ends(std::string_view name, std::string_view with) {
 
 void files_in(const std::vector<Direction>& lines, const auto& add) {
   for (const Direction& d : lines) {
-    if (d.verb == Verb::music || d.verb == Verb::sound) add(d.text);
+    if (d.verb == Verb::music || d.verb == Verb::sound || d.verb == Verb::act) add(d.text);
     add(d.voice);
     add(d.block.picture);
     files_in(d.inside, add);

@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "camera/transition.hpp"
+#include "core/libm/libm.hpp"
 #include "core/math.hpp"
 
 namespace ge::movie {
@@ -133,6 +134,25 @@ void direct_face(const Plan& plan, ActorTrack& a, const Direction& d, const Aim&
     c.to.flex = c.to.away = c.to.twist = 0, c.to.size = 1;
     limb(c, t);
   }
+}
+
+double mouth_at(const ActorTrack& a, double t, bool& speaking) {
+  const auto it = std::ranges::upper_bound(a.speech, t, {}, &Speech::from_s);
+  speaking = it != a.speech.begin() && t < (it - 1)->to_s;
+  if (!speaking) return 0;
+  const Speech& s = *(it - 1);
+  const double into = t - s.from_s;
+  if (!s.loudness.levels.empty()) {
+    const double k = into * s.loudness.per_second;
+    const size_t n = s.loudness.levels.size(), at = size_t(std::max(0.0, k));
+    if (at >= n) return 0;
+    const double a0 = double(s.loudness.levels[at]);
+    return core::lerp(a0, double(s.loudness.levels[std::min(at + 1, n - 1)]), k - double(at));
+  }
+  // No voice: about five syllables a second, no two alike.
+  const double beat = std::fabs(core::libm::sin(into * 15.7));
+  return beat * (0.65 + 0.35 * core::libm::sin(into * 5.3 + 1)) *
+         eased(Ease::gentle, (s.to_s - t) / 0.08);
 }
 
 face::Expression face_at(const Plan& plan, const ActorTrack& a, double t, double mouth,

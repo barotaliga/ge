@@ -49,7 +49,8 @@ the map's start, which loads the map again. Take a key the player has not bound.
 Words after the file: `log` (what happens, line by line), `fast` (no waiting), `nolook` (the player's own
 settings for the picture, not the recording's), `quit` (the game closes after it),
 `follow` or `exact` (a recording steered back to its way, or repeated as it is), `report=<file>`
-(how it went, as JSON; only with `controls_play`).
+(how it went, as JSON; only with `controls_play`),
+`record=<name>` (the run recorded as it is played, in the folder `controls_folder` shows).
 
 ## The loop
 
@@ -170,3 +171,9 @@ say there
 They record it (`controls_record`, do it again, `controls_stop`). `<game's CLI> controls show <file>` lists every press
 with its time and the pictures that took longest; `<game's CLI> controls tidy <file> <out> --from=2 --to=5`
 keeps one stretch. The file is text: it can go in a report as it is, once the player has read it through.
+
+## In a film
+
+A recording becomes what an actor in a film does: `<game's CLI> controls film jump.controls jump.ges` (the
+`movie` skill, § A player's own run). A script says keys and not where they led, so play it once with
+`record=jump` and use `controls/jump.controls`.

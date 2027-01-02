@@ -857,11 +857,14 @@ and centre message.
 **Upright.** A picture taller than it is wide (`--size=upright`, `demo_video upright`) is for
 Instagram, TikTok and YouTube Shorts, which lay their own words and buttons over its top, foot and right
 (`engine/capture/phone.hpp`). The camera is turned on its side, so people keep their size
-(`turned_fov_y`). Every game's HUD and the corner's words are drawn on small screens of their own, stood
-enlarged in the part nothing covers (`client/demos/demo_upright.hpp`), so a game hands in nothing: its bar
-finds its place by the small screen's size, and what would leave it is cut. Only a game whose bar draws
-its own crosshair stands it at `GameScreen::aim_at`, the picture's middle. Whose eyes these are and the
-score are told in the corner, in letters a phone shows. A line of chat is broken to
+(`turned_fov_y`). Every game's HUD is drawn on a screen 320 wide enlarged to the whole picture
+(`client/demos/demo_upright.hpp`), so a game hands in nothing: its bar stands on the foot from side to side
+and its crosshair in the middle, by the screen's size. The corner's words have a screen of their own in the
+part nothing covers. The bar stays on the foot though the sites' captions may lie over it: one that floats
+in the picture reads as misplaced. In every demo video, wide or upright, the view stands over the classic
+bars and the crosshair is the player's own, where his shots go, as in the window (`view_over_bars`).
+The weapon in his hand is drawn as a film draws it (`movie_hand.hpp`), by the player's `r_viewmodel_*`.
+Whose eyes these are and the score are told in the corner, in letters a phone shows. A line of chat is broken to
 at most three rows. What fills a game's whole screen (a tint) fills the picture. When it is saved the
 player is told which sites do not take one so long, and on Linux the `ffmpeg` line that makes H.264 and
 AAC.

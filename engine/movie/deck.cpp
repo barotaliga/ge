@@ -762,6 +762,13 @@ void MovieDeck::stage() {
       *loudness = loudness_of(sound);
       return sound.seconds();
     };
+  if (!stage.text)
+    stage.text = [read](const std::string& file, std::string& text) {
+      std::vector<uint8_t> bytes;
+      if (!read(file, bytes)) return false;
+      text.assign(bytes.begin(), bytes.end());
+      return true;
+    };
   auto plan = std::make_unique<Plan>();
   std::vector<Problem> problems;
   const bool plays = make_plan(script_, std::move(stage), *plan, problems);

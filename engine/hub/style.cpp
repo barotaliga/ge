@@ -334,6 +334,8 @@ ul.maps img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 ul.maps a::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.75))}
 ul.maps .mapname{position:relative;z-index:1;--gl:24px}
 ul.maps a:hover{text-decoration:none;border-color:var(--accent);filter:brightness(1.2)}
+#maps h4{margin:18px 0 8px;font:700 14px/1.2 var(--display);color:var(--dim)}#maps ul.maps{margin:0}#maps [hidden],.mapfind[hidden]{display:none}
+.mapgame+.mapgame{margin-top:28px}.mapfind input{flex:1 1 220px;max-width:420px;font-size:16px!important}
 /* the radar */
 .radar figure{margin:12px 0}svg.radar{width:100%;max-width:760px;height:auto;display:block;
 border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
@@ -372,7 +374,8 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 .prefs label:has(>[type=checkbox])>span{grid-column:1}.prefs label>[type=checkbox]{justify-self:end}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px;white-space:nowrap}
-.cards{grid-template-columns:1fr}.sum b{font-size:24px}
+.cards{grid-template-columns:1fr}.sum b{font-size:24px}.mapfind input{max-width:none}
+ul.maps{grid-template-columns:1fr 1fr;gap:8px}ul.maps a{padding:8px}ul.maps .mapname{--gl:14px;font-size:15px;min-width:0;overflow-wrap:anywhere}
 table.demos:not(.relayed) :is(th,td):is(:nth-child(3),:nth-child(5)){display:none}
 table.demos:not(.relayed) .act{flex-direction:column;align-items:flex-start}
 table.players td,table.players th,table.demos td,table.demos th{padding:8px}}

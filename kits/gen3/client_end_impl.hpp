@@ -22,6 +22,8 @@ namespace client_end_detail {
 
 inline constexpr int32_t kLongAgo = -1000000;    // a time that makes the next step due at once
 inline constexpr int32_t kIdleMessageMs = 1000;  // between messages while no level is held
+inline constexpr int32_t kPieceWaitMs =
+    2000;                                 // for the next piece of one, longer than any rate takes
 inline constexpr int32_t kDeafMs = 3000;  // the server's silence before its `disconnect` counts
 inline constexpr int kSystemInfo = kCsSystemInfo;
 
@@ -81,6 +83,16 @@ void over(ClientEnd<G>& end, std::string why, bool broken = false) {
   end.stage = ClientStage::idle;
   event(end, ClientEvent::Kind::dropped, std::move(why));
   end.events.back().broken = broken;
+}
+
+// Whether the level's game state is on its way in pieces: seconds of them at a low rate. Some
+// servers take a message that does not know the level yet as "the game state was lost", send it
+// again, and queue all that follows behind it faster than the rate empties the queue: a pack
+// asked for then never comes whole. A piece that stays away this long was lost: we are heard again.
+template <class G>
+bool state_coming(const ClientEnd<G>& end, int32_t now_ms) {
+  return end.channel.piece_sequence > end.channel.incoming_sequence &&
+         now_ms - end.piece_ms < kPieceWaitMs;
 }
 
 // One message out (§ A MESSAGE OUT).
@@ -421,7 +433,9 @@ void client_receive(ClientEnd<G>& end, const ge::net::Address& from,
     return;
   }
   std::span<const uint8_t> message;
-  if (channel_process(end.channel, datagram, message) != ChannelRead::message) return;
+  const ChannelRead read = channel_process(end.channel, datagram, message);
+  if (read == ChannelRead::piece) end.piece_ms = now_ms;
+  if (read != ChannelRead::message) return;
   end.bytes_in += datagram.size();
   client_end_detail::take_message(end, message, now_ms);
 }
@@ -458,7 +472,8 @@ void client_frame(ClientEnd<G>& end, int32_t now_ms) {
     return;
   }
   if (end.stage == ClientStage::connected &&
-      now_ms - end.last_send_ms >= client_end_detail::kIdleMessageMs)
+      now_ms - end.last_send_ms >= client_end_detail::kIdleMessageMs &&
+      !client_end_detail::state_coming(end, now_ms))
     client_end_detail::write_message(end, now_ms);
 }
 
@@ -475,6 +490,10 @@ void client_move(ClientEnd<G>& end, const typename G::Command& move, int32_t now
 template <class G>
 void client_idle(ClientEnd<G>& end, int32_t now_ms) {
   if (end.stage < ClientStage::primed) return;
+  // The level told again once its packs are in comes as the first telling did.
+  if (end.stage == ClientStage::primed && end.fetch.name.empty() &&
+      client_end_detail::state_coming(end, now_ms))
+    return;
   const int32_t gap = 1000 / std::clamp(end.config.max_packets, 15, 125);
   if (now_ms - end.last_send_ms >= gap) client_end_detail::write_message(end, now_ms);
 }

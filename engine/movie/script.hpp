@@ -28,6 +28,7 @@
 //       knox runs to hall
 //       music night.flac volume 0.6 over 2
 //     end
+//     rook acts lava.motion at door     a player's own run, done again
 //     rook fires at knox
 //     effect explosion at 500 200 60     anything the game can show: at a place, or on its way
 //     effect rocket from hall to corner at speed 900
@@ -55,8 +56,7 @@
 // inside it is a run of lines. `at 1:02.5 <line>` begins a line that far into its scene.
 //
 // It is a list of directions, not a programming language: no variables, no conditions. A line that
-// does not read is named by its number with what may stand there, and every bad line is named at
-// once.
+// does not read is named by its number with what may stand there: every one of them at once.
 //
 // ge:summary A film's text file (.ges) read: marks, actors, props, cameras, scenes, directions
 // ge:keywords movie film machinima script ges directions scene mark actor prop camera shot
@@ -175,6 +175,7 @@ enum class Verb : uint8_t {
   run,
   move,  // a prop, or an actor carried: at a speed or over a time, not on its feet
   jump,  // through the air: thrown, falling as things fall
+  act,   // a player's recorded movement (motion.hpp), `text` its file; `given`: from here
   stand,
   appear,
   shown,  // on a page: places[0] is across and down, amount its share of the height
@@ -314,7 +315,7 @@ struct Direction {
   bool turning = false;  // `shown`: at `speed` degrees a second
   bool ahead = false;    // `looks ahead`, `turns ahead`
   bool angled = false;   // `looks up 20`, `looks left 30`: by `up` and `side`, degrees
-  bool given = false;    // `looks as recorded`
+  bool given = false;    // `looks as recorded`, `acts ... here`
   // `dies`: how; `text` the animation, `speed` the force, `up` the lift in degrees, `facing` which
   // way it is thrown, or where from (`away`).
   enum class Dying : uint8_t { own, clip, limp, gibbed } dying = Dying::own;
