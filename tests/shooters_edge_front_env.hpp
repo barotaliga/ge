@@ -2,7 +2,7 @@
 // lives.
 //
 // ge:summary Test helper: the environment of a server that a sleeping port woke
-// ge:keywords BehindFront kFrontEnv front-place scale sleep test fixture
+// ge:keywords behind-front front-env front-place scale sleep test fixture
 // ge:skill testing net shooter
 #pragma once
 
