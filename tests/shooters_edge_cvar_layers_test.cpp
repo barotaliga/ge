@@ -247,6 +247,7 @@ constexpr std::string_view kUnsavedOnPurpose[] = {
     "ui_spselection",
     // Kept in a file of their own (video.cfg).
     "demo_video_codec",
+    "demo_video_fov",
     "demo_video_fps",
     "demo_video_hud",
     "demo_video_messages",

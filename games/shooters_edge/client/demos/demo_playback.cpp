@@ -22,6 +22,7 @@
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_info.hpp"
 #include "shooters_edge/client/demos/demo_matches.hpp"
+#include "shooters_edge/client/demos/demo_upright.hpp"
 #include "shooters_edge/client/demos/packing_fetch.hpp"
 #include "shooters_edge/client/window/args.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
@@ -192,7 +193,20 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
     ge::replay::add_live_words(console, p.replays.view, p.overlays);  // demo_live, demo_replay...
   }
   add_video_cvars(console, &p.video);  // the engine's demo video (video.cfg)
-  bind_xray_cvars(console, p.xray);    // players through walls while watching
+  {
+    ge::console::CvarLayer shooter(console.cvars(), kLayerShooter);
+    console.cvars().bind(
+        {.name = "demo_video_fov",
+         .fallback = "0",
+         .help = "How wide a demo's video shows the game, counted as fov is. An upright video is "
+                 "narrow, so it gets a wider one of its own.",
+         .min = 0,
+         .max = kMostVideoFov,
+         .values = "0: 90, and 110 in an upright video (the default); 60..140: that many degrees",
+         .related = "demo_video_size fov"},
+        &p.video_fov);
+  }
+  bind_xray_cvars(console, p.xray);  // players through walls while watching
   {
     ge::console::CvarLayer classic(console.cvars(), kLayerClassic);
     console.cvars().bind({.name = "demo_startup",

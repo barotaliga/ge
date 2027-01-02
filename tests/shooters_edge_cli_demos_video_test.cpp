@@ -51,18 +51,21 @@ TEST(a_moment_found_is_a_stretch_a_video_takes) {
 
   const std::string out = (d.root / "best.mp4").string();
   CHECK_MSG(d.run({"demos", "video", demo, out, "--from=0:05", "--to=0:09", "--player=" + name,
-                   "--size=480p", "--clean", "--classic", "--dry-run"}) == 0,
+                   "--size=480p", "--fov=100", "--clean", "--classic", "--dry-run"}) == 0,
             d.out);
   const std::string line = d.text("command");
   for (const std::string& word :
        {std::string("-demovideo"), std::string("--from=0:05"), std::string("--to=0:09"),
-        std::string("--size=480p"), std::string("demo_video_hud 0"), std::string("+vid_classic 1"),
+        std::string("--size=480p"), std::string("demo_video_hud 0"),
+        std::string("+demo_video_fov 100"), std::string("+vid_classic 1"),
         "+demo_track " + std::to_string(slot)})
     CHECK_MSG(line.find(word) != std::string::npos, line);
   CHECK(!fs::exists(out));
   CHECK_MSG(d.run({"demos", "video", demo, out, "--player=nobody at all"}) == 1, d.out);
   CHECK_MSG(d.out.find(name) != std::string::npos, d.out);  // who there is, said
   CHECK_MSG(d.run({"demos", "video", demo, "best.avi"}) == 2, d.out);
+  for (const char* wrong : {"--fov=wide", "--fov=20", "--fov=170", "--fov="})
+    CHECK_MSG(d.run({"demos", "video", demo, out, wrong, "--dry-run"}) == 2, wrong);
 
   // His own demo out of it, named as a person types him.
   const std::string his = (d.root / "his.qwd").string();

@@ -801,8 +801,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     }
     if (!world) continue;
     const sh::BrushModel* ground = !map->spec.models.empty() ? &map->spec.models[0] : nullptr;
-    const double wide_fov = ge::camera::FirstPersonRow{}.fov_y;
-    const double fov = upright ? ge::capture::turned_fov_y(wide_fov) : wide_fov;
+    const double fov = video_fov_y(o.fov, o.width, o.height);
     ge::render::FrameView view =
         o.classic_view
             ? demo_eyes_view(s, read, eyes, o.view_row != nullptr ? *o.view_row : classic_row,
