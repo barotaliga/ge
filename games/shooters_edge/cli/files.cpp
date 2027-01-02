@@ -22,6 +22,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/known_pictures.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/own_packs.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
 #include "shooters_edge/cli/spec_internal.hpp"
@@ -515,7 +516,10 @@ int cmd_files(gc::Ctx& ctx) {
                                 {"files", number(n)}}));
     text += "  " + s.path + (folder ? " (loose files, " : " (") + std::to_string(n) +
             (folder ? ")" : " files)") +
-            (i < o.files.other_program ? ", the multiplayer game's alone" : "") + "\n";
+            (i < o.files.other_program && content::two_programs(*o.game)
+                 ? ", the multiplayer game's alone"
+                 : "") +
+            "\n";
     if (!folder) continue;
     for (const std::string& f : s.files) {
       const std::string key = content::own_key(f);
