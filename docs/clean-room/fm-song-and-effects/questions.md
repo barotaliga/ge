@@ -20,3 +20,7 @@ Only facts cross. Where what was measured on the original game differs, the meas
 10. Sound effects: rate, which samples of a sound are heard, loudness by distance, sides, pitch, and
     who gives way?
 11. What does the computer imitation do to a recording that the real card would not?
+
+Round 2: what measuring the original game adds to answers 3 and 5.
+
+Round 3: answer 5 again, which note gives way, told by its outcome alone.
