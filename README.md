@@ -140,7 +140,7 @@ Each directory has one licence, its nearest `LICENSE.md` or else the one at the 
 | Directories | Licence |
 | --- | --- |
 | The engine and everything not listed below | [Mozilla Public License 2.0](LICENSE) |
-| The shooters: `games/shooters_edge/`, `bot/`, `genres/shooter/`, and the kits `bsp`, `gen1`, `gen3`, `morph`, `move`, `quakec`, `rooms`, `shooterbots` | [GNU GPL, version 2 or later](LICENSES/GPL-2.0.txt) |
+| The shooters: `games/shooters_edge/`, `bot/`, `genres/shooter/`, and the kits `bsp`, `gen1`, `gen3`, `morph`, `move`, `quakec`, `rooms`, `sectors`, `shooterbots` | [GNU GPL, version 2 or later](LICENSES/GPL-2.0.txt) |
 | Return to Castle Wolfenstein's own parts (`games/shooters_edge/games/rtcw/`, `bot/rtcw/`) | [GNU GPL, version 3 or later](LICENSES/GPL-3.0.txt) |
 
 **A game on the engine keeps any licence of its own, closed or commercial.** Only changes to the engine's own

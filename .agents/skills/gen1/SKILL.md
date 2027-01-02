@@ -1,6 +1,6 @@
 ---
 name: gen1
-description: "Use for kits/gen1 in gameengine2: the first engine generation's file forms, shared by Doom and Doom II: a map's ten lumps read into one checked view (the plan of rooms and walls, the things, the tree and its side-of-a-cut test, the grid of blocks, the sight table), pictures kept in columns, floors, patch lists and wall pictures put together from patches, sampled sounds, where a wall's picture hangs, the fixture writers and the gen1-map lab. Load it before adding to the kit, before a game's module reads any of these lumps, and to decide whether a piece belongs in the kit, the engine or the module."
+description: "Use for kits/gen1 in gameengine2: the first engine generation's file forms, shared by Doom and Doom II: a map's ten lumps read into one checked view (kits/sectors' rooms and walls, the things, the tree and its side-of-a-cut test, the grid of blocks, the sight table), pictures kept in columns, floors, patch lists and wall pictures put together from patches, sampled sounds, where a wall's picture hangs, the fixture writers and the gen1-map lab. Load it before adding to the kit, before a game's module reads any of these lumps, and to decide whether a piece belongs in the kit, the engine or the module."
 ---
 
 # The gen1 kit
@@ -13,11 +13,10 @@ names none: names, limits and tables are the module's, handed in (row M61; the l
 | File | What |
 | --- | --- |
 | `gen1/lump.hpp` | `LumpReader` (bounded reads, the refusal with the lump and the next step), eight-letter names, `same_name` |
-| `gen1/plan.hpp/.cpp` | Rooms and walls and nothing of a file's: corners, lines, sides, rooms, flags in our own terms; `finish_plan` works out a line's box and slant and each room's lines |
-| `gen1/map.hpp` | `Map`: the plan, the things, the tree, `grid_lines`, `never_sees` |
+| `gen1/map.hpp` | `Map`: the rooms and walls (`sectors::Form`, skill `sectors`), the things, the tree, `grid_lines`, `never_sees` |
 | `gen1/read_map.hpp/.cpp` | `read_map` over the ten lumps (`kMapLumpNames`, which `vfs::lump_group` takes) |
 | `gen1/tree.hpp/.cpp` | `left_of_cut`, `leaf_at`, `room_at` |
-| `gen1/wall.hpp` | The height a wall picture's first row is at, for each part of a side |
+| `gen1/wall.hpp/.cpp` | `hang_pictures`: a line's two picture flags turned into the edges the form hangs pictures by |
 | `gen1/picture.hpp/.cpp` | Pictures in columns (`read_picture`, `flatten`) and floors (`read_flat`) |
 | `gen1/texture.hpp/.cpp` | The patch list, the wall picture lists, `find_texture`, `build_texture` |
 | `gen1/sound.hpp/.cpp` | Sampled sounds; `body` leaves the padding out |
@@ -32,9 +31,8 @@ Only the generation's own file forms and the quirks that come with them. The mai
 
 - **Anything drawn or animated is the engine's**: sprites with sides, palette pictures and their
   light, the shadow look. The kit reads names and bytes into the engine's types.
-- **Rooms and walls as a neutral form**, the 3D converter and the machine that moves rooms are
-  shared with later games of rooms and walls (M61al): `plan.hpp` is kept clear of the file's
-  meanings so that it can move there whole.
+- **Rooms and walls**, the 3D converter and the machine that moves rooms are `kits/sectors`, shared
+  with later games. This kit fills the form in and adds only what its file has more.
 - **What a number means is the module's**: a line's kind, a room's kind, a thing's type, map names.
 
 ## Rules
@@ -61,4 +59,4 @@ Only the generation's own file forms and the quirks that come with them. The mai
 make lab LAB=gen1-map ARGS="--archive=<dir>/freedoom1.wad --map=E1M1"
 ```
 
-`refused` must be 0, and the picture's floors must reach every wall.
+`refused` and `broken-forms` must be 0 (the table's last four columns count what is odd in each map), and the picture's floors must reach every wall.

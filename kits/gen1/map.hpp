@@ -1,14 +1,14 @@
-// A MAP AS ITS FILE HOLDS IT, in one checked view: the plan of rooms and walls (plan.hpp) and what
-// this generation's file adds to it: the things that stand in it, the tree it was cut by, the
+// A MAP AS ITS FILE HOLDS IT, in one checked view: the rooms and walls (sectors/form.hpp) and
+// what this generation's file adds to it: the things that stand in it, the tree it was cut by, the
 // table of rooms that never see each other and the grid of blocks. `read_map` (read_map.hpp)
 // fills it, so every number here points at something that is there, and what walks a Map needs no
 // checks of its own.
 //
-// What needs rooms and walls alone takes the `Plan`. The tree, the grid and the sight table are
+// What needs rooms and walls alone takes the `Form`. The tree, the grid and the sight table are
 // the original games' own way to find things, kept in the file's order because it decides what
 // they do: their own move, sight and shots read them.
 //
-// ge:summary A map as its file holds it: the plan, things, tree, grid and sight table
+// ge:summary A map as its file holds it: rooms and walls, things, tree, grid and sight table
 // ge:keywords map thing seg leaf subsector node tree blockmap grid reject sight-table thing-flags
 // ge:keywords mended grid_lines grid_block never_sees
 // ge:skill gen1
@@ -21,9 +21,16 @@
 #include <string>
 #include <vector>
 
-#include "gen1/plan.hpp"
+#include "sectors/form.hpp"
 
 namespace ge::gen1 {
+
+using core::Fixed;
+using sectors::Box;
+using sectors::kNone;
+
+// A file's whole units as a place.
+constexpr Fixed from_units(int units) { return core::fixed_of(units, core::Over::wrap); }
 
 // Thing flags.
 inline constexpr uint32_t kEasy = 1;
@@ -82,7 +89,7 @@ struct Grid {
 };
 
 struct Map {
-  Plan plan;
+  sectors::Form form;
   std::vector<Thing> things;
   std::vector<WallPiece> pieces;
   std::vector<Leaf> leaves;
@@ -110,7 +117,7 @@ inline int grid_block(Fixed at, Fixed edge) {
 // Whether the sight table says nobody in room `looker` can ever see into room `seen`. False
 // says nothing: the line of sight is then walked.
 inline bool never_sees(const Map& map, int looker, int seen) {
-  const size_t bit = size_t(looker) * map.plan.rooms.size() + size_t(seen);
+  const size_t bit = size_t(looker) * map.form.rooms.size() + size_t(seen);
   return (map.sight[bit >> 3] >> (bit & 7) & 1) != 0;
 }
 
