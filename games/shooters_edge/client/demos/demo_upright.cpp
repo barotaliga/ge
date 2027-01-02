@@ -1,6 +1,6 @@
 // An upright demo video's small screens (demo_upright.hpp).
 //
-// ge:summary An upright demo video's small screens placed and drawn, and its lines broken
+// ge:summary An upright demo video's screens placed and drawn, and its lines broken
 // ge:keywords upright vertical phone demo-video clear-part wrap stand_in phone_screens
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_upright_test.cpp
@@ -18,16 +18,30 @@ namespace {
 namespace cap = ge::capture;
 namespace ui = ge::ui;
 
-// At 1080 across: a classic status bar is 320 wide and its letters 8, which these make 800 and 24.
-constexpr double kHudScale = 2.5, kWordsScale = 3;
+// A classic status bar is 320 wide: it fills the picture from side to side.
+constexpr int kHudWidth = 320;
+// The corner's letters are 8 wide: 24 at 1080 across.
+constexpr double kWordsScale = 3;
 
-PhoneScreen screen_at(int width, int height, double right, double scale) {
-  const double grow = scale * width / cap::kPhoneWidth;
+// The whole picture as a screen of `kHudWidth`, its middle on the picture's: what the height lacks
+// to an even number of rows is cut, half a row at the top and half at the foot at most.
+PhoneScreen whole_screen(int width, int height) {
+  PhoneScreen s;
+  s.width = kHudWidth;
+  s.scale = static_cast<float>(width) / kHudWidth;
+  s.height = 2 * static_cast<int>(std::ceil(static_cast<float>(height) / s.scale / 2 - 0.001f));
+  s.y = (static_cast<float>(height) - static_cast<float>(s.height) * s.scale) / 2;
+  return s;
+}
+
+// The part of the picture nothing covers.
+PhoneScreen clear_screen(int width, int height) {
+  const double grow = kWordsScale * width / cap::kPhoneWidth;
   const double left = cap::kCovered.side * width;
   const double top = cap::clear_y(0) * height, foot = cap::clear_y(1) * height;
   PhoneScreen s;
   s.scale = static_cast<float>(grow);
-  s.width = static_cast<int>(((1 - right) * width - left) / grow);
+  s.width = static_cast<int>((width - 2 * left) / grow);
   s.height = static_cast<int>((foot - top) / grow);
   s.x = static_cast<float>(left);
   s.y = static_cast<float>(foot - s.height * grow);  // on the covered foot
@@ -58,16 +72,15 @@ PhoneScreens phone_screens(int width, int height) {
     const PhoneScreen whole{.width = width, .height = height};
     return {whole, whole};
   }
-  // The bar stands in the lower half, where the buttons are; the words in the upper.
-  return {screen_at(width, height, cap::kCovered.buttons, kHudScale),
-          screen_at(width, height, cap::kCovered.side, kWordsScale)};
+  return {whole_screen(width, height), clear_screen(width, height)};
 }
 
-ui::Vec2 middle_from(const PhoneScreen& s, int width, int height) {
-  const auto off = [&](int whole, float at, int own) {
-    return (static_cast<float>(whole) / 2 - at) / s.scale - static_cast<float>(own) / 2;
-  };
-  return {off(width, s.x, s.width), off(height, s.y, s.height)};
+void fit_phone(hud::Hud& hud) {
+  if (hud::look_from(hud.look) == hud::Look::classic) hud.layout.margin = 0;
+}
+
+float below_words(const PhoneScreens& s, float bottom) {
+  return (s.words.y + bottom * s.words.scale - s.hud.y) / s.hud.scale;
 }
 
 void stand_in(const ui::DrawList& from, const PhoneScreen& s, ui::DrawList& out) {

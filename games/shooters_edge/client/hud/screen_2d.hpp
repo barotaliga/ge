@@ -86,6 +86,10 @@ float draw_status_2d(ge::ui::DrawList& dl, shooters_edge::hud::Hud& hud,
                      const shooters_edge::hud::Status& status,
                      const shooters_edge::hud::HudArt& art, const ge::hud::Style& look,
                      const Screen2D& s, ScreenGraph& graph, double now, int width, int height);
+// After a layout's draw on a `width` x `height` screen: the picked crosshair style (r_crosshair)
+// where the draw just placed the crosshair; nothing while it is a picture, which the layout drew.
+void draw_hud_crosshair(ge::ui::DrawList& dl, const shooters_edge::hud::Hud& hud, int width,
+                        int height);
 // The classic status bar over another game's own HUD, when `over` (GameScreen::worn_over's answer;
 // null: none) is Quake's things: ours in its place, in the look the player set. Returns whether it
 // was drawn, for the view over the bars.

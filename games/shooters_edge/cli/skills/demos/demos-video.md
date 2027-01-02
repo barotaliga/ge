@@ -63,7 +63,8 @@ The `.mp4` is H.264 with AAC sound, which phones, browsers, chats and video site
 secli demos video 1 kill.mp4 --from=4:31 --to=4:50 --size=upright
 ```
 
-1080x1920, drawn for it: the status bar, the chat and the score stand where those sites put no buttons. Look
+1080x1920, drawn for it: the chat and the score stand where those sites put no buttons, the status bar at the foot
+from side to side (their own caption may lie over it once it is published). Look
 for a moment in which what matters is in the middle: the sides of the wide picture are gone. `--clean` when he
 writes his own words over it. A YouTube Short may last 3 minutes, TikTok 3 for every account, Instagram 15;
 the answer says when it is too long. Watching a demo in the game, U saves the moment upright.
