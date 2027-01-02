@@ -13,7 +13,7 @@ define HELP_TEXT
 Play
   make run                    list the games and the programs make run:<name> starts
   make run:<game>             build a game on RUN_PRESET (release) and open it: run:shooters_edge, run:fall_line
-  make quake | quake2 | quake3  one classic game alone, built and opened (make build:quake3 only builds)
+  make quake | quake2 | quake3 | doom  one classic game alone, built and opened (make build:quake3 only builds)
   make run:hub                the hub on this machine, http://localhost:28080/ (HUB_WEB=0 skips the web build)
   make run:server|tv|forward|proxy  Shooter's Edge's dedicated server, TV node, forward, proxy (build:<name> only builds)
   make build:web              the browser viewer and player (installs Emscripten once)
@@ -83,7 +83,7 @@ RUN_EXE_shooters_edge := se
 RUN_PRESET ?= release
 run:
 	@echo "make run:<game> builds a game and opens its window; the games: $(GAMES)"
-	@echo "make quake, make quake2, make quake3 build one classic game alone and open it (make build:quake only builds)"
+	@echo "make quake, make quake2, make quake3, make doom build one classic game alone and open it (make build:quake only builds)"
 	@echo "make run:hub runs the hub on this machine (games/shooters_edge/hub/hub.cfg): http://localhost:28080/"
 	@echo "make run:server, run:tv, run:forward, run:proxy run Shooter's Edge's dedicated server, TV node, forward and proxy here (ARGS=--help lists each one's flags)"
 	@echo "make build:web builds the web viewer and player the hub's Watch, Demo and Play pages serve (installs Emscripten once)"
@@ -215,11 +215,12 @@ run\:%:
 # folder of its own (build/$(RUN_PRESET)-<id>), so switching games rebuilds nothing, and its
 # engine objects come from the compiler cache. ARGS goes to the game:
 #   make quake3 ARGS="+set fs_basedir_q3 ~/Games/Quake\ 3 +map q3dm17"
-ONE_GAMES := quake quake2 quake3 rtcw
+ONE_GAMES := quake quake2 quake3 rtcw doom
 ONE_GAME_ID_quake := q1
 ONE_GAME_ID_quake2 := q2
 ONE_GAME_ID_quake3 := q3
 ONE_GAME_ID_rtcw := rtcw
+ONE_GAME_ID_doom := doom
 ONE_GAME_DIR = build/$(RUN_PRESET)-$(ONE_GAME_ID_$*)
 .PHONY: $(ONE_GAMES)
 $(ONE_GAMES): %:
@@ -235,17 +236,18 @@ $(addprefix run\:,$(ONE_GAMES)): run\:%:
 	@$(MAKE) --no-print-directory build:$*
 	$(ONE_GAME_DIR)/se $(ARGS)
 
-# Shooter's Edge with one game's module and no other, every binary that game has (GAME=q1, q3 or
-# rtcw), release, so no shared file comes to need a module's code: the merge queue's `se-alone`
+# Shooter's Edge with one game's module and no other, every binary that game has (GAME=q1, q3,
+# rtcw or doom), release, so no shared file comes to need a module's code: the merge queue's `se-alone`
 # jobs (ci.yml), whose compiler cache cache.yml fills by the same target. Without Quake there is no
 # `sebot`; Return to Castle Wolfenstein has no classic protocol module, so its shell's client links
 # everything it reads itself.
 SE_ALONE_q1 := shooters_edge shooters_edge_dedicated shooters_edge_setv sebot shooters_edge_hub_bin
 SE_ALONE_q3 := shooters_edge shooters_edge_dedicated shooters_edge_setv shooters_edge_hub_bin shooters_edge_cli
 SE_ALONE_rtcw := shooters_edge shooters_edge_dedicated
+SE_ALONE_doom := shooters_edge
 .PHONY: se-alone
 se-alone:
-	@[ -n "$(SE_ALONE_$(GAME))" ] || { echo "make se-alone: GAME='$(GAME)' names no game built alone; next: make se-alone GAME=q1 (or q3, rtcw)" >&2; exit 1; }
+	@[ -n "$(SE_ALONE_$(GAME))" ] || { echo "make se-alone: GAME='$(GAME)' names no game built alone; next: make se-alone GAME=q1 (or q3, rtcw, doom)" >&2; exit 1; }
 	cmake --preset release -B build/release-alone-$(GAME) -DSE_GAMES=$(GAME)
 	cmake --build build/release-alone-$(GAME) --target $(SE_ALONE_$(GAME))
 

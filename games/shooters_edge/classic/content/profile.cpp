@@ -67,6 +67,7 @@ std::string profile_ids() {
 bool game_pack(const Profile& p, std::string_view name) {
   if (std::ranges::any_of(p.releases, [&](const ReleasePack& r) { return r.name == name; }))
     return true;
+  if (!p.archives.empty()) return archive_of(p, name) != nullptr;
   const size_t dot = name.rfind('.');
   if (dot == std::string_view::npos) return false;
   const std::string_view ending = name.substr(dot);
@@ -80,14 +81,17 @@ bool game_pack(const Profile& p, std::string_view name) {
 }
 
 std::string pack_name(const Profile& p, int n) {
+  if (!p.archives.empty()) return n == 0 ? std::string(p.archives[0].file) : std::string();
   return std::string(p.pack_stem) + std::to_string(n) + std::string(p.pack_ext);
 }
 
 std::string zip_name(const Profile& p, int n) {
+  if (!p.archives.empty()) return pack_name(p, n);
   return std::string(p.pack_stem) + std::to_string(n) + std::string(p.zip_ext);
 }
 
 std::string first_pack_path(const Profile& p) {
+  if (!p.archives.empty()) return pack_name(p, 0);
   return std::string(p.base_dir) + "/" + pack_name(p, 0);
 }
 

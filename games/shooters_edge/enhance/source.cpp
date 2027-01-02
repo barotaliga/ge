@@ -305,7 +305,7 @@ namespace {
 bool open_full_colour(const fs::path& root, Source* out, std::string* error, bool* found) {
   *found = false;
   for (const classic::content::Profile& p : classic::content::kProfiles) {
-    if (reads(p)) continue;
+    if (reads(p) || !p.archives.empty()) continue;  // named archives: not read here yet (M61aa)
     // A mission pack's own folder (Team Arena's `missionpack/`) with the base folder beside it:
     // opened as the game mounts it, the pack over the base.
     fs::path install = root;

@@ -164,7 +164,8 @@ file (`docs/porting/README.md` § The next games, in order). Its tests are
 is taken from whichever game does it best, and every game moves to it, the earliest games
 included. A new game is written to this table from its first file. The table is the target; the
 last four columns say where each game stands (row M93, `docs/goals/M93.md`, owns the moves; M77,
-Return to Castle Wolfenstein's own, is done).
+Return to Castle Wolfenstein's own, is done). Doom has no column while it is being built: its gaps are
+`KNOWN_GAPS` in `tools/check-plugins.mjs`, each with the row of M61 that fills it.
 
 The table is the shape. The features the games share, one by one, with where a new game connects each
 and how to see it working, are [`docs/porting/features.md`](porting/features.md), the one checklist.

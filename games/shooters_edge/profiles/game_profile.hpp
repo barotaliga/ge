@@ -225,6 +225,8 @@ inline constexpr std::string_view kQ3Demos[] = {".dm_68", ".dm_67", ".dm_66", ".
 // then the matches our own servers record.
 inline constexpr std::string_view kRtcwDemos[] = {".dm_49", ".dm_60", ".ged", ".geds"};
 
+inline constexpr std::string_view kDoomDemos[] = {".lmp"};
+
 inline constexpr GameProfile kGameProfiles[] = {
     {.id = "q1",
      .multiplayer_programs = kQ1Multiplayer,
@@ -330,6 +332,35 @@ inline constexpr GameProfile kGameProfiles[] = {
      .water_lit = 0.2f,
      .mist_as_shown = true,
      .sky_as_shown = true,
+     .board_frag_boxes = false,
+     .module_rules = true,
+     .conspeed = "3",
+     .conspeed_screen = 1,
+     .player_model = ""},
+    // Doom and Doom II: their rules are their module's own (no program file), so the window starts
+    // on no map. Their weapons, their players and their things are pictures, so no model is named;
+    // `palette_look`: every colour of their own picture is one of the palette's 256. Which map a
+    // game starts on is the archive's (E1M1 or MAP01): the module picks it.
+    {.id = "doom",
+     .multiplayer_programs = {},
+     .single_player_programs = {},
+     .fallback_map = "",
+     .demo_extensions = kDoomDemos,
+     .demo_folder = "",
+     .tables = {},
+     .held_weapons = {},
+     .pack_held_weapons = {},
+     .arsenal = {},
+     .words = {},
+     .episode_maps = {},
+     .weapon_groups = {},
+     .rules_campaign = false,
+     .menu_stays = true,
+     .attract = "",
+     .default_sound = "",
+     .arena_rules = "",
+     .palette_look = true,
+     .skin_fullbrights = false,
      .board_frag_boxes = false,
      .module_rules = true,
      .conspeed = "3",

@@ -228,6 +228,9 @@ bool there(const SearchPath& files, std::string stem) {
 std::span<const FileKind> asset_kinds(const Profile& content) {
   if (content.id == "q2") return kSecond;
   if (content.id == "q3" || content.id == "rtcw") return kThird;
+  // A game of one named archive keeps its files by their place in its list, not by folder and
+  // ending.
+  if (!content.archives.empty()) return {};
   return kFirst;
 }
 

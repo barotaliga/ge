@@ -18,6 +18,7 @@
 #include "core/output.hpp"
 #include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "shooters_edge/classic/level_string.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/listen/lobby_room.hpp"
@@ -66,14 +67,26 @@ bool check_game_folder(const std::string& folder, std::string* basedir, std::str
   std::error_code ec;
   fs::path root = fs::absolute(fs::path(folder), ec).lexically_normal();
   if (!root.has_filename()) root = root.parent_path();  // a trailing separator
+  const bool named = !content.archives.empty();
   const std::string first =
-      std::string(content.base_dir) + "/" + ge::classic::content::pack_name(content, 0);
+      named ? ge::classic::content::archive_names(content)
+            : std::string(content.base_dir) + "/" + ge::classic::content::pack_name(content, 0);
   if (!fs::is_directory(root, ec)) {
     *error = folder +
              " is not a folder. Pick the folder your game is installed in (the "
              "one holding " +
              first + ").";
     return false;
+  }
+  // A game of one named archive: the folder that holds one is the install.
+  if (named) {
+    if (ge::classic::content::find_archives(content, root).empty()) {
+      *error = root.string() + " holds none of " + std::string(content.what) +
+               "'s games. Pick the " + "folder with your copy's file in it: " + first + ".";
+      return false;
+    }
+    *basedir = root.string();
+    return true;
   }
   // The base folder itself picked: the install is its parent.
   if (lower(root.filename().string()) == lower(std::string(content.base_dir)) &&

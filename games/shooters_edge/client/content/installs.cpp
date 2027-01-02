@@ -17,6 +17,7 @@
 
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
 #include "shooters_edge/client/content/kept_games.hpp"
@@ -135,15 +136,16 @@ BaseGame bind_base_game(ge::console::Cvars& cvars, BaseGame* out) {
              &out->game);
   for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
     ge::console::CvarLayer installs(cvars, kLayerInstalls);  // kept a file each (kept_games.hpp)
-    cvars.bind(
-        {.name = basedir_setting(p.id),
-         .fallback = "",
-         .flags = ge::console::kArchive,
-         .help = "The folder " + std::string(p.what) + " is installed in: the one holding its " +
-                 std::string(p.base_dir) + " folder. Opening the game sets it.",
-         .kind = ge::console::CvarKind::text,
-         .values = "\"\": not added (the default); TEXT: the folder it is in"},
-        &out->dirs[std::string(p.id)]);
+    cvars.bind({.name = basedir_setting(p.id),
+                .fallback = "",
+                .flags = ge::console::kArchive,
+                .help = "The folder " + std::string(p.what) + " is installed in: the one holding " +
+                        (p.archives.empty() ? "its " + std::string(p.base_dir) + " folder"
+                                            : ge::classic::content::archive_names(p)) +
+                        ". Opening the game sets it.",
+                .kind = ge::console::CvarKind::text,
+                .values = "\"\": not added (the default); TEXT: the folder it is in"},
+               &out->dirs[std::string(p.id)]);
   }
   cvars.bind(
       {.name = std::string(kArtifactsBasedir),
@@ -229,6 +231,11 @@ Edition edition_of(const std::string& basedir, const ge::classic::content::Profi
   const fs::path root = basedir.empty() ? "." : basedir;
   const std::string base(content.base_dir);
   std::error_code ec;
+  if (!content.archives.empty()) {
+    const auto found = ge::classic::content::find_archives(content, root);
+    if (found.empty()) return Edition::unknown;
+    return found[0].archive->full ? Edition::full : Edition::shareware;
+  }
   if (!fs::is_directory(root / base, ec)) return Edition::unknown;
   if (content.full_game.empty()) return Edition::full;
   const auto& order = ge::classic::content::load_order_of(content);
@@ -247,16 +254,27 @@ Edition edition_of(const std::string& basedir, const ge::classic::content::Profi
 }
 
 std::string_view edition_words(Edition e, const ge::classic::content::Profile& content) {
-  const bool q1 = content.id == ge::classic::content::q1_profile().id;
+  // The games whose free part was given out as shareware.
+  const bool sold_as_shareware =
+      content.id == ge::classic::content::q1_profile().id || !content.archives.empty();
   switch (e) {
     case Edition::shareware:
-      return q1 ? "Shareware" : "Demo";
+      return sold_as_shareware ? "Shareware" : "Demo";
     case Edition::full:
       return "Full game";
     case Edition::unknown:
       break;
   }
   return "";
+}
+
+std::string edition_line(const std::string& basedir, const ge::classic::content::Profile& content) {
+  const auto found = ge::classic::content::find_archives(content, basedir);
+  if (found.empty()) return std::string(edition_words(edition_of(basedir, content), content));
+  std::string line = ge::classic::content::archive_words(*found[0].archive, content);
+  if (!line.empty() && line[0] >= 'a' && line[0] <= 'z')
+    line[0] = static_cast<char>(line[0] - 'a' + 'A');
+  return line;
 }
 
 std::string folder_over(const std::string& basedir, const ge::classic::content::Profile& content,
@@ -328,7 +346,7 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
     std::string basedir, why;
     const bool there = check_game_folder(g.install, &basedir, &why, p);
     if (there)
-      g.edition = std::string(edition_words(edition_of(basedir, p), p));
+      g.edition = edition_line(basedir, p);
     else if (!g.playing)
       continue;
     g.remixed = !g.playing && std::ranges::find(remixed, p.id) != remixed.end();

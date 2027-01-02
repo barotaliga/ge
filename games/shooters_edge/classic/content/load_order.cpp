@@ -91,14 +91,29 @@ LoadOrder rtcw(bool multiplayer) {
   return o;
 }
 
+// Doom: its archive, then the archives the player adds, each over the ones before it, mounted by
+// its module (named_archive.hpp); its folder holds no pack of ours to rank. It reads no config of
+// the console's language, so the window's own is the only one.
+LoadOrder doom() {
+  LoadOrder o;
+  o.layout.archives_over_loose = true;
+  o.layout.zip_endings = {};
+  o.layout.pk3dir = false;
+  o.main_where = MainWhere::game_folders;
+  o.main_files = {"", ""};
+  o.start = {S::autoexec, S::own, S::command_sets, S::command_rest};
+  return o;
+}
+
 }  // namespace
 
 const LoadOrder& load_order_of(const ge::classic::content::Profile& content, bool multiplayer) {
   static const LoadOrder kFirst = first_game(), kQ2 = q2(), kQ3 = q3(), kRtcwSingle = rtcw(false),
-                         kRtcwMulti = rtcw(true);
+                         kRtcwMulti = rtcw(true), kDoom = doom();
   if (content.id == "q2") return kQ2;
   if (content.id == "q3") return kQ3;
   if (content.id == "rtcw") return multiplayer ? kRtcwMulti : kRtcwSingle;
+  if (content.id == "doom") return kDoom;
   return kFirst;
 }
 

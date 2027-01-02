@@ -270,13 +270,14 @@ TEST(the_three_sets_are_found_by_their_games_ids) {
 }
 
 TEST(the_bodies_are_found_by_id_and_number) {
-  for (int n = 1; n <= 4; ++n) {
+  for (int n = 1; n <= 5; ++n) {
     const ge::shooter::BodyBoxes* b = ge::shooter::body_by_number(n);
     CHECK(b != nullptr && ge::shooter::body_boxes(b->id) == b && ge::shooter::body_number(b) == n);
   }
   CHECK(ge::shooter::body_boxes("") == nullptr && ge::shooter::body_by_number(0) == nullptr);
-  CHECK(ge::shooter::body_by_number(5) == nullptr);
+  CHECK(ge::shooter::body_by_number(6) == nullptr);
   CHECK(ge::shooter::body_by_number(4)->id == "rtcw");
+  CHECK(ge::shooter::body_by_number(5)->id == "doom");
   CHECK(ge::shooter::kRtcwBody.top(false, false) == 48 &&
         ge::shooter::kRtcwBody.top(false, true) == 24);
   CHECK(ge::shooter::kQ1Body.top(false, true) == 32);  // Quake's never crouches

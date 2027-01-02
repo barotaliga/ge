@@ -78,9 +78,11 @@ bool open_named(gc::Ctx& ctx, const char* usage, Opened* out, int* exit) {
   if (id.empty() && !ctx.words.empty() && content::find_profile(ctx.words[0]) != nullptr)
     id = ctx.words[0];
   if (id.empty() && !ctx.words.empty() && ctx.words[0] == "wolfenstein") id = "rtcw";
+  if (id.empty() && !ctx.words.empty() && ctx.words[0] == "doom2") id = "doom";
   out->game = id.empty() ? nullptr : content::find_profile(id);
   if (out->game == nullptr) {
-    *exit = gc::refuse(ctx, 2, "say which game first: quake, quake2, quake3 or wolfenstein", usage);
+    *exit = gc::refuse(ctx, 2, "say which game first: quake, quake2, quake3, wolfenstein or doom",
+                       usage);
     return false;
   }
   out->word = ctx.words[0];

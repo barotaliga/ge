@@ -19,6 +19,7 @@
 
 #include "assets/sha256.hpp"
 #include "shooters_edge/classic/content/import_internal.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
@@ -233,6 +234,18 @@ const classic::content::Profile* find_game(const Tree& tree, std::string* prefix
   const classic::content::Profile* best = nullptr;
   size_t best_depth = ~size_t(0);
   for (const classic::content::Profile& p : classic::content::kProfiles) {
+    // A game of one named archive: the folder that holds one, the shallowest.
+    if (!p.archives.empty()) {
+      for (const TreeFile& f : tree.files) {
+        const std::string l = lower(f.path);
+        const std::string name = last_part(l);
+        if (classic::content::archive_of(p, name) == nullptr || depth(l) >= best_depth) continue;
+        best_depth = depth(l);
+        best = &p;
+        *prefix = f.path.substr(0, f.path.size() - name.size());
+      }
+      continue;
+    }
     const std::string base = lower(p.base_dir) + "/";
     const std::string firsts[] = {base + classic::content::pack_name(p, 0),
                                   base + classic::content::zip_name(p, 0)};

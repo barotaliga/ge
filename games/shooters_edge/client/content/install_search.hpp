@@ -56,9 +56,10 @@ inline constexpr int kInstallDepth = 4;
 // Quake's (its own name, its multiplayer client's short and long names, the bundle's),
 // then Quake II's (its name with a 2, spaced or not, the bundle's, its short name, its name with
 // a roman II), then Quake III Arena's (its name with a 3, spaced or not, its short name, its name
-// with a roman III, with and without Arena). Spelled in pieces so the clean-slate scan
-// (tools/agents-index.mjs) does not read them as prose naming the games.
-inline constexpr std::array<std::string_view, 14> kInstallNames = {
+// with a roman III, with and without Arena), then Doom's, Doom II's and the free game's. Spelled in
+// pieces so the clean-slate scan (tools/agents-index.mjs) does not read them as prose naming the
+// games.
+inline constexpr std::array<std::string_view, 20> kInstallNames = {
     "qu"
     "ake",
     "q"
@@ -82,7 +83,13 @@ inline constexpr std::array<std::string_view, 14> kInstallNames = {
     "qu"
     "ake iii",
     "qu"
-    "ake iii arena"};
+    "ake iii arena",
+    "doom",
+    "ultimate doom",
+    "doom2",
+    "doom 2",
+    "doom ii",
+    "freedoom"};
 
 // A numbered pack whose size tells a release.
 struct KnownReleasePack {
@@ -106,8 +113,10 @@ inline constexpr KnownReleasePack kKnownReleasePacks[] = {
 struct FoundInstall {
   const ge::classic::content::Profile* content = nullptr;
   std::string basedir;  // the install's folder
-  std::string release;  // "shareware", "registered", "demo", "full game", or "your own copy"
-  bool full = false;    // the whole game
+  // "shareware", "registered", "demo", "full game", or "your own copy"; a named archive's own words
+  // ("The Ultimate Doom")
+  std::string release;
+  bool full = false;  // the whole game
   // Its mission packs found beside its base folder, in the profile's order.
   std::vector<const ge::classic::content::MissionPack*> packs = {};
 };
@@ -131,6 +140,10 @@ std::string placed_folder(const std::string& exe_dir);
 // (the folder its executable was placed in), each followed by those right under it; each install
 // once.
 std::vector<FoundInstall> installs_near(const std::vector<std::string>& places);
+
+// The folders the games' environment variables name (classic/content/named_archive.hpp), for
+// `installs_near`'s places.
+std::vector<std::string> environment_folders();
 
 // The folder of the first of `installs` that is game `id`'s (a content profile's id), "" none.
 std::string first_install_of(const std::vector<FoundInstall>& installs, std::string_view id);

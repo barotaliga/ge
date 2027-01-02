@@ -128,6 +128,7 @@ characters.
 | `games/shooters_edge/games/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
 | `games/shooters_edge/games/q3/` | Shooter's Edge's Quake III Arena module, Team Arena with it, in the same layout; what its generation shares is in `kits/gen3/` | `gen3`, `shooter` |
 | `games/shooters_edge/games/rtcw/` | Shooter's Edge's Return to Castle Wolfenstein module, GPL-3.0-or-later: never opened or searched by a session that writes anything else | `gen3`, `lift` |
+| `games/shooters_edge/games/doom/` | Shooter's Edge's Doom module (M61): its install found and its maps named so far; what Doom's engine generation shares goes in a kit | `classic`, `port-game` |
 | `games/shooters_edge/hub/` | Shooter's Edge's hub binary (`sehub`): the engine's hub with the game's modes and words | `net` |
 | `bot/` | The standalone bots (`sebot`, `docs/sebot.md`, GPL): a client of any server; `brain/` the brain, `<id>/` a game's module, `runs/` runs on our servers for labs, `cli/` | `bots`, `shooterbots` |
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |

@@ -24,6 +24,7 @@
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/map_version_name.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "vfs/map_pack.hpp"
@@ -107,7 +108,15 @@ bool open_in_order(const std::string& basedir, const std::string& game, SearchPa
   const fs::path root = basedir.empty() ? "." : basedir;
   const std::string base(content.base_dir);
   std::error_code ec;
-  if (!fs::is_directory(root / game, ec)) {
+  // A game of one named archive has no base folder: what of its own things is kept elsewhere is
+  // all there is to add (the archive opens here with docs/goals/M61h.md).
+  const bool named = game == base && !content.archives.empty();
+  if (named && find_archives(content, root).empty()) {
+    error = "the folder " + root.string() + " holds none of " + std::string(content.what) +
+            "'s games. Point the game at the folder that holds " + archive_names(content) + ".";
+    return false;
+  }
+  if (!named && !fs::is_directory(root / game, ec)) {
     error = "the game folder " + (root / game).string() +
             " does not exist. Point the game at the folder that holds " + base + "/" +
             ge::classic::content::pack_name(content, 0) + ".";
@@ -117,7 +126,9 @@ bool open_in_order(const std::string& basedir, const std::string& game, SearchPa
   // A game's folder, then what we keep of it apart from the install (game_homes.hpp): downloads,
   // recordings and the rest answer over the install's own.
   const auto add_folder = [&](const std::string& name) {
-    if (!ge::vfs::add_game(&out.vfs, root.string(), name, &why, order.layout)) return false;
+    if (!(named && !fs::is_directory(root / name, ec)) &&
+        !ge::vfs::add_game(&out.vfs, root.string(), name, &why, order.layout))
+      return false;
     const fs::path at = root / name, kept = kept_path(at.string());
     if (kept == at) return true;
     fs::create_directories(kept, ec);  // what this run writes there is found too

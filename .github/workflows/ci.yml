@@ -297,9 +297,9 @@ jobs:
           BASE: ${{ github.event.merge_group.base_sha }}
         run: |
           if node tools/change-scope.mjs --base="$BASE" --github-output | grep -qx se_shared=true; then
-            echo 'games=["q1","q3","rtcw"]' >> "$GITHUB_OUTPUT"
+            echo 'games=["q1","q3","rtcw","doom"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'games=["q3","rtcw"]' >> "$GITHUB_OUTPUT"
+            echo 'games=["q3","rtcw","doom"]' >> "$GITHUB_OUTPUT"
           fi
 
   # The cheap gates, on every run.

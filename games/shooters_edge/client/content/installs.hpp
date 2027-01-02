@@ -118,6 +118,9 @@ Edition edition_of(const std::string& basedir, const ge::classic::content::Profi
 // The edition in the game's words for the player ("Full game"; the part released free "Shareware"
 // for Quake, "Demo" for the others).
 std::string_view edition_words(Edition e, const ge::classic::content::Profile& content);
+// The same of the install at `basedir`; for a game of named archives, which game and release it is
+// played as ("Shareware", "The Ultimate Doom").
+std::string edition_line(const std::string& basedir, const ge::classic::content::Profile& content);
 
 // What the first run's page says under its rows when no game this build plays was found (the
 // window opens SELECT GAME on it, menu/game_menu.hpp's `show_setup`): the games to pick a folder

@@ -13,6 +13,7 @@
 #include <system_error>
 #include <utility>
 
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
@@ -51,6 +52,15 @@ bool found_at(const std::string& folder, FoundInstall& out) {
 
 void release_of(const ge::classic::content::Profile& content, const std::string& basedir,
                 FoundInstall& out) {
+  // A game of named archives: the archive that wins says which game and which release it is.
+  if (!content.archives.empty()) {
+    const auto found = ge::classic::content::find_archives(content, basedir);
+    out.packs.clear();
+    out.full = !found.empty() && found[0].archive->full;
+    out.release = found.empty() ? "your own copy"
+                                : ge::classic::content::archive_words(*found[0].archive, content);
+    return;
+  }
   std::error_code ec;
   fs::path base;
   for (const fs::directory_entry& e : fs::directory_iterator(basedir, ec))
@@ -163,6 +173,14 @@ std::vector<FoundInstall> installs_near(const std::vector<std::string>& places) 
     for (FoundInstall& f : installs_below(place)) add(std::move(f));
   }
   return near;
+}
+
+std::vector<std::string> environment_folders() {
+  std::vector<std::string> out;
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+    if (std::string at = ge::classic::content::environment_folder(p); !at.empty())
+      out.push_back(std::move(at));
+  return out;
 }
 
 std::string first_install_of(const std::vector<FoundInstall>& installs, std::string_view id) {

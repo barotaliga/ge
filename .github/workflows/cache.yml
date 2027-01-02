@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        games: [q1, q3, rtcw]
+        games: [q1, q3, rtcw, doom]
     env:
       CCACHE_MAXSIZE: 400M
     steps:

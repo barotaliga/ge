@@ -128,6 +128,7 @@ TEST(the_tables_agree_with_the_content_rows) {
       const content::KnownPack* k = content::known_pack_of_size(m.size);
       CHECK_MSG(k != nullptr && k->sha256 == m.sha256 && k->name == m.name, std::string(m.name));
     }
+    if (!p.archives.empty()) continue;  // its list of archives says it (named_archive.hpp)
     CHECK_MSG(
         std::ranges::any_of(content::data_parts(), [&](const auto& d) { return d.game == p.id; }),
         "a game with no row of what its data must hold: " + std::string(p.id));

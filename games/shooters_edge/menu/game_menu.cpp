@@ -638,6 +638,7 @@ bool GameMenu::enhance_game(std::string* error) {
     return false;
   };
   if (game_.empty()) return refuse("No game is loaded. Pick one on SELECT GAME first.");
+  if (!enhances()) return refuse(game_name() + " cannot be enhanced yet.");
   // A path that is not there is refused at once, with the reason the open gives (no pack is read
   // for it); an install is opened and hashed on the run's own thread.
   if (std::error_code ec; !std::filesystem::exists(game_, ec)) {
@@ -691,6 +692,12 @@ bool GameMenu::enhancing() const { return false; }
 int GameMenu::enhanced_rounds() const { return 0; }
 std::optional<Enhanced> GameMenu::take_enhanced() { return std::nullopt; }
 #endif
+
+bool GameMenu::enhances() const {
+  const ge::classic::content::Profile* game =
+      table_ != nullptr ? ge::classic::content::find_profile(game_table(*table_).game) : nullptr;
+  return game == nullptr || game->archives.empty();
+}
 
 std::string GameMenu::game_name() const {
   const ge::classic::content::Profile* game =

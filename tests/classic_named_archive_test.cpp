@@ -1,0 +1,152 @@
+// The games whose files lie in one named archive (games/shooters_edge/classic/content/
+// named_archive.hpp) and the maps named by their place (episode_maps.hpp), over folders and small
+// made-up files written here: which archive wins, in any letter case and in a store's folder; what
+// is no archive; an install taken into a data folder.
+//
+// ge:summary Tests a game's named archives: found, ranked, refused, taken in; map names by place
+// ge:keywords test named-archive iwad doom freedoom find_archives archive_words map_place_named
+// ge:skill classic testing
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/classic/content/asset_kinds.hpp"
+#include "shooters_edge/classic/content/episode_maps.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/import.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "temp_dir.hpp"
+
+namespace cc = ge::classic::content;
+namespace fs = std::filesystem;
+
+namespace {
+
+fs::path fresh(const std::string& name) {
+  const fs::path root = fs::temp_directory_path() / ("ge_named_archive_" + name);
+  ge::test::clear_dir(root);
+  fs::create_directories(root);
+  return root;
+}
+
+// An archive with no file in it: its head, a count of 0 and where its list would be.
+void archive(const fs::path& at, const std::string& head = "IWAD") {
+  fs::create_directories(at.parent_path());
+  std::ofstream(at, std::ios::binary) << head << std::string("\0\0\0\0\x0c\0\0\0", 8);
+}
+
+const cc::Profile& doom() { return *cc::find_profile("doom"); }
+
+// The archive an install is played from, by its row's file name; "" none.
+std::string played(const fs::path& root) {
+  const auto found = cc::find_archives(doom(), root);
+  return found.empty() ? "" : std::string(found[0].archive->file);
+}
+
+}  // namespace
+
+TEST(the_archive_that_wins_is_the_lists_first_whatever_the_folder_holds) {
+  const fs::path root = fresh("order");
+  CHECK(played(root).empty());
+  archive(root / "freedoom2.wad");
+  archive(root / "freedoom1.wad");
+  CHECK(played(root) == "freedoom1.wad");
+  const std::vector<std::string> rising = {"doom1.wad",    "doom.wad",  "doomu.wad", "tnt.wad",
+                                           "plutonia.wad", "doom2.wad", "doom2f.wad"};
+  for (const std::string& name : rising) {
+    archive(root / name);
+    CHECK_MSG(played(root) == name, played(root));
+  }
+  CHECK(cc::find_archives(doom(), root).size() == 9);
+  // A game of numbered packs has none.
+  CHECK(cc::find_archives(cc::q1_profile(), root).empty());
+}
+
+TEST(an_archive_is_found_in_any_letter_case_and_in_a_stores_folder) {
+  const fs::path root = fresh("case");
+  archive(root / "rerelease" / "doom.wad");
+  archive(root / "Base" / "DOOM.WAD");
+  const auto found = cc::find_archives(doom(), root);
+  CHECK(found.size() == 2 && found[0].path.parent_path().filename() == "Base");
+  archive(root / "base" / "nested" / "doom2.wad");  // deeper down is another folder's
+  CHECK(played(root) == "doom.wad");
+}
+
+TEST(a_file_of_the_name_that_is_no_game_is_passed_over) {
+  const fs::path root = fresh("other");
+  archive(root / "doom2.wad", "PWAD");  // a patch of a game
+  fs::create_directories(root / "doom.wad");
+  std::ofstream(root / "doom1.wad") << "IW";
+  CHECK(played(root).empty());
+  archive(root / "mylevel.wad");
+  CHECK(played(root).empty());
+}
+
+TEST(an_archive_is_named_to_the_player_by_its_game_and_its_release) {
+  const auto words = [](const char* file) {
+    return cc::archive_words(*cc::archive_of(doom(), file), doom());
+  };
+  CHECK(words("doom1.wad") == "shareware" && words("DOOM.WAD") == "registered");
+  CHECK(words("doomu.wad") == "The Ultimate Doom" && words("doom2f.wad") == "Doom II, French");
+  CHECK(words("freedoom1.wad") == "Freedoom: Phase 1");
+  CHECK(!cc::archive_of(doom(), "doom1.wad")->full && cc::archive_of(doom(), "doom.wad")->full);
+  CHECK(cc::archive_of(doom(), "doom3.wad") == nullptr);
+  CHECK(cc::archive_names(doom()).ends_with("freedoom1.wad or freedoom2.wad"));
+}
+
+TEST(a_game_of_named_archives_has_no_numbered_pack_and_names_no_kind_of_file) {
+  CHECK(cc::game_pack(doom(), "doom2.wad") && !cc::game_pack(doom(), "pak0.pak"));
+  CHECK(!cc::game_pack(cc::q1_profile(), "doom2.wad"));
+  CHECK(cc::asset_kinds(doom()).empty());
+  CHECK(cc::asset_name(doom().maps, "maps/e1m1.bsp").empty());
+  CHECK(!cc::two_programs(doom()) && doom().palette.empty());
+}
+
+TEST(maps_are_named_by_episode_or_by_number) {
+  CHECK(cc::map_place_name({1, 1}) == "E1M1" && cc::map_place_name({0, 7}) == "MAP07");
+  CHECK(cc::map_place_name({1, 10}).empty() && cc::map_place_name({0, 0}).empty());
+  CHECK(cc::map_place_named("e4m9") == cc::MapPlace({4, 9}));
+  CHECK(cc::map_place_named("Map32") == cc::MapPlace({0, 32}));
+  for (const char* none : {"", "e0m1", "e1m0", "e1m10", "map00", "map1", "mapxx", "start", "x1m1"})
+    CHECK_MSG(!cc::map_place_named(none), none);
+  const auto maps = [](const char* file) {
+    return cc::map_place_names(cc::archive_of(doom(), file)->maps);
+  };
+  CHECK(maps("doom1.wad").size() == 9 && maps("doom.wad").back() == "E3M9");
+  CHECK(maps("doomu.wad").back() == "E4M9" && maps("freedoom1.wad").size() == 36);
+  CHECK(maps("doom2.wad").front() == "MAP01" && maps("doom2.wad").back() == "MAP32");
+}
+
+TEST(an_install_opens_with_no_base_folder_and_is_refused_without_an_archive) {
+  const fs::path root = fresh("open");
+  cc::SearchPath files;
+  std::string why;
+  CHECK(!cc::open_game_dir(root.string(), "doom", files, why, doom()));
+  CHECK_MSG(why.find("doom2.wad") != std::string::npos, why);
+  archive(root / "doom1.wad");
+  CHECK_MSG(cc::open_game_dir(root.string(), "doom", files, why, doom()), why);
+  CHECK(fs::path(files.folder) == root / "doom");
+}
+
+TEST(an_install_is_taken_in_with_its_archives_at_the_top_and_nothing_else) {
+  const fs::path src = fresh("from"), data = fresh("data");
+  archive(src / "Ultimate Doom" / "base" / "DOOM.WAD");
+  archive(src / "Ultimate Doom" / "base" / "mine.wad", "PWAD");
+  std::ofstream(src / "Ultimate Doom" / "base" / "default.cfg") << "x";
+  cc::ImportReport r;
+  std::string why;
+  CHECK_MSG(cc::import_game(src.string(), data.string(), &r, &why), why);
+  CHECK(r.game == &doom() && r.base && r.copied == std::vector<std::string>{"doom.wad"});
+  CHECK(played(data / "doom") == "doom.wad");
+  CHECK(cc::import_game(src.string(), data.string(), &r, &why) && r.unchanged);
+  // A damaged copy never takes the good one's place.
+  archive(src / "Ultimate Doom" / "base" / "DOOM.WAD", "XXXX");
+  CHECK(!cc::import_game(src.string(), data.string(), &r, &why));
+  CHECK_MSG(why.find("DOOM.WAD is damaged") != std::string::npos, why);
+  CHECK(played(data / "doom") == "doom.wad");
+}

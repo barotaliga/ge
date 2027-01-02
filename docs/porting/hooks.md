@@ -41,6 +41,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | --- | --- |
 | `id`, `what`, `base_dir`, `multiplayer_dir`, `full_game`, `start_map` | Which game it is, its folders, the file only the full game has |
 | `pack_stem`, `pack_ext`, `zip_ext`, `more_stems`, `loose_files`, `packs`, `releases` | Its packs by name and by SHA-256, its mission packs |
+| `archives`, `archive_env` | A game played from one named archive instead of numbered packs: its archives, the one that wins first, with each one's maps; the environment variable naming their folder (`named_archive.hpp`) |
 | `maps`, `sounds`, `models`, `sprites`, `pictures`, `more_pictures`, `wad` | Each kind of file: folder and extension. A folder added to `more_pictures` raises `more_pictures_version`, so caches draw it |
 | `words` | What a texture's name says it is made of (steps, hits, marks) |
 | `palette`, `colormap`, `fullbright_first` | A palette game's colours |

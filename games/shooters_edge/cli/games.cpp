@@ -102,7 +102,7 @@ int cmd_games(gc::Ctx& ctx) {
       packs.push_back(json_obj({{"folder", json_str(m->folder)}, {"name", json_str(m->name)}}));
       names += ", " + std::string(m->name);
     }
-    const std::string edition(cl::edition_words(a.edition, *a.game));
+    const std::string edition = cl::edition_line(a.folder, *a.game);
     rows.push_back(json_obj({{"game", json_str(a.game->id)},
                              {"name", json_str(a.game->what)},
                              {"edition", json_str(edition)},
@@ -360,7 +360,8 @@ bool wanted(const std::string& list, const content::FoundGame& g) {
     if (w == word_of(g) || (g.pack != nullptr && w == g.pack->folder)) return true;
     if (g.pack != nullptr) continue;
     if ((w == "quake" && g.game->id == "q1") || (w == "quake2" && g.game->id == "q2") ||
-        (w == "quake3" && g.game->id == "q3") || (w == "wolfenstein" && g.game->id == "rtcw"))
+        (w == "quake3" && g.game->id == "q3") || (w == "wolfenstein" && g.game->id == "rtcw") ||
+        (w == "doom2" && g.game->id == "doom"))
       return true;
   }
   return false;
@@ -550,7 +551,7 @@ std::vector<gc::CommandFlags> games_command_flags() {
           {"games add",
            {{"yes", "", "copy them (without it: only what would be copied)"},
             {"only", "<games>",
-             "these alone: q1, q2, q3, rtcw, a pack's folder (hipnotic, "
+             "these alone: q1, q2, q3, rtcw, doom, a pack's folder (hipnotic, "
              "q2/rogue), commas between"},
             {"anyway", "", "a pack that reads but is not the release's bytes is added too"}}}};
 }

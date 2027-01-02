@@ -45,6 +45,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::classic::content {
@@ -171,6 +172,11 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // Whether its own weapons and items go past the first games': what of ours stands for a mission
   // pack's things is read for it with no pack played (`cr_items se`, own_weapons.hpp).
   bool pack_things = false;
+  // A GAME OF ONE NAMED ARCHIVE (named_archive.hpp; Doom's kind), in place of a base folder of
+  // numbered packs: the archives it is played from, the one that wins first; and the environment
+  // variable that names the folder they lie in ("" none). None: the game's packs are numbered.
+  std::span<const GameArchive> archives = {};
+  std::string_view archive_env = {};
 };
 
 // Quake's material words.
@@ -256,6 +262,31 @@ inline constexpr ReleasePack kRtcwReleases[] = {
 
 inline constexpr std::string_view kRtcwMorePictures[] = {"fonts/", "icons/", "ui/", "ui_mp/",
                                                          "levelshots/"};
+
+// Doom's: its walls are named for what they are made of, its floors for where they lie, each name
+// eight letters at most ("SHAWN2" a silver panel, "STARTAN3" a base's cladding, "RROCK10" a cave's
+// floor).
+inline constexpr std::string_view kDoomMetal[] = {"met",  "silv", "shawn", "comp",  "tek",  "pipe",
+                                                  "plat", "lite", "door",  "bronz", "grat", "step",
+                                                  "supp", "spac", "iron",  "zimm",  "crat"};
+inline constexpr std::string_view kDoomWood[] = {"wood", "wd", "pan", "book"};
+inline constexpr std::string_view kDoomStone[] = {"ston", "bric", "brik", "rock",  "marb", "gst",
+                                                  "stuc", "cem",  "conc", "star",  "gray", "brow",
+                                                  "tan",  "ash",  "tile", "floor", "flat", "ceil"};
+
+// Doom's archives, the one that wins first when a folder holds several; the free game's two after
+// every one of the player's own.
+inline constexpr GameArchive kDoomArchives[] = {
+    {"doom2f.wad", "Doom II", "French", {.levels = 32}},
+    {"doom2.wad", "Doom II", "", {.levels = 32}},
+    {"plutonia.wad", "The Plutonia Experiment", "", {.levels = 32}},
+    {"tnt.wad", "TNT: Evilution", "", {.levels = 32}},
+    {"doomu.wad", "The Ultimate Doom", "", {.episodes = 4}},
+    {"doom.wad", "Doom", "registered", {.episodes = 3}},
+    {"doom1.wad", "Doom", "shareware", {.episodes = 1}, false},
+    {"freedoom1.wad", "Freedoom: Phase 1", "", {.episodes = 4}},
+    {"freedoom2.wad", "Freedoom: Phase 2", "", {.levels = 32}},
+};
 
 inline constexpr Profile kProfiles[] = {
     {
@@ -377,6 +408,34 @@ inline constexpr Profile kProfiles[] = {
         .more_pictures_version = 2,  // 2: the multiplayer's (ui_mp/)
         .tga_from_bottom = true,
         .pack_things = true,
+    },
+    {
+        // Doom and Doom II, one game in many archives (named_archive.hpp): no base folder, no
+        // numbered pack. What an archive holds goes by its place in the archive's list and not by
+        // a folder and an ending, so no kind of file is named here: its module asks its kit
+        // (kits/gen1). Its colours lie in the archive too: `palette` stays empty until the
+        // archives open here (docs/goals/M61h.md), so nothing takes the game for one it can read.
+        // `base_dir` names the folder its own things are kept in (game_homes.hpp).
+        .id = "doom",
+        .what = "Doom",
+        .base_dir = "doom",
+        .multiplayer_dir = "",
+        .pack_stem = "",
+        .pack_ext = "",
+        .zip_ext = "",
+        .maps = {"", ""},
+        .sounds = {"", ""},
+        .models = {"", ""},
+        .sprites = {"", ""},
+        .pictures = {"", ""},
+        .palette = "",
+        .colormap = "",
+        .wad = "",
+        .start_map = "e1m1",
+        .full_game = "",
+        .words = {kDoomMetal, kDoomWood, kDoomStone},
+        .archives = kDoomArchives,
+        .archive_env = "DOOMWADDIR",
     },
 };
 

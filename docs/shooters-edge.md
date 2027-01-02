@@ -45,7 +45,7 @@ is the family of those games and the layers they share.
   (`tools/agents-index.mjs`, `BRANDING`). Where the window shows a game's name to a player, it says
   once that Shooter's Edge is not made or endorsed by id Software: SELECT GAME's foot
   (`menu/games_page.cpp`).
-- **The command line names games by id.** `+set fs_basegame q1|q2|q3|rtcw` picks a game (a game added later is
+- **The command line names games by id.** `+set fs_basegame q1|q2|q3|rtcw|doom` picks a game (a game added later is
   one more id); `-game <folder>` is a mod's folder, as each classic game names one.
 - **"Classic" before a client, server or protocol is the family.** "A classic client" is any
   client of one of these games as it shipped, or one built to it; where the text means one game's,
@@ -170,8 +170,8 @@ rest and `cfg_reset_game` keeps them.
 
 | Setting | Values | What it does |
 | --- | --- | --- |
-| `fs_basegame` | `""` (the default), `q1`, `q2`, `q3`, `rtcw` | The game played: `""` is Shooter's Edge's own, else that classic game from its install. Set in the console, it opens that game |
-| `fs_basedir_q1`, `_q2`, `_q3`, `_rtcw` | a folder, `""` (the default) | Where each classic game is installed: the folder holding `id1`, `baseq2`, `baseq3` or Wolfenstein's `main`. A relative folder starts from the program's own folder (the one holding the app on a Mac), never the folder it was started in. SELECT GAME and `games <n>` set it |
+| `fs_basegame` | `""` (the default), `q1`, `q2`, `q3`, `rtcw`, `doom` | The game played: `""` is Shooter's Edge's own, else that classic game from its install. Set in the console, it opens that game |
+| `fs_basedir_q1`, `_q2`, `_q3`, `_rtcw`, `_doom` | a folder, `""` (the default) | Where each classic game is installed: the folder holding `id1`, `baseq2`, `baseq3` or Wolfenstein's `main`; Doom's is the folder its archive lies in (`doom.wad`, `doom2.wad`, `freedoom1.wad` and the others). A relative folder starts from the program's own folder (the one holding the app on a Mac), never the folder it was started in. SELECT GAME and `games <n>` set it |
 | `fs_artifacts_basedir` | `0` (the default), `1` | Where the player's own files go (saves, screenshots, recordings): `0` under the game in the data folder, `1` under the same game folder in its install (`fs_basedir_<id>`), so a copy beside the program carries them. Takes hold when a game opens |
 
 They are read before any config runs (the games' files, the series config, then the command line's `+set` words), so

@@ -164,7 +164,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void set_borrowed(std::vector<BorrowedGame> borrowed);
   // `fs_enhance_auto`: a game loaded is enhanced at once, whichever game it is (never in a build
   // without classic enhance, SE_CLASSIC_ENHANCE 0, where `enhance_game` refuses).
-  bool auto_enhance() const { return auto_; }
+  bool auto_enhance() const { return auto_ && enhances(); }
+  // Whether the game loaded is one classic enhance reads: a game of one named archive is not yet.
+  bool enhances() const;
   std::string game_name() const;  // the loaded game in the player's words
   // `r_quality auto`'s state: the window hands it each drawn frame's GPU span
   // (`quality_auto_frame`).

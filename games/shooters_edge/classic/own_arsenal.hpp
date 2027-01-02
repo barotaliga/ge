@@ -240,6 +240,12 @@ inline constexpr std::string_view kOwnInRtcw[] = {
     "heavy_pistol",  "submachine_gun",  "night_rifle", "iron_grenade", "silent_gun",
     "planted_charge"};
 
+// Doom's nine, whose rules keep their own numbers too, in the order its rules count them: the fist
+// first, the chainsaw and the super shotgun last.
+inline constexpr std::string_view kOwnInDoom[] = {
+    "axe",          "pistol",       "shotgun",   "minigun",       "rocket_launcher",
+    "plasma_rifle", "room_clearer", "power_saw", "double_shotgun"};
+
 // WHEN OURS ARE HELD FOR A GAME'S (`cr_items se`): its places, its packs', and what its window must
 // hold for ours to take over. A game is a row; one with no row keeps its own weapons in hand.
 enum class OwnPackPlaces : uint8_t {
@@ -260,6 +266,7 @@ inline constexpr OwnHeldRow kOwnHeld[] = {
     {"q2", kOwnInQ2, kOwnInQ2Packs, OwnPackPlaces::one_each},
     {"q3", kOwnInQ3, kOwnInQ3Packs, OwnPackPlaces::asked, true},
     {"rtcw", kOwnInRtcw, {}, OwnPackPlaces::none, true},
+    {"doom", kOwnInDoom, {}, OwnPackPlaces::none, true},
 };
 inline constexpr const OwnHeldRow* own_held_row(std::string_view game) {
   for (const OwnHeldRow& row : kOwnHeld)

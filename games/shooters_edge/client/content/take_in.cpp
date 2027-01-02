@@ -16,6 +16,7 @@
 #include "core/output.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/import.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
@@ -87,7 +88,7 @@ std::string pack_words(const std::vector<const ge::classic::content::MissionPack
 
 bool has_game(const content::ImportReport& r) {
   std::error_code ec;
-  return r.base ||
+  return r.base || !ge::classic::content::find_archives(*r.game, r.game_dir).empty() ||
          std::filesystem::is_regular_file(
              std::filesystem::path(r.game_dir) / ge::classic::content::first_pack_path(*r.game),
              ec);

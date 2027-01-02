@@ -55,18 +55,18 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | file.check | every count and number checked | a map lump whose size or whose numbers do not fit is refused with the lump, the record and the field (the original trusts them) | gen1 | M61g | missing | rank 1 |
 | file.install | which game an install is | told by the archive's file name: `doom1` shareware, `doom` registered, `doomu` four episodes, `doom2`, `plutonia`, `tnt`, `doom2f` French; ours looks inside as well (`E4M1`, `MAP01`) | module | M61f | missing | rank 1 |
 | file.install.find | the install is found | the folders the stores use, a folder the player names, and the shareware archive | classic | M61f | missing | rank 1 |
-| file.install.order | which wins when several are there | French Doom II, Doom II, Plutonia, TNT, four episodes, registered, shareware | module | M61f | missing | rank 1 |
+| file.install.order | which wins when several are there | French Doom II, Doom II, Plutonia, TNT, four episodes, registered, shareware | module | M61f | done | `kDoomArchives` in `classic/content/profile.hpp`, over `classic/content/named_archive.cpp`; rank 1 |
 | file.install.modified | a changed game told | adding a file prints a notice that the game is modified and waits for a key | module | M61f | missing | rank 1; ours prints the line and goes on |
 | file.shareware.file | shareware refuses `-file` | the original stops with a line that asks the player to register; the registered game also checks that the archive is really registered | none | none | not-taken | our design: free levels may be opened on any archive that has what they use |
-| file.freedoom | Freedoom's two archives | free archives of the same form, for the tests and for a player with no copy | module | M61f | missing | rank 1 |
-| file.content | the content row | name, folders, archives, load order, limits, the words a player reads | classic | M61f | missing | rank 1 |
+| file.freedoom | Freedoom's two archives | free archives of the same form, for the tests and for a player with no copy | module | M61f | done | both are rows of `kDoomArchives`, after every archive of the player's own; rank 1 |
+| file.content | the content row | name, folders, archives, load order, limits, the words a player reads | classic | M61f | done | the `doom` row of `classic/content/profile.hpp`; an archive's limits are its kit's; rank 1 |
 
 ## The map as rooms and lines (`map.*`)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
 | map.read | the map read into one checked view | corners, lines with a front and a back side, rooms with two heights, two pictures, a light, a kind and a tag | gen1 | M61g | missing | rank 1 |
-| map.names | map names | `E1M1` to `E4M9`, `MAP01` to `MAP32` | module | M61g | missing | rank 1 |
+| map.names | map names | `E1M1` to `E4M9`, `MAP01` to `MAP32` | classic | M61f | done | `classic/content/episode_maps.hpp`: any game whose maps go by episode or number; rank 1 |
 | map.pegging | where a wall's picture starts | the flags that hang it from the top or from the floor, and the side's two shifts | gen1 | M61g | missing | rank 1 |
 | map.lineflags | line flags | blocks, blocks monsters, two sided, upper from the top, lower from the bottom, secret, stops sound, never on the map, always on the map | gen1 | M61g | missing | rank 1 |
 | map.thingflags | thing flags | easy, medium, hard, waits without hearing, only in net games | gen1 | M61g | missing | rank 1 |
@@ -184,7 +184,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| arg.iwad | the game's folder from `DOOMWADDIR` | where the archive is looked for | classic | M61f | missing | rank 1 |
+| arg.iwad | the game's folder from `DOOMWADDIR` | where the archive is looked for | classic | M61f | done | `Profile::archive_env`; `client/content/install_search.cpp` `environment_folders`; rank 1 |
 | arg.file | `-file` | archives added | classic | M61f | missing | rank 1 |
 | arg.warp | `-warp`, `-episode`, `-skill` | straight into a map at a skill | classic | M61o | missing | rank 1 |
 | arg.wart | `-wart` | a loose map file opened | none | none | not-taken | a level builder's help; `map` opens a loose file |

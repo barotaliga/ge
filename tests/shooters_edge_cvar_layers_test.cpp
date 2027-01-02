@@ -610,7 +610,8 @@ TEST(a_config_s_scopes_know_every_game_by_its_names) {
   const con::Cvars& v = w.console.cvars();
   CHECK(v.in_scope("qw") && v.in_scope("q1") && v.in_scope("id1") && !v.in_scope("q2"));
   CHECK(v.scope_named("q2") == "baseq2" && v.scope_named("baseq3") == "baseq3");
-  CHECK(v.scope_named("q3") == "baseq3" && v.scope_named("doom").empty());
+  CHECK(v.scope_named("q3") == "baseq3" && v.scope_named("doom") == "doom");
+  CHECK(v.scope_named("wolf3d").empty());  // no game of ours yet
   w.console.append(
       "gamma 1.1\nscope qw {\n  gamma 0.9\n  alias mine qw\n}\n"
       "scope q2\ngamma 0.8\nalias mine q2\n",

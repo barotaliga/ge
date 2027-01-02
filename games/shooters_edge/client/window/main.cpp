@@ -310,8 +310,10 @@ int run_main(int argc, char** argv) {
   cl::DataSwitch& data = early.data;
   std::vector<std::filesystem::path> series;
   cl::BaseGame base;
-  const auto installs = cl::installs_near({cl::placed_folder(ge::platform::app_dir())});  // `games`
-  const std::string copy_first =  // taken in (bar)
+  std::vector<std::string> beside = cl::environment_folders();
+  beside.insert(beside.begin(), cl::placed_folder(ge::platform::app_dir()));
+  const auto installs = cl::installs_near(beside);  // `games`
+  const std::string copy_first =                    // taken in (bar)
       main_window::start_folders(data, args, prefs, installs, series, base);
   remote.files_coming = !copy_first.empty();  // a `+connect` waits for the copy (remote.hpp)
   shooters_edge::net::set_shared_data(

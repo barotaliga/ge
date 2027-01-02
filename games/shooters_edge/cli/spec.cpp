@@ -879,26 +879,27 @@ gc::Spec make() {
   s.command_flags.push_back(map_pack_flags());
   s.commands.push_back(mod_run_command());
   s.command_flags.push_back(mod_run_flags());
-  s.flags = {
-      {"fs_basegame", "q1|q2|q3|rtcw",
-       "the game: Quake, Quake II, Quake III Arena or Return to Castle Wolfenstein (default: "
-       "the window's)"},
-      {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
-      {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
-      {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
-      {"fs_basedir_rtcw", "<dir>",
-       "Return to Castle Wolfenstein's install (default: the window's)"},
-      {"fs_data", "<dir>",
-       "the data folder: settings, and a folder for each game (default: the window's)"},
-      {"fs_data_game", "<dir>", "the data folder of the game alone (default: the window's)"},
-      {"fs_artifacts_basedir", "0|1",
-       "1: the player's saves and recordings in the install (default: the window's)"},
-      {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
+  s.flags = {{"fs_basegame", "q1|q2|q3|rtcw|doom",
+              "the game: Quake, Quake II, Quake III Arena, Return to Castle Wolfenstein or Doom "
+              "(default: the window's)"},
+             {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
+             {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
+             {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
+             {"fs_basedir_rtcw", "<dir>",
+              "Return to Castle Wolfenstein's install (default: the window's)"},
+             {"fs_basedir_doom", "<dir>", "Doom's or Doom II's install (default: the window's)"},
+             {"fs_data", "<dir>",
+              "the data folder: settings, and a folder for each game (default: the window's)"},
+             {"fs_data_game", "<dir>", "the data folder of the game alone (default: the window's)"},
+             {"fs_artifacts_basedir", "0|1",
+              "1: the player's saves and recordings in the install (default: the window's)"},
+             {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
   s.game_words = {{"quake", "fs_basegame", "q1"},         {"q1", "fs_basegame", "q1"},
                   {"quakeworld", "fs_basegame", "q1"},    {"qw", "fs_basegame", "q1"},
                   {"quake2", "fs_basegame", "q2"},        {"q2", "fs_basegame", "q2"},
                   {"quake3", "fs_basegame", "q3"},        {"q3", "fs_basegame", "q3"},
                   {"wolfenstein", "fs_basegame", "rtcw"}, {"rtcw", "fs_basegame", "rtcw"},
+                  {"doom", "fs_basegame", "doom"},        {"doom2", "fs_basegame", "doom"},
                   {"shooters_edge", "fs_basegame", ""},   {"se", "fs_basegame", ""}};
   s.notes =
       "Shooter's Edge plays the player's own classic packs: `--fs_basedir_q1` and "

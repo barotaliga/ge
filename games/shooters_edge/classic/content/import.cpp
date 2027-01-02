@@ -20,6 +20,7 @@
 
 #include "assets/sha256.hpp"
 #include "shooters_edge/classic/content/import_internal.hpp"
+#include "shooters_edge/classic/content/named_archive.hpp"
 #include "shooters_edge/classic/content/put_file.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
@@ -258,11 +259,13 @@ void write_taken(const fs::path& dir, const std::string& from, const std::string
 
 bool is_archive(std::string_view rel) {
   const std::string ext = ext_of(rel);
-  return ext == ".pak" || ext == ".pk3";
+  return ext == ".pak" || ext == ".pk3" || ext == ".wad";
 }
 
-// Whether the game will open it: a pack or a zip, by what it holds and not by its name.
+// Whether the game will open it: a pack or a zip, or the one archive a game is played from, by what
+// it holds and not by its name.
 bool reads_as_archive(std::span<const uint8_t> bytes) {
+  if (game_archive_head(bytes)) return true;
   std::string why;
   vfs::Pak pak;
   vfs::Zip zip;
@@ -365,7 +368,10 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     bool base = false;  // the base folder: the game's loose files are taken from it
   };
   std::vector<Root> roots;
-  if (out->base) {
+  const bool named = !game->archives.empty();  // its archives stand at the top, in no base folder
+  if (out->base && named) {
+    roots.push_back({lp, "", true, true});
+  } else if (out->base) {
     roots.push_back({lp + lower(game->base_dir) + "/", std::string(game->base_dir), true, true});
     if (!game->multiplayer_dir.empty())
       roots.push_back(
@@ -411,11 +417,12 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       if (!l.starts_with(root.at)) continue;
       const std::string rest = l.substr(root.at.size());
       const size_t slash = rest.find('/');
-      const bool keep = (slash == std::string::npos ? root.archives && game_pack(*game, rest)
-                                                    : content_folder(rest.substr(0, slash))) ||
-                        (root.base && loose_file(*game, rest));
+      const bool keep =
+          (slash == std::string::npos ? root.archives && game_pack(*game, rest)
+                                      : !named && content_folder(rest.substr(0, slash))) ||
+          (root.base && loose_file(*game, rest));
       if (!keep) continue;
-      picks.push_back({root.name + "/" + rest, &f,
+      picks.push_back({root.name.empty() ? rest : root.name + "/" + rest, &f,
                        out->base && root.at == roots[0].at && ext_of(rest) == ".pak"});
       break;
     }
@@ -461,7 +468,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   // archives beside the base folder (`*.kpf`): that one file is taken out of the first that has
   // it and kept loose in the base folder, where the game reads it.
   for (const TreeFile& f : tree.files) {
-    if (!out->base) break;
+    if (!out->base || named) break;
     const std::string l = lower(f.path);
     if (!l.starts_with(lp) || l.find('/', lp.size()) != std::string::npos || ext_of(l) != ".kpf")
       continue;
@@ -502,7 +509,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   std::vector<Found> found;
   const std::string base = lower(game->base_dir);
   for (const TreeFile& f : tree.files) {
-    if (!out->base) break;
+    if (!out->base || named) break;  // a named archive's songs are in it
     MusicSource kind;
     if (!music_source_of(f.path, &kind)) continue;
     const std::string folder = parent_of(f.path);
