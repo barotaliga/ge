@@ -102,9 +102,18 @@ bool has_setting(ModuleCore& m, std::string_view name) {
   return cvars_of(m).find(name) != nullptr || cvars_of(m).synonym(name) != nullptr;
 }
 
+void make_setting(ModuleCore& m, std::string_view name, std::string_view fallback, int32_t flags) {
+  con::Cvars& cvars = cvars_of(m);
+  if (!has_setting(m, name)) cvars.set(name, fallback, con::Source::code, true);
+  if ((flags & kModuleUserInfo) == 0) return;
+  // A setting of our own has its own say on what servers are told.
+  con::Cvar* c = cvars.find(name);
+  if (c != nullptr && (c->flags & con::kCreated) != 0) c->flags |= con::kUserInfo;
+}
+
 int32_t register_setting(ModuleCore& m, int32_t record, std::string name,
-                         const std::string& fallback) {
-  if (!has_setting(m, name)) cvars_of(m).set(name, fallback, con::Source::code, true);
+                         const std::string& fallback, int32_t flags) {
+  make_setting(m, name, fallback, flags);
   int32_t handle = 0;
   while (handle < static_cast<int32_t>(m.settings.size()) &&
          !ge::gen3::same_text(m.settings[static_cast<size_t>(handle)].name, name))

@@ -582,6 +582,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       hud.layout.view_rise = 0;
     bar_chat_lines(*own_bar, hud_status);
   }
+  if (drawn_remote && !cl::busy(demo_load)) remote.drawn_level = ds.levels;  // he enters it now
   cl::draw_watched_screens(overlay, ds, game_menu.art(), w, h, win.print_speed, controls,
                            board_view, se::status_bar_unit(hud),
                            cl::shows_scores(game_cvars.screen_2d), win.level_stats);

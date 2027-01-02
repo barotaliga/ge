@@ -497,8 +497,9 @@ FrameEnd main_frame(MainRun& r) {
   if (std::exchange(remote.left, false) && !remote.active && !listen.map && !bench.active &&
       next_map.empty()) {
     if (!start_attract()) next_map = game_content.first_map;
-    r.on_title = true;          // read through the stages' run (main_own.cpp)
-    game_menu.show(menu_host);  // a server left with no game of our own behind: the title
+    r.on_title = true;           // read through the stages' run (main_own.cpp)
+    menu_host.in_level = false;  // last frame's, when the server was still joined
+    game_menu.show(menu_host);   // a server left with no game of our own behind: the title
   }
   const bool drawn_remote = remote.active && (bench_map || joined == decltype(joined)::new_level);
   cl::release_load_line(loader, load_line, con_view, game_start.loading || demo_hold,

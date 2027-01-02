@@ -176,13 +176,12 @@ std::array<Answer, kOwnCount> own_calls() {
     return 0;
   };
   t[8] = [](Q3UiVm& m, const int32_t* a) {
-    const std::string name = text_of(m, a, 1);
-    if (!vm3::has_setting(m, name)) vm3::set_setting(m, name, text_of(m, a, 2));
+    vm3::make_setting(m, text_of(m, a, 1), text_of(m, a, 2), a[3]);
     return 0;
   };
   t[9] = [](Q3UiVm& m, const int32_t* a) { return vm3::hand_text(m, a[2], a[3], ""); };
   t[50] = [](Q3UiVm& m, const int32_t* a) {
-    return vm3::register_setting(m, a[1], text_of(m, a, 2), text_of(m, a, 3));
+    return vm3::register_setting(m, a[1], text_of(m, a, 2), text_of(m, a, 3), a[4]);
   };
   t[51] = [](Q3UiVm& m, const int32_t* a) { return vm3::refresh_setting(m, a[1]); };
   t[10] = [](Q3UiVm& m, const int32_t*) { return static_cast<int32_t>(m.words.size()); };

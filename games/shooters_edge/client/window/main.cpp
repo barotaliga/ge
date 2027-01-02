@@ -649,6 +649,7 @@ int run_main(int argc, char** argv) {
   // The install's game's adapter, copied: SELECT GAME of another install swaps it for every reader.
   cl::GameAdapter adapter = cl::adapter_of(sp::game_or_home(args.profile));
   remote.game = [&adapter] { return sn::net_module(adapter.game->id); };
+  remote.enters_loaded = true;
   shooters_edge::menu::Host menu_host{.console = &console,
                                       .maps = adapter.list_maps(adapter, files),
                                       .files = &files.vfs,

@@ -361,6 +361,34 @@ TEST(a_game_the_window_hosts_itself_shows_the_player_s_own_pictures) {
   CHECK(!s.files.pure);
 }
 
+// A mod's server may ask, seconds after the player enters, for what only the mod's own program
+// tells it: a window loads the level off the snapshot made while he stays out, and enters once it
+// has drawn it.
+TEST(a_window_enters_a_level_once_it_has_drawn_it) {
+  Session s;
+  s.remote.enters_loaded = true;
+  if (!s.open(game_folder("ge_q3_remote_loads"), true)) return;
+  const auto slot = [&] { return q3_dedicated_serve(s.server.state).host.end.slots[0].state; };
+  s.run(4);
+  CHECK(s.new_levels == 1 && s.remote.demo.state.map == "hall");  // the level to load is told
+  CHECK(slot() == Q3SlotState::primed);
+  CHECK(joined_end(s.remote)->stage != ClientStage::active);
+  s.remote.drawn_level = s.remote.demo.state.levels;
+  s.run(1);
+  CHECK(slot() == Q3SlotState::active);
+  CHECK(joined_end(s.remote)->stage == ClientStage::active);
+  CHECK(s.new_levels == 1 && s.remote.demo.state.stats[shooters_edge::client::kStatHealth] > 0);
+}
+
+// One that never draws it (a window out of sight) is not kept out for good.
+TEST(a_window_that_draws_no_level_enters_after_a_while) {
+  Session s;
+  s.remote.enters_loaded = true;
+  if (!s.open(game_folder("ge_q3_remote_undrawn"), true)) return;
+  s.run(23);
+  CHECK(joined_end(s.remote)->stage == ClientStage::active);
+}
+
 TEST(the_window_joins_plays_talks_and_leaves) {
   Session s;
   if (!s.open(game_folder("ge_q3_remote"), true)) return;

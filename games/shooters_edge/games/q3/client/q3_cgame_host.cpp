@@ -264,7 +264,7 @@ std::array<Answer, kOwnCount> own_calls() {
   };
   t[2] = [](Q3CgameVm& m, const int32_t*) { return m.real_ms; };
   t[3] = [](Q3CgameVm& m, const int32_t* a) {
-    return vm3::register_setting(m, a[1], text_of(m, a, 2), text_of(m, a, 3));
+    return vm3::register_setting(m, a[1], text_of(m, a, 2), text_of(m, a, 3), a[4]);
   };
   t[4] = [](Q3CgameVm& m, const int32_t* a) { return vm3::refresh_setting(m, a[1]); };
   t[5] = [](Q3CgameVm& m, const int32_t* a) {

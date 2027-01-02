@@ -23,6 +23,7 @@
 #include "shooters_edge/games/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/games/q3/client/q3_menu_match.hpp"
 #include "shooters_edge/games/q3/client/q3_ui_host.hpp"
+#include "shooters_edge/games/q3/menu/q3_error_box.hpp"
 
 namespace shooters_edge::client {
 
@@ -181,6 +182,9 @@ void open(void* menus, bool in_level) {
   q3_ui_match(m.ui, in_level && !m.told.empty() ? &m.told : nullptr, m.client);
   q3_ui_open(m.ui, in_level ? Q3UiMenu::in_game : Q3UiMenu::main, m.frame);
   hand_over(m);
+  // Why the last game was left, over the mod's main page until a key is pressed: our own box, as
+  // not every mod's menus have one (OSP's have none).
+  if (!in_level && !menu::q3_error_kept(*m.console).empty()) m.console->insert("menu_own error\n");
 }
 
 void press(Menus& m, int32_t key) {

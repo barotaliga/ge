@@ -120,8 +120,12 @@ float as_float(int32_t bits);
 // reads in them, and is there already: a module's default never overwrites the player's.
 std::string setting_value(ModuleCore& m, std::string_view name);
 bool has_setting(ModuleCore& m, std::string_view name);
+// `flags` are the module's own (`kModuleUserInfo` is the one read). A setting made here that the
+// module tells servers of is theirs to be told: a mod's server may ask for it (osp_client).
+inline constexpr int32_t kModuleUserInfo = 2;
+void make_setting(ModuleCore& m, std::string_view name, std::string_view fallback, int32_t flags);
 int32_t register_setting(ModuleCore& m, int32_t record, std::string name,
-                         const std::string& fallback);
+                         const std::string& fallback, int32_t flags = 0);
 int32_t refresh_setting(ModuleCore& m, int32_t record);
 void set_setting(ModuleCore& m, std::string_view name, std::string_view value);
 

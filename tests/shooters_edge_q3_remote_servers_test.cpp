@@ -38,6 +38,7 @@
 #include "shooters_edge/games/q3/net/q3_serve.hpp"
 #include "shooters_edge/games/q3/net/q3_server_sheet.hpp"
 #include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/net/gen3_remote.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
@@ -519,6 +520,15 @@ TEST(a_server_that_lets_nobody_in_is_heard_while_it_is_asked) {
           return line.find("has not answered yet") != std::string::npos;
         }) == 1);
   remote_disconnect(quiet.remote);
+}
+
+// The reason as a player reads it: a game module starts its own with a colon and colours it.
+TEST(a_servers_reason_is_told_without_its_colon_and_colour_marks) {
+  namespace d = shooters_edge::net::gen3_remote_detail;
+  CHECK(d::reason_words(": ^3Missing OSP client cgame") == "Missing OSP client cgame");
+  CHECK(d::reason_words("Server is full.\n") == "Server is full.");
+  CHECK(d::reason_words("was kicked\nby ^1Red: bye") == "was kicked by Red: bye");
+  CHECK(d::reason_words("^7 \n").empty());
 }
 
 // A server that checks packs hears the window's proof after what it lacks has come, not before:

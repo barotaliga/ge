@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "shooter/vec.hpp"
@@ -43,6 +44,7 @@ struct Gen3Drawn {
   // none yet, drawn where it should be).
   ge::shooter::Vec3f kick_drawn{}, kick_told{};
   double kick_wall_s = -1;
+  bool before_entry = false;  // the newest snapshot was made before the player entered the level
   int32_t time_nudge_ms = 0;  // cl_timenudge: the drawn time moved against the server's
 };
 
@@ -105,7 +107,8 @@ inline int gen3_drawn_between(std::vector<client::DemoEntity>& shown,
 }
 
 // A snapshot came and was read into `st`: the last two kept, as read, for drawing between them.
-inline void gen3_keep_snapshot(Remote& r, Gen3Drawn& q, const client::DemoState& st, double now_s) {
+inline void gen3_keep_snapshot(Remote& r, Gen3Drawn& q, const client::DemoState& st, double now_s,
+                               bool before_entry = false) {
   r.ents_old.swap(r.ents_new);
   r.ents_new = st.entities;
   r.players_old.swap(r.players_new);
@@ -116,8 +119,9 @@ inline void gen3_keep_snapshot(Remote& r, Gen3Drawn& q, const client::DemoState&
   q.view_new = st.module_view;
   r.frame_old_s = r.frame_new_s;
   r.frame_new_s = now_s;
-  if (st.levels == r.levels) return;
-  r.ents_old.clear();  // a new level: nothing to draw between
+  const bool entered = std::exchange(q.before_entry, before_entry) && !before_entry;
+  if (st.levels == r.levels && !entered) return;
+  r.ents_old.clear();  // a new level, or the player just entered it: nothing to draw between
   r.players_old.clear();
   r.frame_old_s = -1;
   q.view_old.reset();
