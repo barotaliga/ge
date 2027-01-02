@@ -291,7 +291,7 @@ did (`controls_file.hpp`, `controls_tape.hpp`, `platform/controls_deck.hpp`, row
 | --- | --- |
 | `controls_record [name]` | starts, from where the player stands; again, or `controls_stop`, stops and says where the file is |
 | `+controls_record [name]` | on a key (`bind f7 +controls_record`): records while the key is held, each time to a file of its own |
-| `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `follow` or `exact` (§ A way followed), `clock`, `fast`, `nolook`, `nosettings`, `quit`, `log`, `report=<file>` |
+| `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `follow` or `exact` (§ A way followed), `clock`, `fast`, `nolook`, `nosettings`, `quit`, `log`, `report=<file>`, `record=<name>` (the run recorded as it is played: a script's for a film, [movies](movies.md) § A player's own movement) |
 | `controls_play_here <name>` | the movement alone, from where the player stands on the map they are on: for a key (`bind f6 "controls_play_here jump"`) |
 | `controls_at <s> <command>` | a command that far into the play-back: a screenshot, a `profile` |
 | `controls_folder` | the folder shown in the file manager |

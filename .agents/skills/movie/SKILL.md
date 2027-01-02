@@ -29,6 +29,8 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 | `film`, `pack`, `pack_list`, `deck` | Saved as a video; the `.gesz`; its `files.sha256`; the console commands |
 | `shots` | Which times to look at; stills and the labelled sheet |
 | `lens` | The field of view, turned for an upright picture; a shot of several kept whole |
+| `motion`, `motion_controls` | A player's run as text (`.motion`) and as an actor's steps; made of a controls recording (`controls film`) |
+| `acting` | Walks, jumps and such a run laid on the film's ground |
 | `hits` | Deaths by a shot that never came near whoever died |
 | `practice` | A made-up hall, a film and a recording, for the lab and the tests |
 

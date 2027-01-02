@@ -23,7 +23,7 @@ kits/<name>          a kit, a part some games link that is not a genre (§ Plugi
         │                paramotor (the speed wing a skier flies: step_para, the air, the pilot),
         │                rooms (the engine's own level format: rooms grown from their seeds),
         │                bsp, morph, move (the classic maps and models; a character's move),
-        │                gen3, quakec, shooterbots (a generation's technology; mods' VM; the bots' map)
+        │                gen1, gen3, quakec, shooterbots (two generations' technology; mods' VM; the bots' map)
         ▼
 engine/render  engine/audio  engine/ui     generic draw passes, the synth, the 2D layer
         │             │          │

@@ -143,13 +143,14 @@ class ControlsDeck {
   void ask_record(std::string_view name);
   void ask_play(const console::Args& args, bool here);
   void begin_record(uint64_t clock, const InputSnapshot& in);
+  void record_frame(const InputSnapshot& in, const input::Queue& q);
   void end_record();
   void begin_watch(const input::Watched& first);
   void watch_frame();
   void end_watch(const std::string& why);
   std::filesystem::path new_file(const input::ControlsStart& start) const;
   void print_whole(const std::string& text) const;
-  void begin_play(uint64_t clock);
+  void begin_play(uint64_t clock, const InputSnapshot& in);
   void end_play(std::string_view how, input::Queue* q);
   void play_script(uint64_t now, input::Queue& q);
   std::string no_way_from_here() const;
@@ -199,6 +200,7 @@ class ControlsDeck {
   bool settings_ = true, look_ = true, quit_ = false;
   bool here_ = false;  // from where the player stands: no map, no place, nothing of the server's
   std::filesystem::path report_;
+  std::string record_as_;  // the run that is played, recorded under this name
   std::vector<std::pair<double, std::string>> at_;
   uint64_t asked_ns_ = 0, left_ns_ = 0;
   size_t played_ = 0;
