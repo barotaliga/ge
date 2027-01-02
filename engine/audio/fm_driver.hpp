@@ -15,7 +15,7 @@
 //   the newest second voice is safe.
 //
 // ge:summary What a game's FM sound library did with notes: loudness, pitch, which note gives way
-// ge:keywords fm driver rules sound-library loudness pitch voice-stealing priority FmDriver
+// ge:keywords fm driver rules sound-library loudness pitch voice-stealing priority
 // ge:skill audio
 // ge:test tests/audio_fm_song_test.cpp
 #pragma once
