@@ -114,9 +114,13 @@ std::string picture_tools(const HubSpec& spec, const std::string& links, bool pl
          "function full(){return document.fullscreenElement==v;}"
          "function fit(){var r=v.getBoundingClientRect(),d=window.devicePixelRatio||1,"
          "w=r.width*d,h=r.height*d,n=w*h;if(!n)return;"
-         "if(!full()&&!m.classList.contains(\"theatre\")){w=1280;h=720;}else{"
+         // A phone held sideways (style.cpp) shows it in the window's own shape, and its GPU is
+         // asked for no more pixels than the ordinary page's.
+         "var plain=!full()&&!m.classList.contains(\"theatre\");"
+         "if(plain&&Math.abs(w/h-16/9)<.05){w=1280;h=720;}else{"
          "var k=Math.sqrt(Math.min(Math.max(n," +
-         std::to_string(kLeastPixels) + ")," + std::to_string(kMostPixels) +
+         std::to_string(kLeastPixels) + "),plain?" + std::to_string(kLeastPixels) + ":" +
+         std::to_string(kMostPixels) +
          ")/n);w*=k;h*=k;}"
          "c.dataset.w=Math.round(w/2)*2;c.dataset.h=Math.round(h/2)*2;}"
          "function show(){var on=m.classList.contains(\"theatre\");"
