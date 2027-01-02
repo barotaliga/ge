@@ -24,12 +24,17 @@ names none: names, limits and tables are the module's, handed in (row M61; the l
 | `gen1/path.hpp/.cpp` | `along_path`: lines and bodies on a straight way, nearest first |
 | `gen1/sight.hpp/.cpp`, `gen1/aim.hpp/.cpp` | `sees`; `aim_along`, `aim_ahead`, `shoot_along` |
 | `gen1/order.hpp` | `take_turns`: one list of everything that acts, oldest first |
+| `gen1/play.hpp/.cpp` | `Play`: the level, its bodies, movers, lights, switches, clock and chances in one value; the kit's turn of a mover or a light |
+| `gen1/orders.hpp/.cpp` | What a line starts, as data: `MoveOrder`, its goals, every room of a tag, stairs, the ring |
+| `gen1/lines.hpp/.cpp` | The line a use finds, switches in and back out, sliding walls |
+| `gen1/teleport.hpp/.cpp` | The mark a teleport leads to, a body put down elsewhere |
 | `gen1/wall.hpp/.cpp` | `hang_pictures`: a line's two picture flags turned into the edges the form hangs pictures by |
 | `gen1/picture.hpp/.cpp` | Pictures in columns (`read_picture`, `flatten`) and floors (`read_flat`) |
 | `gen1/texture.hpp/.cpp` | The patch list, the wall picture lists, `find_texture`, `build_texture` |
 | `gen1/sound.hpp/.cpp` | Sampled sounds; `body` leaves the padding out |
 | `gen1/pixels.hpp` | A stand-in for the engine's own (M61ag): add nothing to it |
 | `gen1/write.hpp/.cpp` | Lumps for tests, and `sample_map`, two rooms |
+| `gen1/row_map.hpp/.cpp` | `row_map`: a whole map from a row of rooms, good enough for the original to load |
 | `gen1/labs/gen1_map_lab.cpp` | The `gen1-map` lab: a map from above with its floors; with `--archive=<file>` every lump of these kinds read |
 
 ## What belongs here
@@ -64,6 +69,8 @@ Only the generation's own file forms, its own move, sight and aim, and the quirk
   then refuses. Never call it to ask.
 - **The lists' order is play.** Bodies of a block are met newest first, a moved body is newest again,
   and a game saves the order with the level.
+- **Where the original reads leftover memory**, or goes down (a door by hand with no room behind it), the kit
+  has a fixed answer and a comment; the original's own run proves nothing there.
 - **Names that repeat**: the first wall picture of a name wins, the last lump does (the search path).
 
 ## Checking

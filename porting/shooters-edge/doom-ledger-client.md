@@ -116,7 +116,7 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 | pic.gamma | five brightness steps | F11 walks 0 to 4 with a message for each | classic | M61r | missing | rank 2; the shared brightness setting; its five steps and words handed in |
 | pic.anim.flats | floors that move | 9 runs of pictures (nukage, water, lava, blood, rocks, slime), 8 tics a picture | module | M61i | missing | rank 1 |
 | pic.anim.walls | walls that move | 13 runs (blood, fire, falls, fountains, the brain's wall), 8 tics a picture | module | M61i | missing | rank 1 |
-| pic.scroll | a wall that slides | one kind of line moves its picture one pixel a tic to the left | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| pic.scroll | a wall that slides | one kind of line moves its picture one pixel a tic to the left | sectors | M61k | done | rank 1; on the neutral form (M61al); `gen1/lines.hpp` (`slide_walls`) |
 | pic.limits | the original's drawing limits | 128 floor areas, 256 wall pieces, 128 sprites: past them it stops or drops things | none | none | not-taken | our design: nothing is dropped; no shipped map passes the limits in play |
 | pic.drones | side screens | extra machines in a net game show the view turned left or right | none | none | not-taken | our design: one window; a multi-view is the engine's |
 | pic.match | the pixel check | spots on E1M1 in both programs at 320 by 200, pixel by pixel, in the picture lab | module | M61i | missing | rank 1 |

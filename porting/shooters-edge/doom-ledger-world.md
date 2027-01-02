@@ -26,30 +26,30 @@ Other games use them too, so they are not in `kits/gen1` (the owner, 2027-01-02)
 
 | id | thing | what it is / does | home | row | status | ours / note |
 |---|---|---|---|---|---|---|
-| sector.machine | one machine moves floors and ceilings | each tic a plane goes toward its goal at its speed, and answers whether it went, arrived or met a body; both movements stand on what it says | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| sector.machine | one machine moves floors and ceilings | each tic a plane goes toward its goal at its speed, and answers whether it went, arrived or met a body; both movements stand on what it says | sectors | M61k | done | rank 1; on the neutral form (M61al); `sectors/movers.hpp` |
 | sector.movers | the same moves as solids in the 3D map | the converter's moving solids are placed by the machine, on the shared mover rows, so Quake's movement rides, opens and is blocked alike | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
-| sector.fit | things moved with their room | each thing in the room is raised or lowered with the floor, or told it no longer fits | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| sector.fit | things moved with their room | each thing in the room is raised or lowered with the floor, or told it no longer fits | sectors | M61k | done | rank 1; on the neutral form (M61al); `gen1/play.cpp`; asked through `MoverHooks::fits` |
 | sector.crush | crushing | 10 points every fourth tic with blood, corpses turned to a pool, dropped items removed; a door that is blocked goes back up | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
-| sector.neighbours | heights asked of the rooms beside | lowest, highest, next above, lowest ceiling, over every two-sided line; the next floor asks at most 20 rooms in the original | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
-| sector.tags | lines and rooms joined by a tag | a line moves every room with its tag; a room already moving is left alone | gen1 | M61k | missing | rank 1 |
+| sector.neighbours | heights asked of the rooms beside | lowest, highest, next above, lowest ceiling, over every two-sided line; the next floor asks at most 20 rooms in the original | sectors | M61k | done | rank 1; on the neutral form (M61al); `sectors/neighbours.hpp`; `next_floor` counts the lines to a higher floor |
+| sector.tags | lines and rooms joined by a tag | a line moves every room with its tag; a room already moving is left alone | gen1 | M61k | done | rank 1; `gen1/orders.hpp` (`start_tagged`) |
 | sector.door | doors | 2 units a tic, 8 for the fast ones, open to 4 under the lowest ceiling beside, wait 150 tics | module | M61k | missing | rank 1; the kit holds the machine, the module the numbers and sounds |
 | sector.lift | lifts and platforms | 4 units a tic for a lift, 8 for the fast one, wait 105 tics, half and quarter speeds for the ones that change a picture | module | M61k | missing | rank 1 |
 | sector.floor | floors | 1 unit a tic, 4 for the fast ones | module | M61k | missing | rank 1 |
 | sector.ceiling | ceilings and crushers | 1 unit a tic, 2 for the fast crusher; a slow crusher slows to an eighth when it meets a body | module | M61k | missing | rank 1 |
-| sector.stairs | stairs | each step a floor higher, found by following lines into rooms with the same floor picture; a quarter unit a tic, or 4 | gen1 | M61k | missing | rank 1 |
-| sector.donut | the ring and the middle | found by the first two-sided lines; half a unit a tic | gen1 | M61k | missing | rank 1 |
-| sector.lights | lights that change | flicker, two blinks, blinks in step, glow, fire: each with its own times | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
-| sector.switch | switches | the picture flips and back after 35 tics; a switch used once stays; a closing sound, another for the level's end | gen1 | M61k | missing | rank 1 |
+| sector.stairs | stairs | each step a floor higher, found by following lines into rooms with the same floor picture; a quarter unit a tic, or 4 | gen1 | M61k | done | rank 1; `gen1/orders.hpp` (`start_stairs`) |
+| sector.donut | the ring and the middle | found by the first two-sided lines; half a unit a tic | gen1 | M61k | done | rank 1; `gen1/orders.hpp` (`start_ring`) |
+| sector.lights | lights that change | flicker, two blinks, blinks in step, glow, fire: each with its own times | sectors | M61k | done | rank 1; on the neutral form (M61al); `sectors/lights.hpp` |
+| sector.switch | switches | the picture flips and back after 35 tics; a switch used once stays; a closing sound, another for the level's end | gen1 | M61k | done | rank 1; `gen1/lines.hpp` (`press_switch`, `return_switches`) |
 | sector.switch.pictures | 40 pairs of switch pictures | 19 in every game, 10 more in the full one, 11 more in Doom II; the four-episode edition uses only the first 19 in the original | module | M61k | missing | rank 1 |
-| sector.use | use | a line 64 units ahead; the nearest line with a kind answers; a wall with none grunts | gen1 | M61k | missing | rank 1 |
+| sector.use | use | a line 64 units ahead; the nearest line with a kind answers; a wall with none grunts | gen1 | M61k | done | rank 1; `gen1/lines.hpp` (`use_ahead`) |
 | sector.use.side | only from the front | but for one kind that may be used from behind and then does nothing | gen1 | M61k | missing | rank 1 |
 | sector.walk | walked over | a line answers when a body's middle passes it; missiles of six kinds never set one off; up to 8 lines a step in the original | gen1 | M61k | missing | rank 1 |
 | sector.shot | shot lines | a bullet or a fist that meets the line | gen1 | M61k | missing | rank 1 |
 | sector.monsters | what monsters may use | doors by hand without a key, the two door and lift lines, teleporters; never a secret line | module | M61k | missing | rank 1 |
-| sector.stop | a lift or crusher stopped and started again | the same tag wakes what was stopped | sectors | M61k | missing | rank 1; on the neutral form (M61al) |
+| sector.stop | a lift or crusher stopped and started again | the same tag wakes what was stopped | sectors | M61k | done | rank 1; on the neutral form (M61al); `sectors/movers.hpp` (`stop_movers`, `wake_movers`) |
 | sector.limits | 30 lifts, 30 crushers, 16 switches at once | past them the original stops with a line | none | none | not-taken | our design: no limit |
 | sector.texture48 | a wall that slides left | line kind 48, a pixel a tic | module | M61k | missing | rank 1 |
-| teleport.spot | the goal | the teleport mark in the room with the tag; only from the line's front | gen1 | M61k | missing | rank 1 |
+| teleport.spot | the goal | the teleport mark in the room with the tag; only from the line's front | gen1 | M61k | done | rank 1; `gen1/teleport.hpp` |
 | teleport.effect | what it does | green fog at both ends with its sound, the body turned to the mark, its speed gone, a player held for 18 tics | module | M61k | missing | rank 1 |
 | teleport.telefrag | a body at the goal | dies, if a player comes; a monster is refused, but on Doom II's last map | module | M61k | missing | rank 1 |
 | spawn.mark | marks that only say a place | player starts 1 to 4, deathmatch starts, the teleport mark, the monster cube's goals | module | M61o | missing | rank 1 |

@@ -14,6 +14,9 @@ game's files fills it (`kits/gen1` for Doom), and never the other way round.
 | `sectors/form.hpp/.cpp` | `Form`: corners, lines, sides, rooms, picture names; `finish_form` works out boxes, slants and each room's lines; `picture_top` and `height_at` |
 | `sectors/check.hpp/.cpp` | `check_form`: broken numbers (the form may not be walked) and odd rooms (safe, and told) |
 | `sectors/change.hpp/.cpp` | The setters of a level in play, and the news of them by cursor |
+| `sectors/movers.hpp/.cpp` | The machine: a floor or ceiling on its way between two heights, what it does at each end and when a body is in the way; stopped and woken by family and tag |
+| `sectors/lights.hpp` | Lights that change by themselves: flicker, blink, glow, fire |
+| `sectors/neighbours.hpp/.cpp` | Asked of the rooms beside one: lowest and highest floor and ceiling, the next floor up, light |
 | `sectors/sample.hpp/.cpp` | `add_loop` (rooms from loops of corners) and the made-up level of the tests and the lab |
 | `sectors/labs/sector_form_lab.cpp` | The `sector-form` lab: the level from above, changed, and damaged |
 
@@ -22,7 +25,7 @@ game's files fills it (`kits/gen1` for Doom), and never the other way round.
 Ask of each piece whether a second game of rooms and walls would use it unchanged.
 
 - **Here**: what a room or a wall is, where a picture hangs, what may be wrong, what changed; the 3D
-  converter (M61h); the machine that moves floors, ceilings and lights (M61k).
+  converter (M61h); the machine that moves floors, ceilings and lights.
 - **In the kit of the file** (`kits/gen1`): reading lumps, the tree, the grid and the sight table, and
   the old map makers' tricks.
 - **In the game**: what a line's or a room's `kind` means, when it goes off, its speeds and sounds.
@@ -39,6 +42,13 @@ Ask of each piece whether a second game of rooms and walls would use it unchange
   reads the whole form.
 - **Odd is not wrong.** Level makers leave outlines open and put a room on both sides of a line on
   purpose. Tell it; the converter mends it.
+- **A new kind of door is a row, not code.** A `Mover` says what it does; its kind, speed, sound and
+  messages are the game's, which hears of each event through `MoverHooks::told`.
+- **A mover arrives a tic after the height is right**, when a step would pass it, and a goal on the wrong side
+  is reached in one jump. Both are play: do not tidy them.
+- **The machine never looks at a body.** `MoverHooks::fits` asks the game's own movement, so one
+  machine serves bodies on the form and bodies on the 3D map's solids.
+- **State is plain values**, movers named by their place, so a level can be copied and set back.
 - **Slopes and joined rooms have a shape and no user yet.** Code that cannot take one asks `is_plain` and
   refuses with the room's number. The first game that needs them builds the rest.
 - **Two lists of pictures**: a wall's and a floor's picture of one name are two numbers.

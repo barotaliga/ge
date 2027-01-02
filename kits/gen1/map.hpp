@@ -46,6 +46,11 @@ struct Thing {
   uint32_t flags = 0;
 };
 
+// Where a body made from a thing looks: one of eight ways, and a number between two is the lower.
+inline core::Turn thing_turn(const Thing& thing) {
+  return core::turn_of_degrees(thing.degrees / 45 * 45);
+}
+
 // A piece of a line along a leaf's edge.
 struct WallPiece {
   int from = 0, to = 0;
