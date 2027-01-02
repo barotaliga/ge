@@ -63,8 +63,8 @@ struct SourceRead {
   WebIndex index;
 };
 
-// The named source read through, or nothing when it is no address or gave no recording, with the
-// reason in the log either way.
+// The named source read through, or nothing when it is no address, or gave no recording and is not
+// read again; the log says which.
 std::optional<SourceRead> read_source(Station& s, const std::string& name) {
   SourceRead r;
   if (!read_web_source(name, r.source)) {
@@ -73,6 +73,11 @@ std::optional<SourceRead> read_source(Station& s, const std::string& name) {
     return std::nullopt;
   }
   read_through(s, r.source, r.index);
+  // A source read again later may be empty now: a hub that waits for its first recording.
+  if (r.index.done && r.index.recordings.empty() && s.config.fill.relist_s > 0) {
+    s.log.push_back(name + ": no recording there yet; it is read again until there is one");
+    return r;
+  }
   const std::optional<std::string> trouble = reading_trouble(r.index);
   const std::string said =
       trouble ? *trouble + "; left out"

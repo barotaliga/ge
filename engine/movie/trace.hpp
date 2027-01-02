@@ -102,6 +102,7 @@ class Trace {
   void fault(const char* kind, const std::string& who, double t, double most, double turn = 0,
              const std::string& more = "");
   // A cut to another recording, or to another time of it: nothing goes on from before.
+  void hidden(const Moment& m, const std::string& camera);
   void cut_to(const Source& now);
   bool asked(const Moment& m) const;
   bool in_wall(const Moment& m) const;

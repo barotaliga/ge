@@ -15,6 +15,7 @@
 #include "replay/stream.hpp"
 #include "replay/viewer_step.hpp"
 #include "shooter/match_highlights.hpp"
+#include "shooters_edge/client/demos/demo_follow.hpp"
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
@@ -25,12 +26,6 @@ namespace shooters_edge::client {
 namespace {
 
 namespace gr = ge::replay;
-
-// Whether `d` shows more than one player's view of the match.
-bool every_player(const Demo& d) {
-  return d.state.format == DemoFormat::multiview || !d.multiview_source.empty() ||
-         d.eyes_source != nullptr;
-}
 
 // The transport's state on the engine's face, and what the view made of it back.
 void to_face(const DemoPlayback& p, gr::ViewerFace& face) {
@@ -197,6 +192,7 @@ void replays_reset(DemoReplays& r) {
   // The console's settings are bound to the view where it stands.
   r.view = std::move(view);
   r.live = false;
+  r.level = {};
   r.played = -1;
   r.moments.clear();
   r.found = false;
@@ -254,7 +250,7 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   const DemoState& s = t.demo.state;
   if (!r.watched || s.format == DemoFormat::single || s.map.empty()) return std::nullopt;
   if (!std::exchange(r.found, true))
-    r.moments = demo_highlights(p.scan, every_player(t.demo) ? -1 : p.scan.tracked).list;
+    r.moments = demo_highlights(p.scan, many_eyes(t.demo) ? -1 : p.scan.tracked).list;
   ge::shooter::keep_big_replays(r.moments);
   if (!replay_on(r)) note_eyes(r, s.player, t.timeline.t);
   drop_watched_streaks(r, r.moments);
@@ -277,7 +273,7 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   if (plan.follow >= 0) plan.follow = replay_eye(p.scan, r.view.on);
   r.view.settings.patience_s = patience;
   from_face(p, face);
-  if (every_player(t.demo)) aim(r, t.demo, plan.follow);
+  if (many_eyes(t.demo)) aim(r, t.demo, plan.follow);
   if (plan.home) return std::nullopt;
 
   r.played = plan.play_s;
@@ -292,6 +288,19 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   t.heard.prints.clear();  // the match's own lines were read when it played
   t.heard.centre.clear();
   return out;
+}
+
+TimedemoStep keep_level(LevelSeen& seen, const DemoState& s, TimedemoStep step) {
+  if (step != TimedemoStep::frame && step != TimedemoStep::new_level) return step;
+  const int before = std::exchange(seen.player, s.player);
+  if (step == TimedemoStep::frame) return step;
+  const size_t both = std::min(seen.models.size(), s.models.size());
+  const bool same =
+      before != s.player && seen.map == s.map &&
+      std::ranges::equal(std::span(seen.models).first(both), std::span(s.models).first(both));
+  seen.map = s.map;
+  seen.models = s.models;
+  return same ? TimedemoStep::frame : step;
 }
 
 TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
@@ -394,6 +403,10 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
     t.heard.centre.clear();
   } else {
     playback_record(p, t.demo);
+  }
+  if (live.eye != nullptr && keep_level(r.level, t.demo.state, out) != out) {
+    out = TimedemoStep::frame;
+    p.jumps++;  // who stands where the new eyes look has been there: nobody warps in
   }
   return tv_live_hold(live, watch, out, t);
 }

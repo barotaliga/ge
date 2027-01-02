@@ -268,7 +268,9 @@ int cmd_path(Ctx& ctx) {
                          : "";
   const std::string catalog = (fs::path(p.settings) / "cvars.txt").string();
   std::string next;
-  if (!exists(catalog))
+  // A machine that only serves has no window to start: nothing there is missing for it.
+  const bool serves_only = !exists(window) && exists(server);
+  if (!exists(catalog) && !serves_only)
     next = "start " + std::string(ctx.spec.title) +
            " once and quit it: it writes the settings' catalog the CLI checks names and ranges by";
   else
