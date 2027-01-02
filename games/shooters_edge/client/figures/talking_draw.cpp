@@ -143,10 +143,12 @@ std::vector<ge::ragdoll::Bent> bends_of(const ToldFace& told, bool head) {
 
 // The model's points in `pool.at` with its limbs bent.
 bool bend(TalkPool& pool, const Makeup& bones, std::span<const ge::ragdoll::Bent> limbs,
-          HandWay& hand) {
+          bool arms_hang, HandWay& hand) {
   std::vector<ge::core::Vec3> at(pool.at.size() / 3), none;
   for (size_t v = 0; v < at.size(); v++)
     at[v] = mirrored({pool.at[v * 3], pool.at[v * 3 + 1], pool.at[v * 3 + 2]});
+  std::vector<ge::ragdoll::Bent> hung;
+  if (arms_hang) hung = with_arms_hung(bones, limbs, at), limbs = hung;
   if (!bend_limbs(bones, limbs, at, none, -1, &hand)) return false;
   for (size_t v = 0; v < at.size(); v++) {
     const ge::core::Vec3 p = mirrored(at[v]);
@@ -267,7 +269,8 @@ std::span<const Placed> face_models(ge::gpu::Device* d, WorldModels& m,
     const bool cut = p.face.moved != nullptr && !ge::face::still(p.face.moved->face);
     if (cut) w.front = front_of(m, k);
     const std::vector<ge::ragdoll::Bent> bends = bends_of(p.face, w.face == nullptr);
-    if (!bends.empty() && !k.seams.empty() && k.makeup.valid()) w.bones = k.makeup.get();
+    const bool hang = p.face.moved != nullptr && p.face.moved->arms_hang;
+    if ((hang || !bends.empty()) && !k.seams.empty() && k.makeup.valid()) w.bones = k.makeup.get();
     if (!w.any()) continue;
     uint32_t a = 0, b = 0;
     float f = 0;
@@ -286,7 +289,7 @@ std::span<const Placed> face_models(ge::gpu::Device* d, WorldModels& m,
       for (size_t i = 0; i < from.size(); i++) out[i] = from[i] + (to[i] - from[i]) * f;
     };
     between(frames[a], frames[b], pool.at);
-    mesh.hand_moved = w.bones != nullptr && bend(pool, *w.bones, bends, mesh.hand);
+    mesh.hand_moved = w.bones != nullptr && bend(pool, *w.bones, bends, hang, mesh.hand);
     if (w.face != nullptr && !mesh.hand_moved) {
       between(w.face->normals[a], w.face->normals[b], pool.normal);
     } else {  // as its frames were shaded when they were read

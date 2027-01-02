@@ -152,6 +152,35 @@ TEST(a_staged_figure_wears_the_films_face_and_limbs) {
   CHECK(told.moved->limbs.size() == 1 && told.moved->limbs[0].side == 1);
 }
 
+TEST(a_player_holds_his_games_first_weapon_until_the_film_says_otherwise) {
+  cl::ReadCast c = cast();
+  c.cast.figures[0].holds = "shotgun";
+  c.cast.figures[0].arms_hang = true;
+  c.clips[0].push_back({.name = "rockrun", .first = 6, .count = 6, .loops = true});
+  c.clips[0].push_back({.name = "axstnd", .first = 17, .count = 6, .loops = true});
+  c.cast.shots.push_back({.name = "axe", .vwep = 1, .stands = "axstnd", .runs = "axrun"});
+  c.cast.shots.push_back({.name = "shotgun", .vwep = 2});
+  gm::Plan plan;
+  plan_of(c,
+          "camera c at -200 0 60 looks at ann\nscene \"s\"\n  cut to c\n  wait 1\n"
+          "  ann holds axe\n  wait 1\n  ann holds nothing\n  wait 1\n",
+          plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const auto at = [&](double t) {
+    return set.frame(plan, gm::moment_at(plan, t), t - 0.1, -1, {}, heard).players[0];
+  };
+  const std::vector<std::string>& list = set.level().vweps;
+  const cl::DemoEntity first = at(0.5), axe = at(1.5), none = at(2.5);
+  CHECK(list[static_cast<size_t>(first.vwep)] == "w_shot" && first.face.moved == nullptr);
+  CHECK(first.frame >= 12 && first.frame < 17);
+  CHECK(list[static_cast<size_t>(axe.vwep)] == "w_axe");
+  CHECK(axe.frame >= 17 && axe.frame < 23);  // as an axe is carried
+  CHECK_MSG(list[static_cast<size_t>(none.vwep)] == "-", list[static_cast<size_t>(none.vwep)]);
+  CHECK(none.face.moved != nullptr && none.face.moved->arms_hang);
+}
+
 TEST(a_rocket_flies_then_bursts_once) {
   const cl::ReadCast c = cast();
   gm::Plan plan;
@@ -313,6 +342,28 @@ TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
   const gm::Drawn after = take(1.09);
   CHECK(!after.moved && std::fabs(after.mix - 0.5) < 0.01);
   CHECK(take(1.2).last_frame == 7 && now[0].mix == 0);
+}
+
+// Quake III Arena's and Wolfenstein's recordings give their players no model number.
+TEST(a_trace_tells_a_player_without_a_model_number) {
+  cl::DemoState s = level();
+  s.players.resize(3);
+  s.names[2] = "ann";
+  s.players[2].present = true;
+  cl::ThingsTrace trace;
+  std::vector<gm::Drawn> now;
+  trace.take(s, s, 1, -1, {}, {}, {}, now);
+  CHECK(now.size() == 1 && now[0].name == "player 3 ann");
+  // A game that tells his figure's parts itself has told him.
+  cl::FilmCast telling;
+  telling.tell = [](const cl::DemoState&, const cl::SearchPath&, std::shared_ptr<void>&,
+                    std::vector<cl::FilmPart>& out) {
+    out.emplace_back();
+    out.back().name = "player 3 ann legs";
+  };
+  now.clear();
+  trace.take(s, s, 1.1, -1, telling, {}, {}, now);
+  CHECK(now.size() == 1 && now[0].name == "player 3 ann legs");
 }
 
 // A missile's tail starts where it is drawn and points along its way, up as well.

@@ -94,6 +94,51 @@ assets::Image grey() {
   return g;
 }
 
+// The picture of the light a material's first stage adds; empty when it adds none off a file.
+std::string light_picture(const bsp::MaterialBook* book, std::string_view material) {
+  const bsp::Material* m = book != nullptr ? book->find(material) : nullptr;
+  if (m == nullptr || m->stages.empty() || m->stages[0].layers[0].frames.empty()) return "";
+  const auto& first = m->stages[0].layers[0].frames[0];
+  return first.kind == bsp::PictureKind::file ? first.name : "";
+}
+
+// A body's own picture: the stage that lays the picture of its material's own name, where a sheen
+// or a fire is laid under it first; else `first`, the picture surface_picture says.
+std::string body_picture(const bsp::MaterialBook* book, const std::string& material,
+                         const std::string& first) {
+  const bsp::Material* m = book != nullptr ? book->find(material) : nullptr;
+  if (m == nullptr || !m->scripted) return first;
+  const auto stem = [](std::string_view name) {
+    return content::folded(name.substr(0, name.rfind('.')));
+  };
+  for (const bsp::Stage& st : m->stages) {
+    if (!st.active) break;
+    const bsp::Layer& l = st.layers[0];
+    if (!l.frames.empty() && l.frames[0].kind == bsp::PictureKind::file &&
+        stem(l.frames[0].name) == stem(material))
+      return l.frames[0].name;
+  }
+  return first;
+}
+
+// Whether a material lets what is behind it show through its picture's holes: its first stage
+// tests or blends them. Under any other the picture's fourth channel is a mask for a sheen.
+bool has_holes(const bsp::MaterialBook* book, std::string_view material) {
+  const bsp::Material* m = book != nullptr ? book->find(material) : nullptr;
+  if (m == nullptr || !m->scripted || m->stages.empty()) return false;
+  const bsp::Stage& st = m->stages[0];
+  return st.alpha_test != bsp::AlphaTest::none || st.src == bsp::Factor::src_alpha;
+}
+
+// The brightest channel under which a light's picture shows nothing.
+constexpr uint8_t kDark = 24;
+
+// What a light's picture leaves dark, cut away: it added nothing there.
+void cut_dark(assets::Image& img) {
+  for (size_t i = 0; i + 3 < img.rgba.size(); i += 4)
+    img.rgba[i + 3] = std::max({img.rgba[i], img.rgba[i + 1], img.rgba[i + 2]}) < kDark ? 0 : 255;
+}
+
 }  // namespace
 
 bool joins_parts(std::string_view name) {
@@ -226,15 +271,24 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
   int width = 1, height = 0;
   for (size_t p = 0; p < parts.size(); ++p) {
     const mo::Model& m = *parts[p].model;
+    const auto worn = [&](const mo::Surface& s) {
+      return std::string(parts[p].skin != nullptr ? mo::surface_material(s, parts[p].skin, 0)
+                         : s.materials.empty()    ? std::string_view()
+                                                  : std::string_view(s.materials[0]));
+    };
+    const bool all_light =
+        parts[p].body && std::ranges::none_of(m.surfaces, [&](const mo::Surface& s) {
+          const std::string material = worn(s);
+          return material.empty() || !surface_picture(book, material).empty();
+        });
     for (const mo::Surface& s : m.surfaces) {
       Band b;
       std::optional<assets::Image> img;
-      const std::string material(parts[p].skin != nullptr
-                                     ? mo::surface_material(s, parts[p].skin, 0)
-                                 : s.materials.empty() ? std::string_view()
-                                                       : std::string_view(s.materials[0]));
+      const std::string material = worn(s);
       if (!material.empty()) {
-        const std::string pic = surface_picture(book, material);
+        std::string pic =
+            all_light ? light_picture(book, material) : surface_picture(book, material);
+        if (parts[p].body && !all_light && !pic.empty()) pic = body_picture(book, material, pic);
         b.drawn = !pic.empty();
         b.file = pic;
       }
@@ -258,6 +312,9 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
         continue;
       }
       if (!b.file.empty()) img = content::open_picture(files, b.file);
+      if (all_light && img) cut_dark(*img);
+      if (parts[p].body && !all_light && img && !has_holes(book, material))
+        for (size_t i = 3; i < img->rgba.size(); i += 4) img->rgba[i] = 255;
       const assets::Image one = img && img->width > 0 && img->height > 0 ? std::move(*img) : grey();
       b.one[0] = one.width;
       b.one[1] = one.height;

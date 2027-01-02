@@ -53,7 +53,12 @@ struct WindowFilms {
                      .adapter = &stages->adapter,
                      .picture = &e.picture,
                      .hand = &e.view_settings,
-                     .record_set = record_set},
+                     .record_set = record_set,
+                     .installed =
+                         [this] {
+                           return known_games(stages->base, stages->args.profile,
+                                              stages->args.basedir);
+                         }},
             .device = &*stages->device,
             .rounds = e.game_menu.enhanced_rounds()};
     return &open;

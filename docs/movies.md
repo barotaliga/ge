@@ -493,6 +493,29 @@ with another version of one is told so as it starts. Only a pack made in the gam
 pack` has no game to read. A line beginning with `#` that a reader does not know is passed over
 (`pack_list.hpp`). A pack made before there was a list plays as before.
 
+## Guests from other games
+
+A film made in a classic game can use the people, monsters, weapons and effects of every other game whose files
+are on the computer, on any of the played game's maps and in the same scene:
+
+```ges
+game quake3
+map q3dm7
+actor sarge  figure sarge holds rocketlauncher at 400 -796 -130
+actor ranger figure quake:player colours 4 13 holds rocketlauncher at 336 -806 -140
+actor marine figure quake2:player skin male/grunt holds railgun at 464 -806 -120
+actor chthon figure chthon scale 1.7 at 400 -1060 -400 hidden
+```
+
+- **The name**: the game and its own name for it, `quake:player`, `quake2:tank`, `quake3:sarge`. Where no game before
+  it has the same name the game can be left out (`chthon`). `movie_has <film> figures` lists them all.
+- **The size**: each at its own game's size; `scale` makes one larger or smaller.
+- **What it holds** is its own game's weapon of that name, and what it fires flies, sounds and bursts as that weapon's.
+  Where it lands, the map's game shows the blast.
+- **Another game's effect**: `effect quake2:bolt from gate to door`.
+- **Deaths**: limp and gibbed as at home (§ The directions), on the map the film is on.
+- A game whose files are not there lends nobody, and a film that names them says which name is unknown.
+
 ## How it works
 
 `read_script` (script.hpp) → `make_plan` (plan.hpp: every line on the clock) → `moment_at(plan, t)`
@@ -567,3 +590,6 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    the side view. Asked once `ready` said yes to a moment on that map. Without it: a grid.
 10. **`plays_on`** for `movie_pack`: the names of the game's own files the film plays on (the map it names,
    the maps of its recordings), which `hooks.read` opens; their checksums go in the pack.
+11. **Guests** for other games' films (Shooter's Edge's `client/movie/film_guests.hpp`): nothing where its figures are
+    one model each. A game whose figures are several models hands in `FilmCast::lend`, which says how one is put together
+    away from home; a game whose files name a thing another game has too is read by its own search path (`guest_file`).
